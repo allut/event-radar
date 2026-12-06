@@ -8,9 +8,11 @@ import httpx
 import pytest
 
 from app.constants.core import TALLINN_TZ
+from app.constants.events import EVENT_STATUS_CLASSIFIED, EVENT_STATUS_PUBLISHED
 from app.constants.ingestion import TALLINN_REGION_BBOX
 from app.ingestion.geocode import (
     _self_heal_out_of_bbox_coords,
+    address_names_locality,
     _sync_venue_linked_coords,
     is_suspect_venue_name,
     canonical_venue_name,
@@ -19,6 +21,8 @@ from app.ingestion.geocode import (
     geocode_address,
     geocode_pending,
     geocode_pending_venues,
+    GeocodeHit,
+    lookup_address,
     normalize_address_for_geocoding,
 )
 
@@ -130,6 +134,68 @@ class TestNormalizeAddressForGeocoding:
         assert "Narva 63" in result
 
 
+class TestAddressNamesLocality:
+    """Whether an address corroborates an out-of-bbox Nominatim match (#721)."""
+
+    def test_town_after_the_street_confirms(self):
+        assert address_names_locality("Vanemuise 6, Tartu", ["Tartu"]) is True
+
+    def test_postcode_before_the_town_still_confirms(self):
+        assert address_names_locality("Vanemuise 6, 51003 Tartu", ["Tartu"]) is True
+
+    def test_match_is_case_insensitive(self):
+        assert address_names_locality("vanemuise 6, TARTU", ["Tartu"]) is True
+
+    def test_bare_place_name_does_not_confirm(self):
+        # Tallinn's Kopli district vs. Kopli village on Saaremaa: the address
+        # names nothing beyond the ambiguous place itself.
+        assert address_names_locality("Kopli", ["Kopli"]) is False
+
+    def test_town_inside_a_street_name_does_not_confirm(self):
+        # Pärnu maantee is a Tallinn street.
+        assert address_names_locality("Pärnu mnt 10", ["Pärnu"]) is False
+
+    def test_address_naming_tallinn_never_confirms(self):
+        assert address_names_locality("Pärnu mnt 10, Pärnu, Tallinn", ["Pärnu"]) is False
+
+    def test_other_town_does_not_confirm(self):
+        assert address_names_locality("Rüütli 40, Pärnu", ["Tartu"]) is False
+
+    def test_diacritics_are_ignored(self):
+        assert address_names_locality("Brivibas 1, Riga", ["Rīga"]) is True
+
+    def test_partial_word_does_not_confirm(self):
+        assert address_names_locality("Kase 3, Tartumaa", ["Tartu"]) is False
+
+
+class TestLookupAddress:
+    @pytest.mark.asyncio
+    async def test_out_of_bbox_match_is_returned_with_its_place_names(self):
+        tartu = {
+            "lat": "58.378",
+            "lon": "26.729",
+            "address": {"road": "Vanemuise", "city": "Tartu", "county": "Tartu maakond"},
+        }
+        with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
+            mock_get.return_value = _mock_response([tartu])
+            hit = await lookup_address(MagicMock(), "Vanemuise 6, Tartu, Estonia")
+        assert hit == GeocodeHit(58.378, 26.729, ("Tartu",))
+        assert mock_get.call_args.kwargs["params"]["addressdetails"] == 1
+
+    @pytest.mark.asyncio
+    async def test_match_without_address_details_has_no_place_names(self):
+        with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
+            mock_get.return_value = _mock_response([{"lat": "59.437", "lon": "24.745"}])
+            hit = await lookup_address(MagicMock(), "Some Address, Tallinn")
+        assert hit == GeocodeHit(59.437, 24.745, ())
+
+    @pytest.mark.asyncio
+    async def test_no_match_returns_none(self):
+        with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
+            mock_get.return_value = _mock_response([])
+            assert await lookup_address(MagicMock(), "Nowhere 1, Estonia") is None
+
+
 class TestGeocodeAddress:
     @pytest.mark.asyncio
     async def test_returns_lat_lng_from_first_result(self):
@@ -192,6 +258,7 @@ class TestGeocodePending:
             "copied": 0,
             "extracted": 0,
             "healed": 0,
+            "out_of_area": 0,
             "venues_geocoded": 0,
             "venues_failed": 0,
             "synced": 0,
@@ -231,8 +298,8 @@ class TestGeocodePending:
                 new=AsyncMock(return_value=0),
             ),
             patch(
-                "app.ingestion.geocode.geocode_address",
-                new=AsyncMock(return_value=(59.5, 24.5)),
+                "app.ingestion.geocode.lookup_address",
+                new=AsyncMock(return_value=GeocodeHit(59.5, 24.5)),
             ) as mock_geo,
             patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
         ):
@@ -245,6 +312,7 @@ class TestGeocodePending:
             "copied": 0,
             "extracted": 0,
             "healed": 0,
+            "out_of_area": 0,
             "venues_geocoded": 0,
             "venues_failed": 0,
             "synced": 0,
@@ -290,8 +358,8 @@ class TestGeocodePending:
                 new=AsyncMock(return_value=0),
             ),
             patch(
-                "app.ingestion.geocode.geocode_address",
-                new=AsyncMock(return_value=(59.44, 24.72)),
+                "app.ingestion.geocode.lookup_address",
+                new=AsyncMock(return_value=GeocodeHit(59.44, 24.72)),
             ) as mock_geo,
             patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
         ):
@@ -304,6 +372,7 @@ class TestGeocodePending:
             "copied": 0,
             "extracted": 0,
             "healed": 0,
+            "out_of_area": 0,
             "venues_geocoded": 0,
             "venues_failed": 0,
             "synced": 0,
@@ -355,7 +424,7 @@ class TestGeocodePending:
                 new=AsyncMock(return_value=0),
             ),
             patch(
-                "app.ingestion.geocode.geocode_address", new=AsyncMock()
+                "app.ingestion.geocode.lookup_address", new=AsyncMock()
             ) as mock_geo,
             patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
         ):
@@ -368,6 +437,7 @@ class TestGeocodePending:
             "copied": 0,
             "extracted": 0,
             "healed": 0,
+            "out_of_area": 0,
             "venues_geocoded": 0,
             "venues_failed": 0,
             "synced": 0,
@@ -401,7 +471,7 @@ class TestGeocodePending:
                 new=AsyncMock(return_value=0),
             ),
             patch(
-                "app.ingestion.geocode.geocode_address", new=AsyncMock(return_value=None)
+                "app.ingestion.geocode.lookup_address", new=AsyncMock(return_value=None)
             ),
             patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
         ):
@@ -414,6 +484,7 @@ class TestGeocodePending:
             "copied": 0,
             "extracted": 0,
             "healed": 0,
+            "out_of_area": 0,
             "venues_geocoded": 0,
             "venues_failed": 0,
             "synced": 0,
@@ -421,6 +492,149 @@ class TestGeocodePending:
         assert event1.lat is None
         assert event1.lng is None
         assert event1.geocode_attempted_at is not None  # stamped on a definitive no-match
+
+
+_TARTU = (58.378, 26.729)
+_SAAREMAA_KOPLI = (58.51, 22.71)
+
+
+async def _run_pending_with_lookup(mock_db, events, lookup):
+    """Run geocode_pending over ``events`` with the other passes stubbed out and
+    ``lookup`` standing in for Nominatim (a GeocodeHit, None, or an exception)."""
+    mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=events))
+    mock_db.execute.return_value = MagicMock(rowcount=0, all=MagicMock(return_value=[]))
+    mock_lookup = (
+        AsyncMock(side_effect=lookup)
+        if isinstance(lookup, BaseException)
+        else AsyncMock(return_value=lookup)
+    )
+    with (
+        patch("app.ingestion.geocode.copy_venue_from_siblings", new=AsyncMock(return_value=0)),
+        patch("app.ingestion.geocode.geocode_pending_venues", new=AsyncMock(return_value=(0, 0))),
+        patch("app.ingestion.geocode._sync_venue_linked_coords", new=AsyncMock(return_value=0)),
+        patch("app.ingestion.geocode.lookup_address", new=mock_lookup),
+        patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
+    ):
+        return await geocode_pending(mock_db)
+
+
+class TestGeocodePendingOutOfArea:
+    """#721: an out-of-bbox place the address itself names marks the event out
+    of area; a same-named place the address doesn't name is still healed."""
+
+    @pytest.mark.asyncio
+    async def test_tartu_event_with_tartu_coords_is_marked_out_of_area(
+        self, mock_db, make_event
+    ):
+        event = make_event(
+            event_id=7626,
+            venue_name=None,
+            venue_address="Vanemuise 6, Tartu",
+            lat=_TARTU[0],
+            lng=_TARTU[1],
+            status=EVENT_STATUS_PUBLISHED,
+            geocode_attempted_at=None,
+        )
+        summary = await _run_pending_with_lookup(
+            mock_db, [event], GeocodeHit(*_TARTU, ("Tartu",))
+        )
+        assert event.is_out_of_area is True
+        assert event.status == EVENT_STATUS_CLASSIFIED
+        assert (event.lat, event.lng) == _TARTU  # the evidence is kept
+        assert event.geocode_attempted_at is not None
+        assert summary["out_of_area"] == 1
+        assert summary["healed"] == 0
+
+    @pytest.mark.asyncio
+    async def test_coordless_tartu_event_is_marked_out_of_area(self, mock_db, make_event):
+        event = make_event(
+            venue_name=None, venue_address="Vanemuise 6, 51003 Tartu", lat=None, lng=None
+        )
+        await _run_pending_with_lookup(mock_db, [event], GeocodeHit(*_TARTU, ("Tartu",)))
+        assert event.is_out_of_area is True
+        assert event.lat is None
+
+    @pytest.mark.asyncio
+    async def test_same_named_place_match_is_healed_not_flagged(self, mock_db, make_event):
+        event = make_event(
+            venue_address="Kopli",
+            lat=_SAAREMAA_KOPLI[0],
+            lng=_SAAREMAA_KOPLI[1],
+            status=EVENT_STATUS_PUBLISHED,
+            geocode_attempted_at=None,
+        )
+        summary = await _run_pending_with_lookup(
+            mock_db, [event], GeocodeHit(*_SAAREMAA_KOPLI, ("Kopli",))
+        )
+        assert event.is_out_of_area is False
+        assert event.status == EVENT_STATUS_PUBLISHED
+        assert (event.lat, event.lng) == (None, None)
+        assert event.geocode_attempted_at is not None
+        assert summary["healed"] == 1
+        assert summary["out_of_area"] == 0
+
+    @pytest.mark.asyncio
+    async def test_wrong_coord_on_tallinn_address_is_replaced(self, mock_db, make_event):
+        event = make_event(
+            venue_address="Kopli 93, Tallinn", lat=_SAAREMAA_KOPLI[0], lng=_SAAREMAA_KOPLI[1]
+        )
+        summary = await _run_pending_with_lookup(
+            mock_db, [event], GeocodeHit(59.45, 24.69, ("Tallinn",))
+        )
+        assert (event.lat, event.lng) == (59.45, 24.69)
+        assert event.is_out_of_area is False
+        assert summary["geocoded"] == 1
+
+    @pytest.mark.asyncio
+    async def test_tallinn_address_without_coords_is_geocoded(self, mock_db, make_event):
+        event = make_event(venue_address="Narva mnt 7, Tallinn", lat=None, lng=None)
+        await _run_pending_with_lookup(
+            mock_db, [event], GeocodeHit(59.437, 24.76, ("Tallinn",))
+        )
+        assert (event.lat, event.lng) == (59.437, 24.76)
+        assert event.is_out_of_area is False
+
+    @pytest.mark.asyncio
+    async def test_no_match_keeps_a_source_coord_the_address_does_not_contradict(
+        self, mock_db, make_event
+    ):
+        # Nominatim can't place the address, so nothing says the source's
+        # Tartu coord is wrong; NULLed, it would let the event publish.
+        event = make_event(
+            venue_address="Vanemuise 6, Tartu",
+            lat=_TARTU[0],
+            lng=_TARTU[1],
+            geocode_attempted_at=None,
+        )
+        summary = await _run_pending_with_lookup(mock_db, [event], None)
+        assert (event.lat, event.lng) == _TARTU
+        assert event.geocode_attempted_at is not None  # cooldown, not a retry every run
+        assert summary["healed"] == 0
+
+    @pytest.mark.asyncio
+    async def test_no_match_heals_an_out_of_bbox_coord_on_a_tallinn_address(
+        self, mock_db, make_event
+    ):
+        event = make_event(
+            venue_address="Kopli 93, Tallinn", lat=_SAAREMAA_KOPLI[0], lng=_SAAREMAA_KOPLI[1]
+        )
+        summary = await _run_pending_with_lookup(mock_db, [event], None)
+        assert (event.lat, event.lng) == (None, None)
+        assert summary["healed"] == 1
+
+    @pytest.mark.asyncio
+    async def test_transient_failure_keeps_out_of_bbox_coord(self, mock_db, make_event):
+        # Kept, the coord keeps failing the publish gate's bbox check until a
+        # later run can judge it; NULLed, the event would publish meanwhile.
+        event = make_event(
+            venue_address="Vanemuise 6, Tartu",
+            lat=_TARTU[0],
+            lng=_TARTU[1],
+            geocode_attempted_at=None,
+        )
+        await _run_pending_with_lookup(mock_db, [event], httpx.RequestError("boom"))
+        assert (event.lat, event.lng) == _TARTU
+        assert event.geocode_attempted_at is None
 
 
 class TestCopyVenueFromSiblings:
@@ -502,6 +716,19 @@ class TestCopyVenueFromSiblings:
 
         compiled = str(mock_db.execute.call_args.args[0])
         assert "is_out_of_area" in compiled
+
+    @pytest.mark.asyncio
+    async def test_donor_query_takes_only_in_bbox_coords(self, mock_db, make_event):
+        """An out-of-bbox coord on an in-area row waits for the Nominatim pass
+        to judge it (#721), so it must not donate to a sibling meanwhile."""
+        target = make_event(event_id=1, venue_name="Some Venue", venue_address=None, lat=None, lng=None)
+        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[target]))
+        mock_db.execute.return_value = MagicMock(all=MagicMock(return_value=[]))
+
+        await copy_venue_from_siblings(mock_db, _NOW)
+
+        params = set(mock_db.execute.call_args.args[0].compile().params.values())
+        assert set(TALLINN_REGION_BBOX) <= params
 
     @pytest.mark.asyncio
     async def test_target_without_matching_sibling_is_untouched(
@@ -1132,7 +1359,7 @@ class TestExtractAddressFromVenueName:
                 new=AsyncMock(return_value=0),
             ),
             patch(
-                "app.ingestion.geocode.geocode_address",
+                "app.ingestion.geocode.lookup_address",
                 new=AsyncMock(side_effect=httpx.RequestError("boom")),
             ),
             patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
@@ -1161,6 +1388,17 @@ class TestExtractAddressFromVenueName:
         assert "geocode_attempted_at" in compiled
         # Ended events drop out instead of retrying forever.
         assert "coalesce(events.ends_at, events.starts_at)" in compiled
+
+    @pytest.mark.asyncio
+    async def test_pending_query_skips_out_of_area_and_takes_out_of_bbox_rows(self, mock_db):
+        """AC4: an event known to be out of area is never retried. An in-area
+        row with an out-of-bbox coord is pending, to be judged by its address."""
+        await _run_pending_with_lookup(mock_db, [], None)
+        stmt = mock_db.scalars.call_args.args[0]
+        compiled = str(stmt)
+        assert "events.is_out_of_area = false" in compiled
+        assert "events.lat NOT BETWEEN" in compiled
+        assert set(TALLINN_REGION_BBOX) <= set(stmt.compile().params.values())
 
     @pytest.mark.asyncio
     async def test_donor_cache_skips_out_of_bbox_address(self, mock_db, make_event):
@@ -1192,7 +1430,7 @@ class TestExtractAddressFromVenueName:
                 new=AsyncMock(return_value=0),
             ),
             patch(
-                "app.ingestion.geocode.geocode_address", new=AsyncMock(return_value=None)
+                "app.ingestion.geocode.lookup_address", new=AsyncMock(return_value=None)
             ) as mock_geo,
             patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
         ):
@@ -1233,6 +1471,15 @@ class TestSelfHealOutOfBboxCoords:
         compiled = str(mock_db.execute.call_args.args[0])
         assert "coalesce(events.ends_at, events.starts_at)" in compiled
 
+
+    @pytest.mark.asyncio
+    async def test_statement_leaves_rows_with_an_address_to_nominatim(self, mock_db):
+        """#721: NULLing the coord of a row with an address erased the only
+        sign it was out of area; the Nominatim pass judges those instead."""
+        mock_db.execute.return_value = MagicMock(rowcount=0)
+        await _self_heal_out_of_bbox_coords(mock_db, datetime.now(TALLINN_TZ))
+        compiled = str(mock_db.execute.call_args.args[0])
+        assert "events.venue_address IS NULL" in compiled
 
     @pytest.mark.asyncio
     async def test_statement_bounds_match_ingest_gate(self, mock_db):

@@ -11,14 +11,16 @@ import logging
 import time
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
-from typing import cast
+from typing import Literal, cast
 
 import httpx
-from sqlalchemy import false, func, or_, select, update
+from sqlalchemy import and_, case, false, func, or_, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.constants.core import TALLINN_TZ
+from app.constants.events import EVENT_STATUS_CLASSIFIED, EVENT_STATUS_PUBLISHED
 from app.constants.http import HTTP_TIMEOUT_SECONDS
 from app.constants.ingestion import (
     GEOCODE_COMMIT_INTERVAL_SECONDS,
@@ -31,7 +33,12 @@ from app.constants.ingestion import (
 from app.events.queries import event_not_ended_filter
 from app.ingestion.adapter import coords_in_tallinn
 from app.ingestion.geocode.nominatim import (
+    GeocodeHit,
+    address_names_locality,
+    address_names_tallinn,
     geocode_address,
+    log_out_of_bbox_discard,
+    lookup_address,
     normalize_address_for_geocoding,
 )
 from app.ingestion.geocode.sibling_copy import (
@@ -47,6 +54,8 @@ from app.models.events import Event
 from app.models.organizers import Venue
 
 __all__ = [
+    "GeocodeHit",
+    "address_names_locality",
     "canonical_venue_name",
     "copy_venue_from_siblings",
     "extract_address_from_venue_name",
@@ -54,36 +63,50 @@ __all__ = [
     "geocode_pending",
     "geocode_pending_venues",
     "is_suspect_venue_name",
+    "lookup_address",
     "normalize_address_for_geocoding",
 ]
 
 log = logging.getLogger(__name__)
 
+# Where one pending event lands in _run_nominatim_pass (see _apply_geocode_hit).
+GeocodeOutcome = Literal["geocoded", "failed", "healed", "out_of_area"]
+
+
+def _coords_out_of_bbox() -> ColumnElement[bool]:
+    """SQL: the event has coords and they fall outside ``TALLINN_REGION_BBOX``."""
+    return and_(
+        Event.lat.is_not(None),
+        Event.lng.is_not(None),
+        or_(
+            ~Event.lat.between(*TALLINN_REGION_BBOX[0:2]),
+            ~Event.lng.between(*TALLINN_REGION_BBOX[2:4]),
+        ),
+    )
+
 
 async def _self_heal_out_of_bbox_coords(db: AsyncSession, now: datetime) -> int:
-    """NULL lat/lng (and reset the cooldown) for events mis-geocoded outside Tallinn.
+    """NULL lat/lng (and reset the cooldown) for address-less events mis-placed
+    outside Tallinn.
 
     Targets only rows where ``is_out_of_area`` is False — the event genuinely
     belongs in the target city, so a stored coord outside ``TALLINN_REGION_BBOX``
     is a wrong match (e.g. a same-named place elsewhere in Estonia), not a
     legitimately out-of-area event (those have ``is_out_of_area`` True and never
-    publish anyway, so are left untouched). Ended events are skipped too — they
+    publish anyway, so are left untouched). A row with a venue_address is left
+    to the Nominatim pass, which can tell the two apart by the address (#721):
+    NULLed here, a coord that was the only sign of an out-of-area event would
+    make it publishable. Ended events are skipped too — they
     never publish, and ``events`` rows are never deleted, so the scan would
-    otherwise grow forever (``ix_events_live_until``). One bulk UPDATE, no N+1. NULLing
-    re-enters the row into the pending query below within the same run, where
-    ``geocode_address``'s bbox gate now prevents re-storing the same wrong coord.
+    otherwise grow forever (``ix_events_live_until``). One bulk UPDATE, no N+1.
     """
     stmt = (
         update(Event)
         .where(
             Event.is_out_of_area == false(),
+            Event.venue_address.is_(None),
             event_not_ended_filter(now),
-            Event.lat.is_not(None),
-            Event.lng.is_not(None),
-            or_(
-                ~Event.lat.between(*TALLINN_REGION_BBOX[0:2]),
-                ~Event.lng.between(*TALLINN_REGION_BBOX[2:4]),
-            ),
+            _coords_out_of_bbox(),
         )
         .values(lat=None, lng=None, geocode_attempted_at=None)
     )
@@ -134,7 +157,7 @@ async def _sync_venue_linked_coords(db: AsyncSession, now: datetime) -> int:
 async def _build_geocode_cache(
     db: AsyncSession,
     now: datetime,
-) -> dict[str, tuple[float, float] | None]:
+) -> dict[str, GeocodeHit | None]:
     """Seed a normalized-query → coords cache from recently-geocoded events.
 
     Avoids re-hitting Nominatim for venues we already know, including
@@ -166,26 +189,66 @@ async def _build_geocode_cache(
             continue
         coords_by_query[normalize_address_for_geocoding(address)][(lat, lng)] += count
     return {
-        query: min(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+        query: GeocodeHit(*min(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0])
         for query, counter in coords_by_query.items()
     }
+
+
+def _mark_out_of_area(event: Event) -> None:
+    """Flag an event out of area and pull it from the feed if it was live,
+    as refetch does when it flags an event explicit."""
+    event.is_out_of_area = True
+    if event.status == EVENT_STATUS_PUBLISHED:
+        event.status = EVENT_STATUS_CLASSIFIED
+
+
+def _apply_geocode_hit(
+    event: Event, hit: GeocodeHit | None, query: str, now: datetime
+) -> GeocodeOutcome:
+    """Settle one pending event against its Nominatim answer.
+
+    An in-bbox match is stored, replacing any out-of-bbox coord. An out-of-bbox
+    match the event's address names ("Vanemuise 6, Tartu" → Tartu) marks the
+    event out of area and keeps its coords (#721). An out-of-bbox coord the
+    event already had is NULLed (healed) when the answer contradicts it: a
+    match the address doesn't name (a same-named place), or an address naming
+    Tallinn. With no match and no such address, nothing says the coord is
+    wrong, so it stays and keeps the event out of the publish gate.
+    """
+    address = event.venue_address
+    assert address is not None  # guaranteed by the pending query
+    event.geocode_attempted_at = now
+    if hit is not None and coords_in_tallinn(hit.lat, hit.lng):
+        event.lat, event.lng = hit.lat, hit.lng
+        return "geocoded"
+    if hit is not None and address_names_locality(address, hit.localities):
+        _mark_out_of_area(event)
+        return "out_of_area"
+    if hit is not None:
+        log_out_of_bbox_discard(query, address, hit)
+    has_coord = event.lat is not None or event.lng is not None
+    if has_coord and (hit is not None or address_names_tallinn(address)):
+        event.lat = event.lng = None
+        return "healed"
+    return "failed"
 
 
 async def _run_nominatim_pass(
     db: AsyncSession,
     pending: list[Event],
-    cache: dict[str, tuple[float, float] | None],
+    cache: dict[str, GeocodeHit | None],
     now: datetime,
-) -> tuple[int, int]:
+) -> Counter[GeocodeOutcome]:
     """Geocode pending events serially (Nominatim policy: max 1 req/s).
 
-    Returns (geocoded, failed). A transient HTTP failure does NOT start the
-    retry cooldown (geocode_attempted_at) — only a definitive
-    no-match/bbox-reject does, mirroring refetch's throttle behavior.
-    Commits mid-loop on the Neon keep-alive cadence.
+    Returns per-outcome counts (see ``_apply_geocode_hit``). A transient HTTP
+    failure counts as failed and changes nothing on the event: it neither
+    starts the retry cooldown (geocode_attempted_at), mirroring refetch's
+    throttle behavior, nor drops an out-of-bbox coord, which keeps failing the
+    publish gate until a later run can judge it. Commits mid-loop on the Neon
+    keep-alive cadence.
     """
-    geocoded = 0
-    failed = 0
+    counts: Counter[GeocodeOutcome] = Counter()
     transient_failure_queries: set[str] = set()
     last_commit = time.monotonic()
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS) as client:
@@ -196,26 +259,23 @@ async def _run_nominatim_pass(
 
             if query not in cache:
                 try:
-                    cache[query] = await geocode_address(client, query, original=raw_address)
+                    cache[query] = await lookup_address(client, query, original=raw_address)
                 except (httpx.HTTPStatusError, httpx.RequestError) as exc:
                     log.warning("geocode failed address=%s: %s", raw_address, exc)
                     cache[query] = None
                     transient_failure_queries.add(query)
                 await asyncio.sleep(GEOCODE_REQUEST_DELAY_SECONDS)
 
-            coords = cache[query]
-            if coords is None:
-                failed += 1
-                if query not in transient_failure_queries:
-                    event.geocode_attempted_at = now
+            if query in transient_failure_queries:
+                counts["failed"] += 1
             else:
-                event.lat, event.lng = coords
-                event.geocode_attempted_at = now
-                geocoded += 1
+                counts[_apply_geocode_hit(event, cache[query], query, now)] += 1
             if time.monotonic() - last_commit >= GEOCODE_COMMIT_INTERVAL_SECONDS:
                 await db.commit()
                 last_commit = time.monotonic()
-    return geocoded, failed
+    if counts["out_of_area"]:
+        log.info("marked %d event(s) out of area from their address", counts["out_of_area"])
+    return counts
 
 
 async def geocode_pending(db: AsyncSession) -> dict:
@@ -232,10 +292,13 @@ async def geocode_pending(db: AsyncSession) -> dict:
     Remaining distinct addresses are geocoded serially with a delay between calls
     per Nominatim's usage policy (max 1 req/s).
 
-    Before any of that, self-heals events whose stored coord is outside the
-    Tallinn bbox despite being in-area (see _self_heal_out_of_bbox_coords) — done
-    first so a bad donor coord can't propagate to copy_venue_from_siblings or the
-    Nominatim cache below within the same run.
+    Before any of that, self-heals address-less events whose stored coord is
+    outside the Tallinn bbox despite being in-area (see
+    _self_heal_out_of_bbox_coords). An in-area event *with* an address and an
+    out-of-bbox coord is pending instead, and goes first: the Nominatim pass
+    judges the coord by the address (see _apply_geocode_hit), and until then,
+    cooldown included, the coord keeps it out of the publish gate. The sibling copy and the Nominatim cache take only in-bbox donors, so
+    such a coord can't propagate meanwhile.
 
     Next, resolves any organizer-saved Venue with a pending address
     (geocode_pending_venues, #179) and syncs each linked Venue's resolved coords
@@ -252,7 +315,8 @@ async def geocode_pending(db: AsyncSession) -> dict:
 
     The pending query also excludes addresses that failed within the last
     GEOCODE_RETRY_INTERVAL_DAYS (geocode_attempted_at), so a permanently
-    un-resolvable address isn't re-sent to Nominatim every run.
+    un-resolvable address isn't re-sent to Nominatim every run, and events
+    already known to be out of area, which never publish (#721).
     """
     now = datetime.now(TALLINN_TZ)
     healed = await _self_heal_out_of_bbox_coords(db, now)
@@ -262,47 +326,42 @@ async def geocode_pending(db: AsyncSession) -> dict:
     copied = await copy_venue_from_siblings(db, now)
 
     due_before = now - timedelta(days=GEOCODE_RETRY_INTERVAL_DAYS)
+    out_of_bbox = _coords_out_of_bbox()
     pending = (
         await db.scalars(
             select(Event)
             .where(
                 Event.venue_address.is_not(None),
-                Event.lat.is_(None),
+                Event.is_out_of_area == false(),
                 # An ended event's map pin is never shown again; retrying it
                 # forever would spend this run's slots and Nominatim quota.
                 event_not_ended_filter(now),
+                or_(Event.lat.is_(None), out_of_bbox),
                 or_(
                     Event.geocode_attempted_at.is_(None),
                     Event.geocode_attempted_at < due_before,
                 ),
             )
-            .order_by(Event.geocode_attempted_at.asc().nulls_first())
+            .order_by(
+                case((out_of_bbox, 0), else_=1),
+                Event.geocode_attempted_at.asc().nulls_first(),
+            )
             .limit(GEOCODE_MAX_PER_RUN)
         )
     ).all()
-    if not pending:
-        return {
-            "pending": 0,
-            "geocoded": 0,
-            "failed": 0,
-            "copied": copied,
-            "extracted": extracted,
-            "healed": healed,
-            "venues_geocoded": venues_geocoded,
-            "venues_failed": venues_failed,
-            "synced": synced,
-        }
-
-    cache = await _build_geocode_cache(db, now)
-    geocoded, failed = await _run_nominatim_pass(db, list(pending), cache, now)
+    counts: Counter[GeocodeOutcome] = Counter()
+    if pending:
+        cache = await _build_geocode_cache(db, now)
+        counts = await _run_nominatim_pass(db, list(pending), cache, now)
 
     return {
         "pending": len(pending),
-        "geocoded": geocoded,
-        "failed": failed,
+        "geocoded": counts["geocoded"],
+        "failed": counts["failed"],
         "copied": copied,
         "extracted": extracted,
-        "healed": healed,
+        "healed": healed + counts["healed"],
+        "out_of_area": counts["out_of_area"],
         "venues_geocoded": venues_geocoded,
         "venues_failed": venues_failed,
         "synced": synced,

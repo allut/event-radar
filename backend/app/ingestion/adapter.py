@@ -205,9 +205,11 @@ def coords_in_tallinn(lat: float, lng: float) -> bool:
 def coords_in_event_area(lat: float, lng: float, *, out_of_area: bool) -> bool:
     """Return True when a source coord may be stored on an event.
 
-    An in-area event takes the Tallinn bbox, the gate geocode's self-heal applies
-    (anything outside it is NULLed again); an out-of-area event keeps the looser
-    Estonia bbox. Every ingest-side coord write goes through here (#635).
+    An in-area event takes the Tallinn bbox, the one geocode_pending holds it to
+    (anything outside it is re-judged by address, then NULLed or marked out of
+    area, #721); an out-of-area event keeps the looser Estonia bbox. Every
+    ingest-side coord write goes through here (#635), except Piletilevi's
+    detail coords, which its own area check reads before normalize.
     """
     if out_of_area:
         return coords_in_estonia(lat, lng)

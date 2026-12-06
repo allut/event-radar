@@ -79,7 +79,7 @@ from app.llm.router import (
 )
 from app.models.events import Event, EventClassification
 from app.ingestion.patterns import alternation_pattern
-from app.events.venue import resolve_venue_name
+from app.events.venue import resolve_venue_address, resolve_venue_name
 from app.events.queries import (
     canonical_event_filter,
     event_ended_filter,
@@ -117,6 +117,9 @@ def _build_classify_prompt(event: Event, price_context: str | None = None) -> st
         title=escape_prompt_delimiters(event.title_orig),
         venue=escape_prompt_delimiters(
             resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK
+        ),
+        venue_address=escape_prompt_delimiters(
+            resolve_venue_address(event) or LLM_CLASSIFY_VENUE_FALLBACK
         ),
         description=escape_prompt_delimiters(desc or LLM_CLASSIFY_DESC_FALLBACK),
         important_info=escape_prompt_delimiters(

@@ -236,7 +236,11 @@ FIENTA_MAX_DETAIL_FETCHES = 300
 NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_USER_AGENT = "EventRadarBot/1.0 (+https://eventradar.ee; contact@eventradar.ee)"
 # Static Nominatim search params; the "q" param is set per-call with the address.
-NOMINATIM_QUERY_PARAMS: dict[str, str | int] = {"format": "json", "limit": 1}
+NOMINATIM_QUERY_PARAMS: dict[str, str | int] = {
+    "format": "json",
+    "limit": 1,
+    "addressdetails": 1,
+}
 GEOCODE_REQUEST_DELAY_SECONDS: float = 1.0
 GEOCODE_MAX_PER_RUN = 200  # ~3.5 min/run at 1 req/s, safely under the 6h cron cadence
 # Commit mid-loop at this wall-clock interval to keep the held DB connection warm
@@ -313,6 +317,22 @@ GEOCODE_COUNTY_RE = (
 
 # Country suffix appended to Nominatim query to anchor results
 GEOCODE_COUNTRY_SUFFIX = ", Estonia"
+
+# An out-of-bbox Nominatim match marks an event out of area only when the
+# event's own address names the matched place (#721). These are the
+# addressdetails keys read as "the place", and an address naming Tallinn
+# (any case, also "Põhja-Tallinn"/"Tallinna") never counts as naming another.
+GEOCODE_LOCALITY_KEYS: tuple[str, ...] = (
+    "city",
+    "town",
+    "village",
+    "hamlet",
+    "municipality",
+)
+GEOCODE_TALLINN_RE = r"(?i)\btallinn"
+# A matched place name as a whole word ("Tartu" but not "Tartumaa"); format()
+# it with the re.escape()d, diacritic-folded name.
+GEOCODE_LOCALITY_WORD_RE = r"(?<!\w){}(?!\w)"
 
 # Parenthetical segment stripped from a venue_name before sibling venue matching,
 # e.g. "Sõltumatu Tantsu Lava (STL)" → "Sõltumatu Tantsu Lava". Compiled in geocode.py.

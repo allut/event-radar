@@ -15,6 +15,7 @@ from app.constants.ingestion import (
     GEOCODE_DONOR_LOOKBACK_DAYS,
     GEOCODE_MAX_PER_RUN,
     NON_GEOCODABLE_VENUE_NAMES,
+    TALLINN_REGION_BBOX,
     VENUE_NAME_PARENS_RE,
     VENUE_SIBLING_RATIO_THRESHOLD,
 )
@@ -60,7 +61,9 @@ async def _load_donor_rows_by_canon(
     (NON_GEOCODABLE_VENUE_NAMES) are dropped so virtual events can't donate
     junk coords. Legitimately out-of-area donors are excluded in SQL — the
     self-heal pass never fixes them, so their coord must not propagate onto a
-    fuzzy-matched in-area sibling.
+    fuzzy-matched in-area sibling — and so is any coord outside
+    TALLINN_REGION_BBOX, which on an in-area row still awaits the Nominatim
+    pass's verdict (#721).
 
     Bounded to the last GEOCODE_DONOR_LOOKBACK_DAYS (events rows are never
     deleted, so an unbounded scan here grows with all-time ingestion volume;
@@ -78,6 +81,8 @@ async def _load_donor_rows_by_canon(
                 Event.venue_address.is_not(None),
                 Event.lat.is_not(None),
                 Event.lng.is_not(None),
+                Event.lat.between(*TALLINN_REGION_BBOX[0:2]),
+                Event.lng.between(*TALLINN_REGION_BBOX[2:4]),
                 Event.is_out_of_area == false(),
                 Event.starts_at >= cutoff,
             )
