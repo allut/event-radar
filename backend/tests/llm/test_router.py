@@ -343,6 +343,25 @@ class TestLlmJsonTolerantParsing:
         assert "I cannot comply" in text
         assert "x" * 200 not in text
 
+    async def test_parse_failure_logs_tail_and_length_of_long_content(self, mock_db, caplog):
+        # #727: Cloudflare leaked its reasoning into content ("analysis: ..."),
+        # and a head-only snippet could not show whether an answer followed it.
+        content = "analysis: compare titles " + "m" * 500 + ' {"same": tru'
+        with caplog.at_level("WARNING", logger="app.llm.router"):
+            with pytest.raises(LLMError, match="JSON parse error"):
+                await _call_groq_only(mock_db, _raw_response(content, "stop"))
+        text = caplog.text
+        assert f"len={len(content)}" in text
+        assert "analysis: compare titles" in text
+        assert '{"same": tru' in text
+        assert "m" * 300 not in text
+
+    async def test_parse_failure_logs_short_content_once(self, mock_db, caplog):
+        with caplog.at_level("WARNING", logger="app.llm.router"):
+            with pytest.raises(LLMError, match="JSON parse error"):
+                await _call_groq_only(mock_db, _raw_response("not json", "stop"))
+        assert caplog.text.count("not json") == 1
+
 
 class TestLlmJsonProviderPacing:
     @pytest.fixture(autouse=True)

@@ -32,7 +32,7 @@ from app.constants.llm import (
     LLM_FAILURE_RATE_LIMITED,
     LLM_FAILURE_TRUNCATED,
     LLM_FINISH_REASON_LENGTH,
-    LLM_LOG_CONTENT_SNIPPET_CHARS,
+    LLM_LOG_CONTENT_EXCERPT_CHARS,
     LLM_MAX_TOKENS,
     LLM_PROVIDERS,
     LLM_REQUEST_TIMEOUT_SECONDS,
@@ -104,6 +104,18 @@ def _parse_json_content(content: str) -> dict[str, Any]:
             return json.loads(content[start : end + 1])  # type: ignore[no-any-return]
         except json.JSONDecodeError:
             raise exc from None
+
+
+def _content_excerpt(content: str) -> tuple[str, str]:
+    """``(head, tail)`` of an unparseable response for the failure log.
+
+    The tail shows whether an answer followed leaked reasoning or the text
+    just stopped (#727). Content short enough to log whole is the head alone.
+    """
+    n = LLM_LOG_CONTENT_EXCERPT_CHARS
+    if len(content) <= 2 * n:
+        return content, ""
+    return content[:n], content[-n:]
 
 
 def content_hash(text: str) -> str:
@@ -312,14 +324,16 @@ async def llm_json(
             try:
                 result: dict[str, Any] = _parse_json_content(content)
             except json.JSONDecodeError as exc:
-                snippet = content[:LLM_LOG_CONTENT_SNIPPET_CHARS]
+                head, tail = _content_excerpt(content)
                 log.warning(
                     "llm response parse failed: provider=%s finish_reason=%s "
-                    "error=%s content=%r",
+                    "error=%s len=%d head=%r tail=%r",
                     provider["name"],
                     finish_reason,
                     exc,
-                    snippet,
+                    len(content),
+                    head,
+                    tail,
                 )
                 if truncated:
                     raise _TruncatedResponse(str(exc)) from exc

@@ -32,8 +32,8 @@ LLM_FAILURE_BAD_SHAPE = "bad_shape"
 LLM_STATS_DATABASE_URL_ENV = "LLM_STATS_DATABASE_URL"
 LLM_STATS_DEFAULT_DAYS = 7
 LLM_STATS_PEAK_MINUTES_SHOWN = 5  # busiest-minute rows printed by the stats script
-# Leading chars of an unparseable response kept in the failure log.
-LLM_LOG_CONTENT_SNIPPET_CHARS = 120
+# Leading and trailing chars of an unparseable response kept in the failure log.
+LLM_LOG_CONTENT_EXCERPT_CHARS = 120
 # Min gap between Mistral fallback calls: the 5-wide fan-out lands all its
 # fallbacks at once, and Mistral answered 429 to every one last week (#636).
 # The tier allows 20k tokens/min and 1 req/s; a classify call costs ~2.2k tokens
