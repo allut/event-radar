@@ -34,6 +34,11 @@ LLM_STATS_DEFAULT_DAYS = 7
 LLM_STATS_PEAK_MINUTES_SHOWN = 5  # busiest-minute rows printed by the stats script
 # Leading and trailing chars of an unparseable response kept in the failure log.
 LLM_LOG_CONTENT_EXCERPT_CHARS = 120
+# scripts/llm_provider_probe.py: response headers kept (lowercase substrings),
+# where a separate reasoning answer lands, and how much of an error body to print.
+LLM_PROBE_LIMIT_HEADER_MARKERS: tuple[str, ...] = ("ratelimit", "retry-after")
+LLM_PROBE_REASONING_FIELDS: tuple[str, ...] = ("reasoning_content", "reasoning")
+LLM_PROBE_BODY_EXCERPT_CHARS = 300
 # Min gap between Mistral fallback calls: the 5-wide fan-out lands all its
 # fallbacks at once, and Mistral answered 429 to every one last week (#636).
 # The tier allows 20k tokens/min and 1 req/s; a classify call costs ~2.2k tokens

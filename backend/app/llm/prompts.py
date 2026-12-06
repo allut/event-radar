@@ -191,3 +191,6 @@ drinks is "none"), "political" (parties, campaigns, elections, advocacy rallies)
 "weapons" (firearms, shooting or knife sales and expos).
 
 Respond with JSON only: {{"promotion_restriction": "none"}}"""
+
+# scripts/llm_provider_probe.py: the smallest call that still exercises JSON mode.
+LLM_PROBE_PROMPT = 'Reply with JSON only: {"ok": true}'

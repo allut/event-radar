@@ -161,6 +161,27 @@ def _provider_base_url(provider: dict[str, Any]) -> str:
     return str(provider["base_url"])
 
 
+def provider_request(
+    provider: dict[str, Any], prompt: str
+) -> tuple[str, dict[str, str], dict[str, Any]] | None:
+    """``(url, headers, json_body)`` of one chat call to ``provider``, or None
+    when its key or base URL is unset. ``scripts/llm_provider_probe.py`` sends
+    the same request, so a probe answer is what ``llm_json`` would get."""
+    api_key: str = getattr(settings, provider["key_attr"], "")
+    base_url = _provider_base_url(provider)
+    if not api_key or not base_url:
+        return None
+    payload: dict[str, Any] = {
+        "model": provider["model"],
+        "messages": [{"role": "user", "content": prompt}],
+        "response_format": {"type": "json_object"},
+        "max_tokens": provider.get("max_tokens", LLM_MAX_TOKENS),
+    }
+    payload.update(provider.get("params", {}))
+    headers = {AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"}
+    return f"{base_url}/chat/completions", headers, payload
+
+
 def llm_http_client() -> httpx.AsyncClient:
     """Build an ``httpx.AsyncClient`` configured for LLM calls, for a batch
     caller (``classify_pending``, ``run_dedup_pass_llm``) to open once and
@@ -254,10 +275,10 @@ async def llm_json(
         errors.append(msg)
 
     for provider in LLM_PROVIDERS:
-        api_key: str = getattr(settings, provider["key_attr"], "")
-        base_url = _provider_base_url(provider)
-        if not api_key or not base_url:
+        request = provider_request(provider, prompt)
+        if request is None:
             continue
+        url, headers, payload = request
 
         record = LlmCall(
             task=task,
@@ -266,14 +287,6 @@ async def llm_json(
             provider=provider["name"],
             model=provider["model"],
         )
-
-        payload: dict[str, Any] = {
-            "model": provider["model"],
-            "messages": [{"role": "user", "content": prompt}],
-            "response_format": {"type": "json_object"},
-            "max_tokens": provider.get("max_tokens", LLM_MAX_TOKENS),
-        }
-        payload.update(provider.get("params", {}))
 
         limiter = _provider_limiter(provider)
         if limiter is not None:
@@ -286,18 +299,10 @@ async def llm_json(
             # fight the chain by delaying the fallback to the next one instead
             # of failing fast into it.
             if http_client is not None:
-                resp = await http_client.post(
-                    f"{base_url}/chat/completions",
-                    headers={AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"},
-                    json=payload,
-                )
+                resp = await http_client.post(url, headers=headers, json=payload)
             else:
                 async with httpx.AsyncClient(timeout=LLM_REQUEST_TIMEOUT_SECONDS) as client:
-                    resp = await client.post(
-                        f"{base_url}/chat/completions",
-                        headers={AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"},
-                        json=payload,
-                    )
+                    resp = await client.post(url, headers=headers, json=payload)
 
             if resp.status_code == http.HTTPStatus.TOO_MANY_REQUESTS:
                 log.warning(
