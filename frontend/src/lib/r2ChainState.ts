@@ -32,6 +32,15 @@ import { S3_MAX_KEYS_PER_PAGE } from '../constants/prerender';
 
 let cachedClient: { credsKey: string; client: S3Client } | null = null;
 
+// A run makes thousands of chain-state calls, so a missing-config notice is
+// logged once per process instead of once per call.
+const loggedNotices = new Set<string>();
+function logNoticeOnce(notice: string): void {
+  if (loggedNotices.has(notice)) return;
+  loggedNotices.add(notice);
+  console.log(notice);
+}
+
 /** Returns the R2 client for the current env vars, or `null` (logged) if any
  * of the three required credentials are unset — e.g. local dev builds that
  * never populated `.env.local`'s R2_* vars, mirroring commitRoundMarker's
@@ -43,8 +52,8 @@ function buildClient(): S3Client | null {
   const accessKeyId = process.env.R2_ACCESS_KEY_ID;
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
   if (!accountId || !accessKeyId || !secretAccessKey) {
-    console.log(
-      'prerender: CLOUDFLARE_ACCOUNT_ID/R2_ACCESS_KEY_ID/R2_SECRET_ACCESS_KEY not set — skipping R2 chain-state operation',
+    logNoticeOnce(
+      'prerender: CLOUDFLARE_ACCOUNT_ID/R2_ACCESS_KEY_ID/R2_SECRET_ACCESS_KEY not set — skipping R2 chain-state operations',
     );
     return null;
   }
@@ -64,7 +73,7 @@ function buildClient(): S3Client | null {
 function resolveBucket(): string | null {
   const bucket = process.env.R2_BUCKET_NAME;
   if (!bucket) {
-    console.log('prerender: R2_BUCKET_NAME not set — skipping R2 chain-state operation');
+    logNoticeOnce('prerender: R2_BUCKET_NAME not set — skipping R2 chain-state operations');
     return null;
   }
   return bucket;
