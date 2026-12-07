@@ -14,6 +14,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import event as sa_event
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from starlette.requests import Request
 
@@ -27,6 +28,7 @@ from app._generated.shared_constants import (
 )
 from app.constants.core import TALLINN_TZ
 from app.constants.events import TALLINN_CENTER_LAT, TALLINN_CENTER_LNG
+from app.constants.ops import PG_SQLSTATE_DEADLOCK_DETECTED
 from app.models.ingestion import Source
 from app.models.claims import Claim, Publisher
 from app.models.events import Event, EventSource
@@ -113,6 +115,14 @@ def session_factory(db):
         yield db
 
     return MagicMock(side_effect=lambda: _ctx())
+
+
+def deadlock_error() -> DBAPIError:
+    """The ``DBAPIError`` SQLAlchemy raises when Postgres aborts a transaction
+    as a deadlock victim: the asyncpg dialect copies the SQLSTATE onto ``.orig``."""
+    orig = Exception("deadlock detected")
+    orig.sqlstate = PG_SQLSTATE_DEADLOCK_DETECTED  # type: ignore[attr-defined]
+    return DBAPIError("UPDATE events", {}, orig)
 
 
 @pytest.fixture

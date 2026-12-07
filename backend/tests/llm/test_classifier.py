@@ -859,6 +859,52 @@ class TestClassifyPendingCancelsEndedDrafts:
         assert summary["attempted"] == 1
 
 
+class TestClassifyPendingHoldsNoRowLockOverTheNetwork:
+    """#723: row locks taken before the LLM fan-out, or by the batch's own
+    writes, were held through the network calls and deadlocked with the dedup
+    pass. Each write is committed before the next network call."""
+
+    @pytest.mark.asyncio
+    async def test_commits_before_the_llm_calls_and_before_the_emails(
+        self, mock_db, make_event
+    ):
+        calls: list[str] = []
+        cancel_result = MagicMock(rowcount=1)
+
+        async def _execute(*_args, **_kwargs):
+            calls.append("execute")
+            return cancel_result
+
+        async def _llm(*_args, **_kwargs):
+            calls.append("llm")
+            return (_BASE_RAW, "groq/openai/gpt-oss-120b")
+
+        async def _notify(*_args, **_kwargs):
+            calls.append("notify")
+            return []
+
+        mock_db.execute.side_effect = _execute
+        mock_db.commit.side_effect = lambda: calls.append("commit")
+        event = make_event()
+        event.status = "draft"
+        events_result = MagicMock()
+        events_result.all.return_value = [event]
+        existing_result = MagicMock()
+        existing_result.all.return_value = []
+        mock_db.scalars.side_effect = [events_result, existing_result]
+
+        with (
+            patch("app.llm.classifier.llm_json_or_none", AsyncMock(side_effect=_llm)),
+            patch("app.llm.classifier.notify_newly_restricted", AsyncMock(side_effect=_notify)),
+        ):
+            await classify_pending(mock_db)
+
+        assert calls[0] == "execute"  # the ended-drafts cancel
+        assert "commit" in calls[: calls.index("llm")]
+        after_llm = calls[calls.index("llm") :]
+        assert "commit" in after_llm[: after_llm.index("notify")]
+
+
 class TestClassifyEventMalformedParse:
     @pytest.mark.asyncio
     async def test_nested_list_categories_dropped_not_crashed(self, mock_db, make_event):

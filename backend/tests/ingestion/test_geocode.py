@@ -1,6 +1,7 @@
 """Tests for Nominatim geocoding (geocode_address, geocode_pending, normalize_address_for_geocoding)."""
 
 import logging
+from collections import Counter
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -1617,3 +1618,53 @@ class TestVenueExtractWordsWithin:
         from app.ingestion.geocode.venue_extract import _words_within
 
         assert not _words_within("Kopli 116 buy pills at evil.example", "Kopli 116")
+
+
+class TestGeocodePendingHoldsNoRowLockOverTheNetwork:
+    """#723: the self-heal and sibling-copy row locks were held through the
+    Nominatim pass and deadlocked with the dedup pass. Every events write is
+    committed before the next Nominatim or LLM sub-pass."""
+
+    @pytest.mark.asyncio
+    async def test_every_write_is_committed_before_the_next_network_call(
+        self, mock_db, make_event
+    ):
+        from sqlalchemy.sql.dml import Update
+
+        calls: list[str] = []
+
+        def _record(name, result):
+            async def _call(*_args, **_kwargs):
+                calls.append(name)
+                return result
+
+            return AsyncMock(side_effect=_call)
+
+        async def _execute(stmt, *_args, **_kwargs):
+            if isinstance(stmt, Update):
+                calls.append("write")
+            return MagicMock(rowcount=1, all=MagicMock(return_value=[]))
+
+        mock_db.execute.side_effect = _execute
+        mock_db.commit.side_effect = lambda: calls.append("commit")
+        pending = make_event(event_id=1)
+        pending.venue_address = "Narva mnt 7, Tallinn"
+        pending.lat = pending.lng = None
+        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[pending]))
+
+        with (
+            patch("app.ingestion.geocode.geocode_pending_venues", _record("network", (0, 0))),
+            patch("app.ingestion.geocode.extract_address_from_venue_name", _record("network", 0)),
+            patch("app.ingestion.geocode.copy_venue_from_siblings", _record("write", 1)),
+            patch("app.ingestion.geocode._run_nominatim_pass", _record("network", Counter())),
+        ):
+            await geocode_pending(mock_db)
+
+        assert calls.count("network") == 3
+        for i, call in enumerate(calls):
+            if call != "network":
+                continue
+            before = calls[:i]
+            if "write" in before:
+                last_write = len(before) - 1 - before[::-1].index("write")
+                assert "commit" in before[last_write:], calls

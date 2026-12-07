@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock
 
 import pytest
+from sqlalchemy.exc import DBAPIError
 
 from app.constants.llm import LLM_BACKLOG_MAX_DRAIN_PASSES, LLM_CLASSIFY_BATCH_SIZE
 from app.ingestion.jobs import (
@@ -12,6 +13,7 @@ from app.ingestion.jobs import (
     dedup_pass_drain_now,
     dedup_pass_drained,
 )
+from tests.conftest import deadlock_error
 
 
 @pytest.mark.asyncio
@@ -41,6 +43,45 @@ async def test_cap_reached_when_backlog_never_clears(monkeypatch):
     assert result == {"deferred_pairs": 5}
     assert run_once.await_count == LLM_BACKLOG_MAX_DRAIN_PASSES
     assert sleep.await_count == LLM_BACKLOG_MAX_DRAIN_PASSES - 1
+
+
+@pytest.mark.asyncio
+async def test_deadlocked_pass_is_followed_by_the_next_pass(monkeypatch):
+    # #723: a deadlock used to escape the drain and leave the backlog for 6h.
+    sleep = AsyncMock()
+    monkeypatch.setattr("app.ingestion.jobs.asyncio.sleep", sleep)
+
+    run_once = AsyncMock(side_effect=[deadlock_error(), {"deferred_pairs": 0}])
+
+    result = await _drain_backlog(run_once, lambda s: s["deferred_pairs"] > 0, "test")
+
+    assert result == {"deferred_pairs": 0}
+    assert run_once.await_count == 2
+    assert sleep.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_deadlock_on_the_last_pass_is_raised(monkeypatch):
+    monkeypatch.setattr("app.ingestion.jobs.asyncio.sleep", AsyncMock())
+
+    run_once = AsyncMock(side_effect=deadlock_error())
+
+    with pytest.raises(DBAPIError):
+        await _drain_backlog(run_once, lambda s: s["deferred_pairs"] > 0, "test")
+
+    assert run_once.await_count == LLM_BACKLOG_MAX_DRAIN_PASSES
+
+
+@pytest.mark.asyncio
+async def test_other_errors_still_end_the_drain(monkeypatch):
+    monkeypatch.setattr("app.ingestion.jobs.asyncio.sleep", AsyncMock())
+
+    run_once = AsyncMock(side_effect=[RuntimeError("nope"), {"deferred_pairs": 0}])
+
+    with pytest.raises(RuntimeError, match="nope"):
+        await _drain_backlog(run_once, lambda s: s["deferred_pairs"] > 0, "test")
+
+    assert run_once.await_count == 1
 
 
 @pytest.mark.asyncio

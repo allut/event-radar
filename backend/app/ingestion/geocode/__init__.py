@@ -317,13 +317,22 @@ async def geocode_pending(db: AsyncSession) -> dict:
     GEOCODE_RETRY_INTERVAL_DAYS (geocode_attempted_at), so a permanently
     un-resolvable address isn't re-sent to Nominatim every run, and events
     already known to be out of area, which never publish (#721).
+
+    Commits after each sub-pass that writes ``events`` and before the next
+    network call; the Nominatim pass keeps its own in-memory changes until its
+    periodic commits (#723).
     """
     now = datetime.now(TALLINN_TZ)
+    # Each commit below releases the events row locks taken so far before the
+    # next Nominatim or LLM call, so no lock is held over the network (#723).
     healed = await _self_heal_out_of_bbox_coords(db, now)
+    await db.commit()
     venues_geocoded, venues_failed = await geocode_pending_venues(db, now)
     synced = await _sync_venue_linked_coords(db, now)
+    await db.commit()
     extracted = await extract_address_from_venue_name(db)
     copied = await copy_venue_from_siblings(db, now)
+    await db.commit()
 
     due_before = now - timedelta(days=GEOCODE_RETRY_INTERVAL_DAYS)
     out_of_bbox = _coords_out_of_bbox()

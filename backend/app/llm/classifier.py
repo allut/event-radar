@@ -529,11 +529,16 @@ async def classify_pending(
     representative that still has a live sibling (see
     ``no_live_dedup_sibling_clause``) so that sibling isn't orphaned.
 
+    Commits twice: after the cancel and after the batch, so no ``events`` row
+    lock is held across an LLM call or a restriction email (#723).
+
     Returns a summary dict with ``attempted``, ``succeeded``, ``failed``,
-    ``cancelled`` keys. The caller must commit the session.
+    ``cancelled`` keys.
     """
     now = datetime.now(tz=TALLINN_TZ)
     cancelled = await _cancel_ended_drafts(db, now)
+    # Release the cancelled rows' locks before the LLM fan-out (#723).
+    await db.commit()
 
     rows = (
         await db.scalars(
@@ -610,8 +615,10 @@ async def classify_pending(
         else:
             failed += 1
 
+    # Commit before the emails go out, so no row lock is held across them
+    # (#723) and no notice is sent for a write that then rolls back.
+    await db.commit()
     # One bulk lookup for every event the pass newly flagged (#612).
-    await db.flush()
     await notify_newly_restricted(
         db, [(e, previous_restriction[e.id]) for e in events], now
     )

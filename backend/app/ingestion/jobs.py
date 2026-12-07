@@ -28,7 +28,7 @@ from app.db import AsyncSessionLocal
 from app.dedup.llm_tiebreaker import run_dedup_pass_llm
 from app.ingestion.registry import ADAPTER_REGISTRY
 from app.models.ingestion import Source
-from app.db import run_in_session
+from app.db import is_deadlock, run_in_session
 
 log = logging.getLogger(__name__)
 
@@ -109,7 +109,10 @@ async def ingest_all_enabled(kind: str | None = None) -> list[dict]:
 
 
 async def _run_db_job(
-    label: str, func: Callable[..., Awaitable[dict]]
+    label: str,
+    func: Callable[..., Awaitable[dict]],
+    *,
+    retry_deadlock: bool = False,
 ) -> dict:
     """Run ``func(db)`` via the shared ``run_in_session`` runner
     (app/db.py), always committing, and log the summary.
@@ -118,9 +121,19 @@ async def _run_db_job(
     only the per-label success/failure logging. Shared shape for every
     scheduler job below except ``ingest_source``, whose contract is
     commit-on-error (the IngestionRun error record must persist).
+
+    ``retry_deadlock=True`` re-runs ``func`` once, in a fresh session, when
+    Postgres picks it as a deadlock victim (#723). Only for a job that re-reads
+    its own work list, so the rolled-back run is simply done again.
     """
     try:
-        summary = await run_in_session(func, commit=True)
+        try:
+            summary = await run_in_session(func, commit=True)
+        except Exception as exc:
+            if not (retry_deadlock and is_deadlock(exc)):
+                raise
+            log.warning("%s hit a deadlock, retrying once", label)
+            summary = await run_in_session(func, commit=True)
     except Exception:
         log.exception("%s failed", label)
         raise
@@ -142,28 +155,28 @@ async def dedup_pass(*, retry_seconds: int = LLM_BACKLOG_RETRY_SECONDS) -> dict:
     async def _run(db: AsyncSession) -> dict:
         return await run_dedup_pass_llm(db, retry_seconds=retry_seconds)
 
-    return await _run_db_job(JOB_LABEL_DEDUP_PASS, _run)
+    return await _run_db_job(JOB_LABEL_DEDUP_PASS, _run, retry_deadlock=True)
 
 
 async def classify_pending_job() -> dict:
     """Classify canonical draft events via LLM (one batch per call)."""
     from app.llm.classifier import classify_pending
 
-    return await _run_db_job(JOB_ID_CLASSIFY_PENDING, classify_pending)
+    return await _run_db_job(JOB_ID_CLASSIFY_PENDING, classify_pending, retry_deadlock=True)
 
 
 async def publish_pending_job() -> dict:
     """Promote qualifying classified events to published (one bulk UPDATE per call)."""
     from app.publish import publish_pending
 
-    return await _run_db_job(JOB_ID_PUBLISH_PENDING, publish_pending)
+    return await _run_db_job(JOB_ID_PUBLISH_PENDING, publish_pending, retry_deadlock=True)
 
 
 async def geocode_pending_job() -> dict:
     """Geocode events with a venue_address but no lat/lng (one batch per call)."""
     from app.ingestion.geocode import geocode_pending
 
-    return await _run_db_job(JOB_ID_GEOCODE_PENDING, geocode_pending)
+    return await _run_db_job(JOB_ID_GEOCODE_PENDING, geocode_pending, retry_deadlock=True)
 
 
 async def backfill_publisher_ids_job() -> dict:
@@ -171,7 +184,9 @@ async def backfill_publisher_ids_job() -> dict:
     (one bounded batch pass per call; no-op once nothing is unstamped)."""
     from app.ingestion.publisher_backfill import backfill_publisher_ids
 
-    return await _run_db_job(JOB_ID_BACKFILL_PUBLISHER_IDS, backfill_publisher_ids)
+    return await _run_db_job(
+        JOB_ID_BACKFILL_PUBLISHER_IDS, backfill_publisher_ids, retry_deadlock=True
+    )
 
 
 async def refetch_event_details_job() -> dict:
@@ -242,6 +257,10 @@ async def _drain_backlog(
     connection is held across the sleep). ``has_backlog`` inspects the pass
     summary and returns True while more work remains.
 
+    A pass that ends in a deadlock counts as backlog remaining, so the next
+    pass runs as usual; only a deadlock on the last pass is raised. Any other
+    error ends the drain.
+
     ``retry_seconds=0`` skips the sleep between passes (immediate drain,
     suitable for a synchronous HTTP request). ``aggregate=True`` returns
     summed counts across all passes plus a ``"passes"`` count instead of the
@@ -250,11 +269,19 @@ async def _drain_backlog(
     summary: dict = {}
     summaries: list[dict] = []
     for attempt in range(LLM_BACKLOG_MAX_DRAIN_PASSES):
-        summary = await run_once()
-        summaries.append(summary)
-        if not has_backlog(summary):
-            break
-        if attempt + 1 < LLM_BACKLOG_MAX_DRAIN_PASSES:
+        last_pass = attempt + 1 == LLM_BACKLOG_MAX_DRAIN_PASSES
+        try:
+            summary = await run_once()
+        except Exception as exc:
+            # A deadlock rolled back only this pass; the next one redoes it (#723).
+            if last_pass or not is_deadlock(exc):
+                raise
+            log.warning("%s pass deadlocked, moving on to the next pass", label)
+        else:
+            summaries.append(summary)
+            if not has_backlog(summary):
+                break
+        if not last_pass:
             if retry_seconds:
                 log.info(
                     "%s backlog remains, retrying in %ds: %s",
