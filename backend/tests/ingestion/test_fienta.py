@@ -1,4 +1,5 @@
 """Tests for FientaAdapter — normalize() and fetch_raw() with pagination."""
+
 import http
 import logging
 import pytest
@@ -60,6 +61,7 @@ def _adapter(organizer_ids=None, base_url=None):
 # ---------------------------------------------------------------------------
 # normalize() — unit tests (no I/O)
 # ---------------------------------------------------------------------------
+
 
 class TestNormalize:
     def test_full_event(self):
@@ -151,7 +153,11 @@ class TestNormalize:
         assert result.starts_at.tzinfo == TALLINN_TZ
 
     def test_title_fallback_to_title_field(self):
-        raw = {"id": "30", "title": "Alt Title", "starts_at": "2026-11-01T20:00:00+03:00"}
+        raw = {
+            "id": "30",
+            "title": "Alt Title",
+            "starts_at": "2026-11-01T20:00:00+03:00",
+        }
         result = _adapter().normalize(raw)
         assert result is not None
         assert result.title == "Alt Title"
@@ -222,7 +228,10 @@ class TestNormalize:
             "id": "200",
             "name": "Merged Event",
             "starts_at": "2026-10-01T20:00:00+03:00",
-            "venue": {"name": "Listing Venue", "address": "Narva mnt 7, 10117 Tallinn, Harju maakond"},
+            "venue": {
+                "name": "Listing Venue",
+                "address": "Narva mnt 7, 10117 Tallinn, Harju maakond",
+            },
             "price_from_string": "From 28 EUR",
             "url": "https://fienta.com/ev200",
         }
@@ -231,14 +240,30 @@ class TestNormalize:
         return raw
 
     def test_detail_coords_filled_when_in_estonia(self):
-        raw = self._raw_with_detail({"lat": 59.437, "lng": 24.753, "venue_name": None, "venue_address": None, "price_min": None, "price_max": None, "currency": None})
+        raw = self._raw_with_detail({
+            "lat": 59.437,
+            "lng": 24.753,
+            "venue_name": None,
+            "venue_address": None,
+            "price_min": None,
+            "price_max": None,
+            "currency": None,
+        })
         result = _adapter().normalize(raw)
         assert result is not None
         assert result.lat == pytest.approx(59.437)
         assert result.lng == pytest.approx(24.753)
 
     def test_detail_coords_rejected_outside_estonia(self):
-        raw = self._raw_with_detail({"lat": 60.169, "lng": 24.935, "venue_name": None, "venue_address": None, "price_min": None, "price_max": None, "currency": None})
+        raw = self._raw_with_detail({
+            "lat": 60.169,
+            "lng": 24.935,
+            "venue_name": None,
+            "venue_address": None,
+            "price_min": None,
+            "price_max": None,
+            "currency": None,
+        })
         result = _adapter().normalize(raw)
         assert result is not None
         assert result.lat is None
@@ -246,7 +271,15 @@ class TestNormalize:
 
     def test_detail_coords_rejected_outside_tallinn_region(self):
         # Tartu: in Estonia but outside TALLINN_REGION_BBOX; geocode self-heal would NULL it (#635).
-        raw = self._raw_with_detail({"lat": 58.378, "lng": 26.729, "venue_name": None, "venue_address": None, "price_min": None, "price_max": None, "currency": None})
+        raw = self._raw_with_detail({
+            "lat": 58.378,
+            "lng": 26.729,
+            "venue_name": None,
+            "venue_address": None,
+            "price_min": None,
+            "price_max": None,
+            "currency": None,
+        })
         result = _adapter().normalize(raw)
         assert result is not None
         assert result.lat is None
@@ -254,8 +287,13 @@ class TestNormalize:
 
     def test_detail_price_max_fills_open_ended_listing(self):
         raw = self._raw_with_detail({
-            "lat": None, "lng": None, "venue_name": None, "venue_address": None,
-            "price_min": 28.0, "price_max": 75.0, "currency": "EUR",
+            "lat": None,
+            "lng": None,
+            "venue_name": None,
+            "venue_address": None,
+            "price_min": 28.0,
+            "price_max": 75.0,
+            "currency": "EUR",
         })
         result = _adapter().normalize(raw)
         assert result is not None
@@ -269,8 +307,13 @@ class TestNormalize:
         price_max is raised to the detail's paid ceiling."""
         raw = self._raw_with_detail(
             {
-                "lat": None, "lng": None, "venue_name": None, "venue_address": None,
-                "price_min": 10.0, "price_max": 40.0, "currency": "EUR",
+                "lat": None,
+                "lng": None,
+                "venue_name": None,
+                "venue_address": None,
+                "price_min": 10.0,
+                "price_max": 40.0,
+                "currency": "EUR",
             },
             price_from_string="Free",
         )
@@ -285,8 +328,13 @@ class TestNormalize:
         has_free_tier — mirrors event 158 (Deltakutse x Fotografiska)."""
         raw = self._raw_with_detail(
             {
-                "lat": None, "lng": None, "venue_name": None, "venue_address": None,
-                "price_min": 14.0, "price_max": 17.0, "currency": "EUR",
+                "lat": None,
+                "lng": None,
+                "venue_name": None,
+                "venue_address": None,
+                "price_min": 14.0,
+                "price_max": 17.0,
+                "currency": "EUR",
                 "has_free_tier": True,
             },
             price_from_string="From 14 EUR, free",
@@ -302,8 +350,13 @@ class TestNormalize:
         extractor — the listing's price ('From 39 EUR') must survive."""
         raw = self._raw_with_detail(
             {
-                "lat": None, "lng": None, "venue_name": None, "venue_address": None,
-                "price_min": None, "price_max": None, "currency": None,
+                "lat": None,
+                "lng": None,
+                "venue_name": None,
+                "venue_address": None,
+                "price_min": None,
+                "price_max": None,
+                "currency": None,
             },
             price_from_string="From 39 EUR",
         )
@@ -314,8 +367,13 @@ class TestNormalize:
 
     def test_listing_price_fills_when_detail_has_no_price(self):
         raw = self._raw_with_detail({
-            "lat": None, "lng": None, "venue_name": None, "venue_address": None,
-            "price_min": None, "price_max": None, "currency": None,
+            "lat": None,
+            "lng": None,
+            "venue_name": None,
+            "venue_address": None,
+            "price_min": None,
+            "price_max": None,
+            "currency": None,
         })
         result = _adapter().normalize(raw)
         assert result is not None
@@ -325,8 +383,13 @@ class TestNormalize:
 
     def test_venue_name_listing_wins_over_detail(self):
         raw = self._raw_with_detail({
-            "lat": None, "lng": None, "venue_name": "Detail Venue", "venue_address": None,
-            "price_min": None, "price_max": None, "currency": None,
+            "lat": None,
+            "lng": None,
+            "venue_name": "Detail Venue",
+            "venue_address": None,
+            "price_min": None,
+            "price_max": None,
+            "currency": None,
         })
         result = _adapter().normalize(raw)
         assert result is not None
@@ -335,10 +398,18 @@ class TestNormalize:
     def test_venue_name_detail_fills_when_listing_empty(self):
         raw = self._raw_with_detail(
             {
-                "lat": None, "lng": None, "venue_name": "Detail Venue", "venue_address": None,
-                "price_min": None, "price_max": None, "currency": None,
+                "lat": None,
+                "lng": None,
+                "venue_name": "Detail Venue",
+                "venue_address": None,
+                "price_min": None,
+                "price_max": None,
+                "currency": None,
             },
-            venue={"name": None, "address": "Narva mnt 7, 10117 Tallinn, Harju maakond"},
+            venue={
+                "name": None,
+                "address": "Narva mnt 7, 10117 Tallinn, Harju maakond",
+            },
         )
         result = _adapter().normalize(raw)
         assert result is not None
@@ -346,9 +417,13 @@ class TestNormalize:
 
     def test_listing_address_with_postal_code_wins(self):
         raw = self._raw_with_detail({
-            "lat": None, "lng": None, "venue_name": None,
+            "lat": None,
+            "lng": None,
+            "venue_name": None,
             "venue_address": "Pärnu mnt 5, Tallinn",  # no postal code
-            "price_min": None, "price_max": None, "currency": None,
+            "price_min": None,
+            "price_max": None,
+            "currency": None,
         })
         result = _adapter().normalize(raw)
         assert result is not None
@@ -358,9 +433,13 @@ class TestNormalize:
     def test_detail_address_used_when_listing_lacks_postal_code(self):
         raw = self._raw_with_detail(
             {
-                "lat": None, "lng": None, "venue_name": None,
+                "lat": None,
+                "lng": None,
+                "venue_name": None,
                 "venue_address": "Pärnu mnt 5, 10119 Tallinn",  # has postal code
-                "price_min": None, "price_max": None, "currency": None,
+                "price_min": None,
+                "price_max": None,
+                "currency": None,
             },
             venue={"name": "Venue", "address": "Vanaturu kael 3"},  # no postal code
         )
@@ -373,7 +452,10 @@ class TestNormalize:
             "id": "300",
             "name": "No Detail",
             "starts_at": "2026-11-01T18:00:00+03:00",
-            "venue": {"name": "Classic Venue", "address": "Viru 4, 10140 Tallinn, Harju maakond"},
+            "venue": {
+                "name": "Classic Venue",
+                "address": "Viru 4, 10140 Tallinn, Harju maakond",
+            },
             "price_from_string": "15 EUR",
         }
         result = _adapter().normalize(raw)
@@ -387,11 +469,18 @@ class TestNormalize:
     def test_is_target_city_on_merged_address(self):
         raw = self._raw_with_detail(
             {
-                "lat": None, "lng": None, "venue_name": None,
+                "lat": None,
+                "lng": None,
+                "venue_name": None,
                 "venue_address": "Ülikooli 18, 51003 Tartu, Tartumaa",
-                "price_min": None, "price_max": None, "currency": None,
+                "price_min": None,
+                "price_max": None,
+                "currency": None,
             },
-            venue={"name": "Venue", "address": "Vanaturu kael 3"},  # no postal code, kept
+            venue={
+                "name": "Venue",
+                "address": "Vanaturu kael 3",
+            },  # no postal code, kept
         )
         # listing has no postal code → detail addr wins → Tartu → filtered
         result = _adapter().normalize(raw)
@@ -446,7 +535,11 @@ class TestNormalize:
 
     def test_no_venue_address_kept(self):
         """No address at all → city-less → kept."""
-        raw = {"id": "98", "name": "Mystery Venue", "starts_at": "2026-08-01T10:00:00+03:00"}
+        raw = {
+            "id": "98",
+            "name": "Mystery Venue",
+            "starts_at": "2026-08-01T10:00:00+03:00",
+        }
         assert _adapter().normalize(raw) is not None
 
     # -------------------------------------------------------------------
@@ -465,7 +558,11 @@ class TestNormalize:
         assert result.publisher_external_id == "42"
 
     def test_publisher_external_id_none_when_unstamped(self):
-        raw = {"id": "2", "name": "No Organizer", "starts_at": "2026-08-01T10:00:00+03:00"}
+        raw = {
+            "id": "2",
+            "name": "No Organizer",
+            "starts_at": "2026-08-01T10:00:00+03:00",
+        }
         result = _adapter().normalize(raw)
         assert result is not None
         assert result.publisher_external_id is None
@@ -474,6 +571,7 @@ class TestNormalize:
 # ---------------------------------------------------------------------------
 # fetch_raw() + pagination — async tests using httpx mock transport
 # ---------------------------------------------------------------------------
+
 
 def _mock_response(json_data, status_code=http.HTTPStatus.OK):
     return httpx.Response(status_code, json=json_data)
@@ -543,7 +641,9 @@ class TestFetchRaw:
         assert all(e["organizer_id"] == 1 for e in result)
 
     @pytest.mark.asyncio
-    async def test_meta_pagination_missing_current_page_warns_and_continues(self, caplog):
+    async def test_meta_pagination_missing_current_page_warns_and_continues(
+        self, caplog
+    ):
         """Missing meta.current_page falls back to the local page counter and warns."""
         pages = {
             1: {"data": [{"id": "1"}], "meta": {"last_page": 2}},
@@ -556,8 +656,12 @@ class TestFetchRaw:
 
         adapter = _adapter(organizer_ids=[1])
         with caplog.at_level(logging.WARNING):
-            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-                result = await adapter.fetch_organizer(client, settings.FIENTA_BASE_URL, 1)
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(handler)
+            ) as client:
+                result = await adapter.fetch_organizer(
+                    client, settings.FIENTA_BASE_URL, 1
+                )
 
         assert [e["id"] for e in result] == ["1", "2"]
         assert "current_page missing" in caplog.text
@@ -572,8 +676,12 @@ class TestFetchRaw:
 
         adapter = _adapter(organizer_ids=[1])
         with caplog.at_level(logging.WARNING):
-            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-                result = await adapter.fetch_organizer(client, settings.FIENTA_BASE_URL, 1)
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(handler)
+            ) as client:
+                result = await adapter.fetch_organizer(
+                    client, settings.FIENTA_BASE_URL, 1
+                )
 
         assert [e["id"] for e in result] == ["1"]
         assert caplog.text == ""
@@ -605,7 +713,10 @@ class TestFetchRaw:
     async def test_links_next_host_mismatch_stops_pagination(self):
         """links.next pointing to a different host must not be followed (SSRF guard)."""
         base = settings.FIENTA_BASE_URL
-        page1 = {"data": [{"id": "A"}], "links": {"next": "https://evil.internal/steal"}}
+        page1 = {
+            "data": [{"id": "A"}],
+            "links": {"next": "https://evil.internal/steal"},
+        }
 
         async def handler(request):
             if "evil" in str(request.url):
@@ -621,6 +732,7 @@ class TestFetchRaw:
     @pytest.mark.asyncio
     async def test_per_organizer_error_isolation(self):
         """A 404 on one organizer must not abort fetching others."""
+
         async def handler(request):
             org = request.url.params.get("organizer")
             if org == "99":
@@ -641,6 +753,7 @@ class TestFetchRaw:
     @pytest.mark.asyncio
     async def test_multiple_organizers_aggregated(self):
         """Events from multiple organizers are all returned."""
+
         async def handler(request):
             org = request.url.params.get("organizer")
             return _mock_response([{"id": f"org{org}-ev1"}, {"id": f"org{org}-ev2"}])
@@ -727,6 +840,7 @@ class TestFetchRaw:
 # ---------------------------------------------------------------------------
 # fetch_raw() — detail fetch behavior
 # ---------------------------------------------------------------------------
+
 
 class TestFetchRawDetailFetch:
     @pytest.mark.asyncio
@@ -884,9 +998,7 @@ class TestFetchRawDetailFetch:
 
         async def handler(request):
             if str(request.url) == f"{base}/event/1":
-                return httpx.Response(
-                    302, headers={"Location": f"{base}/et/event/1"}
-                )
+                return httpx.Response(302, headers={"Location": f"{base}/et/event/1"})
             if str(request.url) == f"{base}/et/event/1":
                 return httpx.Response(200, text=detail_content)
             return _mock_response(listing)
@@ -942,6 +1054,7 @@ class TestFetchRawDetailFetch:
 # fetch_raw() — rate limiting + 429 retry behavior
 # ---------------------------------------------------------------------------
 
+
 class TestFetchRawRateLimiting:
     @pytest.mark.asyncio
     async def test_429_then_200_listing_not_dropped(self):
@@ -971,6 +1084,7 @@ class TestFetchRawRateLimiting:
     @pytest.mark.asyncio
     async def test_limiter_acquire_called_per_listing_request(self):
         """Each listing request must go through the shared AsyncRateLimiter."""
+
         async def handler(request):
             return _mock_response([{"id": "1"}, {"id": "2"}])
 
@@ -1001,14 +1115,17 @@ class TestFientaPresyncPublishers:
     async def test_empty_lookup_triggers_sync_then_reloads_lookup(self, mock_db):
         adapter = _adapter(organizer_ids=[42])
 
-        with patch(
-            "app.ingestion.sources.fienta.sync_fienta_organizers",
-            new_callable=AsyncMock,
-        ) as mock_sync, patch(
-            "app.ingestion.sources.fienta.load_publisher_lookup",
-            new_callable=AsyncMock,
-            return_value={"42": 7},
-        ) as mock_reload:
+        with (
+            patch(
+                "app.ingestion.sources.fienta.sync_fienta_organizers",
+                new_callable=AsyncMock,
+            ) as mock_sync,
+            patch(
+                "app.ingestion.sources.fienta.load_publisher_lookup",
+                new_callable=AsyncMock,
+                return_value={"42": 7},
+            ) as mock_reload,
+        ):
             result = await adapter._presync_publishers(mock_db, {})
 
         mock_sync.assert_awaited_once_with(mock_db)

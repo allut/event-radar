@@ -56,9 +56,7 @@ from tests.ingestion.conftest import soup as _soup
 
 
 def _addrinfo(*ips: str) -> list:
-    return [
-        (socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0)) for ip in ips
-    ]
+    return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0)) for ip in ips]
 
 
 class TestMakeSlug:
@@ -360,7 +358,9 @@ class TestHttpGetBodyCap:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("declared", [None, "500"])
-    async def test_oversize_error_body_is_truncated_not_too_large(self, monkeypatch, declared):
+    async def test_oversize_error_body_is_truncated_not_too_large(
+        self, monkeypatch, declared
+    ):
         monkeypatch.setattr(http_client, "HTTP_MAX_RESPONSE_BYTES", 100)
 
         async def chunks():
@@ -421,19 +421,26 @@ class TestIsExplicitText:
 
     # Kink/BDSM (added after event 563 audit — "Butt Stuff Workshop")
     def test_positive_strap_on_fisting_description(self):
-        assert is_explicit_text(
-            "Butt Stuff Workshop",
-            "Talking about anal pleasure, strap-on play and fisting.",
-        ) is True
+        assert (
+            is_explicit_text(
+                "Butt Stuff Workshop",
+                "Talking about anal pleasure, strap-on play and fisting.",
+            )
+            is True
+        )
 
     def test_positive_femdom_party_title(self):
-        assert is_explicit_text("Kultus FemDom party: Crossdress & Sissyfication") is True
+        assert (
+            is_explicit_text("Kultus FemDom party: Crossdress & Sissyfication") is True
+        )
 
     def test_positive_bdsm_keyword(self):
         assert is_explicit_text("Intro to BDSM for beginners") is True
 
     def test_positive_anal_sex_phrase(self):
-        assert is_explicit_text("Workshop", "A night about anal sex and pleasure.") is True
+        assert (
+            is_explicit_text("Workshop", "A night about anal sex and pleasure.") is True
+        )
 
     def test_negative_swing_jazz_concert(self):
         assert is_explicit_text("Swing Jazz Night at the Hall") is False
@@ -446,22 +453,31 @@ class TestIsExplicitText:
         # cuddle-party event whose host bio says "sex and kink coach" —
         # Layer-1 flags skip the LLM call entirely, so there's no backstop
         # for a Layer-1 false positive.
-        assert is_explicit_text(
-            "Cuddle party", "Hosted by a sex and kink coach. Nonsexual touch only."
-        ) is False
+        assert (
+            is_explicit_text(
+                "Cuddle party", "Hosted by a sex and kink coach. Nonsexual touch only."
+            )
+            is False
+        )
 
     def test_negative_fetish_bare_word_not_flagged(self):
         # Bare "fetish"/"fetiš" dropped after false-positiving on a
         # dance-theater piece referencing the "fetish dance scene".
-        assert is_explicit_text(
-            "Flex", "The artist works in the club, fetish, and pole dance scene."
-        ) is False
+        assert (
+            is_explicit_text(
+                "Flex", "The artist works in the club, fetish, and pole dance scene."
+            )
+            is False
+        )
 
     def test_positive_multiword_phrase_across_literal_newline(self):
         # Multi-word keywords ("anal sex", "sissy play", ...) must still
         # match when the two words are split by a literal newline or run of
         # whitespace within a single text node, not just an HTML tag break.
-        assert is_explicit_text("Workshop", "A night about anal\nsex and pleasure.") is True
+        assert (
+            is_explicit_text("Workshop", "A night about anal\nsex and pleasure.")
+            is True
+        )
 
 
 class TestIsNonEventText:
@@ -476,7 +492,9 @@ class TestIsNonEventText:
         assert is_non_event_text("Подарочный билет на экскурсию!", "Tallinn") is True
 
     def test_russian_webinar_title(self):
-        assert is_non_event_text("Запись вебинара «Ожоги»", "Lastekohvik Domino") is True
+        assert (
+            is_non_event_text("Запись вебинара «Ожоги»", "Lastekohvik Domino") is True
+        )
 
     def test_webinar_english_title(self):
         assert is_non_event_text("Marketing webinar for founders", None) is True
@@ -486,10 +504,16 @@ class TestIsNonEventText:
         assert is_non_event_text("Как пережить болезни малыша?", "MamaOnline") is True
 
     def test_mamaonline_domain_venue(self):
-        assert is_non_event_text("Онлайн-курс «Подготовка к родам»", "mamaonline.eu") is True
+        assert (
+            is_non_event_text("Онлайн-курс «Подготовка к родам»", "mamaonline.eu")
+            is True
+        )
 
     def test_online_venue_with_url(self):
-        assert is_non_event_text("Расслабляющий массаж", "Онлайн, https://example.eu") is True
+        assert (
+            is_non_event_text("Расслабляющий массаж", "Онлайн, https://example.eu")
+            is True
+        )
 
     def test_plain_online_venue(self):
         assert is_non_event_text("Режим питания ребенка", "online") is True
@@ -500,19 +524,25 @@ class TestIsNonEventText:
 
     def test_raamatute_title_not_flagged(self):
         # "raamat" is deliberately NOT a keyword — book-themed events are real events.
-        assert is_non_event_text(
-            "Pokudel külas: haridusprogramm Edgar Valteri raamatute ainetel",
-            "Südalinna Teater",
-        ) is False
+        assert (
+            is_non_event_text(
+                "Pokudel külas: haridusprogramm Edgar Valteri raamatute ainetel",
+                "Südalinna Teater",
+            )
+            is False
+        )
 
     def test_annetuskontsert_compound_not_flagged(self):
         # Word boundary: "annetus" must not match inside a compound title.
         assert is_non_event_text("Annetuskontsert lastele", "Estonia") is False
 
     def test_in_person_koolitus_not_flagged(self):
-        assert is_non_event_text(
-            "Vaimse tervise esmaabi koolitus Tallinnas", "Example Essentials MTÜ"
-        ) is False
+        assert (
+            is_non_event_text(
+                "Vaimse tervise esmaabi koolitus Tallinnas", "Example Essentials MTÜ"
+            )
+            is False
+        )
 
     def test_gift_card_in_description_scope_note(self):
         # Only title/venue are scanned — the function takes no description arg,
@@ -525,7 +555,9 @@ class TestIsNonEventText:
 
 class TestAddressCity:
     def test_extracts_tallinn(self):
-        assert address_city("Narva maantee 63, 10152 Tallinn, Harju maakond") == "Tallinn"
+        assert (
+            address_city("Narva maantee 63, 10152 Tallinn, Harju maakond") == "Tallinn"
+        )
 
     def test_extracts_tartu(self):
         assert address_city("Ülikooli 18, 51003 Tartu, Tartumaa") == "Tartu"
@@ -589,7 +621,10 @@ class TestParsePriceFromString:
             (None, (None, None, None, False)),
             ("", (None, None, None, False)),
             ("From 9.50 EUR", (9.5, None, "EUR", False)),
-            ("From 3,08 EUR", (3.08, None, "EUR", False)),  # comma decimal defensiveness
+            (
+                "From 3,08 EUR",
+                (3.08, None, "EUR", False),
+            ),  # comma decimal defensiveness
             ("From 20 CHF", (20.0, None, "CHF", False)),
             ("18 PLN", (18.0, 18.0, "PLN", False)),
             ("sold out", (None, None, None, False)),  # unparseable, not free
@@ -688,7 +723,9 @@ class TestPriceContextDigest:
     def test_truncation_never_cuts_a_line_mid_amount(self):
         """The cap must drop whole trailing lines, never slice a kept line —
         otherwise a price literal like '€199' could survive as '€19'."""
-        long_html = "<p>" + "".join(f"Tier {i} €{100 + i}<br>" for i in range(200)) + "</p>"
+        long_html = (
+            "<p>" + "".join(f"Tier {i} €{100 + i}<br>" for i in range(200)) + "</p>"
+        )
         digest = price_context_digest(long_html)
         for line in digest.splitlines():
             assert line == line.strip()
@@ -814,7 +851,9 @@ class TestExtractJsonldEventOffers:
         html = _ld_script(
             '{"@type":"Event","offers":{"@type":"Offer","price":"10","priceCurrency":"EUROS"}}'
         )
-        price_min, price_max, currency, has_free = extract_jsonld_event_offers(_soup(html))
+        price_min, price_max, currency, has_free = extract_jsonld_event_offers(
+            _soup(html)
+        )
         assert (price_min, price_max, has_free) == (10.0, 10.0, False)
         assert currency is None
 
@@ -855,7 +894,9 @@ def _http_status_error(status_code, headers=None):
 
 class TestRetryAfterSeconds:
     def test_numeric_seconds(self):
-        exc = _http_status_error(http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "5"})
+        exc = _http_status_error(
+            http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "5"}
+        )
         assert retry_after_seconds(exc) == 5.0
 
     def test_http_date_form(self):
@@ -907,7 +948,9 @@ def _retry_state(exc, attempt_number=1):
 
 class TestRetryWait:
     def test_429_with_retry_after_uses_header_value(self):
-        exc = _http_status_error(http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "7"})
+        exc = _http_status_error(
+            http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "7"}
+        )
         assert _retry_wait(_retry_state(exc)) == 7.0
 
     def test_non_429_falls_back_to_jittered_exponential(self):
@@ -988,7 +1031,9 @@ class TestSourceAdapterRun:
     @pytest.mark.asyncio
     async def test_known_ids_passed_and_connection_released_before_crawl(self, mock_db):
         source = MagicMock(id=1)
-        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=["known-1"]))
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=["known-1"])
+        )
         adapter = _FakeAdapter(source, fetch_result=[{"id": "x"}])
 
         run = await adapter.run(mock_db)
@@ -1035,7 +1080,9 @@ class TestSourceAdapterRun:
         source = MagicMock(id=1)
         mock_db.scalars.side_effect = [
             MagicMock(all=MagicMock(return_value=[])),  # existing_external_ids
-            MagicMock(all=MagicMock(return_value=[])),  # recent raw_events filter excludes it
+            MagicMock(
+                all=MagicMock(return_value=[])
+            ),  # recent raw_events filter excludes it
         ]
         adapter = _FakeAdapter(source, fetch_result=[])
 
@@ -1056,7 +1103,9 @@ class TestSourceAdapterRun:
         assert run.started_at is not None
 
     @pytest.mark.asyncio
-    async def test_fetch_raw_failure_before_persist_still_records_run_error(self, mock_db):
+    async def test_fetch_raw_failure_before_persist_still_records_run_error(
+        self, mock_db
+    ):
         source = MagicMock(id=1)
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
         adapter = _FakeAdapter(source, fetch_exc=RuntimeError("crawl exploded"))
@@ -1114,7 +1163,9 @@ class TestSourceAdapterRunKnownIdSkip:
         mock_db.scalar.assert_not_awaited()
         # Still marked processed and not counted as new, matching pre-fix behavior.
         added_raw_events = [
-            c.args[0] for c in mock_db.add.call_args_list if hasattr(c.args[0], "processed_at")
+            c.args[0]
+            for c in mock_db.add.call_args_list
+            if hasattr(c.args[0], "processed_at")
         ]
         assert len(added_raw_events) == 1
         assert added_raw_events[0].processed_at is not None
@@ -1139,7 +1190,9 @@ class TestSourceAdapterRunKnownIdSkip:
         await adapter.run(mock_db)
 
         raw_events = [
-            c.args[0] for c in mock_db.add.call_args_list if hasattr(c.args[0], "processed_at")
+            c.args[0]
+            for c in mock_db.add.call_args_list
+            if hasattr(c.args[0], "processed_at")
         ]
         assert len(raw_events) == 1
         # processed_at set by the post-insert path (line ~1063), not by the skip
@@ -1335,7 +1388,9 @@ class TestInsertNormalizedEvent:
         excludes organizer submissions), so it only needs the scheme-only
         safe_external_url check — an off-allowlist host is kept."""
         self._nested_cm(mock_db)
-        source = MagicMock(id=1, slug="user_submission", kind=SOURCE_KIND_USER_SUBMISSION)
+        source = MagicMock(
+            id=1, slug="user_submission", kind=SOURCE_KIND_USER_SUBMISSION
+        )
         normalized = NormalizedEvent(
             external_id="ext-3",
             title="Organizer Event",
@@ -1412,7 +1467,9 @@ class TestInsertNormalizedEvent:
         """organizer_events.py's direct-submission call site never passes a
         lookup — publisher_id must stay NULL, never raise."""
         self._nested_cm(mock_db)
-        source = MagicMock(id=1, slug="user_submission", kind=SOURCE_KIND_USER_SUBMISSION)
+        source = MagicMock(
+            id=1, slug="user_submission", kind=SOURCE_KIND_USER_SUBMISSION
+        )
         normalized = NormalizedEvent(
             external_id="ext-7",
             title="Organizer Submission",
@@ -1560,7 +1617,8 @@ class TestBoundedNumbers:
     """OWASP audit M-6: Infinity/NaN/huge numbers must never reach the DB."""
 
     @pytest.mark.parametrize(
-        "value", [float("inf"), float("nan"), 1e12, 10**7, -1, "Infinity", "NaN", "x", None]
+        "value",
+        [float("inf"), float("nan"), 1e12, 10**7, -1, "Infinity", "NaN", "x", None],
     )
     def test_parse_bounded_price_rejects(self, value):
         from app.ingestion.pricing import parse_bounded_price
@@ -1627,7 +1685,9 @@ class TestExistingExternalIds:
     async def test_bounds_on_end_of_event_not_start(self, mock_db):
         """#532: a long-running listing (old starts_at, future ends_at) must stay
         in the skip set, so the cutoff is on coalesce(ends_at, starts_at)."""
-        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=["a", None]))
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=["a", None])
+        )
 
         result = await existing_external_ids(mock_db, 1)
 

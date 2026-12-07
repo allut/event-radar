@@ -141,9 +141,7 @@ def fold_legacy_category(data: Any) -> Any:
     return data
 
 
-def validate_price_ordering(
-    price_min: float | None, price_max: float | None
-) -> None:
+def validate_price_ordering(price_min: float | None, price_max: float | None) -> None:
     """Shared by organizer_events.py's SubmitEventBody/PatchEventBody and
     organizer_venues.py's VenueBody/VenuePatchBody `price_min > price_max`
     ordering check."""
@@ -151,7 +149,9 @@ def validate_price_ordering(
         raise ValueError("price_min must not be greater than price_max")
 
 
-def validate_time_ordering(starts_at: datetime | None, ends_at: datetime | None) -> None:
+def validate_time_ordering(
+    starts_at: datetime | None, ends_at: datetime | None
+) -> None:
     """Shared by organizer_events.py's SubmitEventBody/PatchEventBody and
     organizer_claim_edits.py's PatchClaimEventBody `ends_at < starts_at`
     ordering check. Both-present only — a patch touching just one of the pair

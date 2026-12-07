@@ -51,7 +51,9 @@ async def users(db, n: int) -> list[User]:
     out = []
     for _ in range(n):
         u = User(
-            email=f"d5-{next(_n)}-{os.getpid()}@example.com", email_verified=True, locale="en"
+            email=f"d5-{next(_n)}-{os.getpid()}@example.com",
+            email_verified=True,
+            locale="en",
         )
         db.add(u)
         out.append(u)
@@ -68,13 +70,17 @@ async def organic(make, n: int = 8) -> list:
             starts_at=now + timedelta(days=1, hours=i),
             ends_at=now + timedelta(days=1, hours=i + 2),
         )
-        make.db.add(EventClassification(event_id=ev.id, categories=[CATEGORIES[i]], vibes=[]))
+        make.db.add(
+            EventClassification(event_id=ev.id, categories=[CATEGORIES[i]], vibes=[])
+        )
         out.append(ev)
     await make.db.flush()
     return out
 
 
-async def promoted(make, org, *, days_ahead: int = 12, restriction: str | None = "none", **kw: Any):
+async def promoted(
+    make, org, *, days_ahead: int = 12, restriction: str | None = "none", **kw: Any
+):
     """An owned, cleared event far enough out that it never makes the five, plus
     a paid Promotion covering today."""
     now = datetime.now(TALLINN_TZ)
@@ -131,15 +137,24 @@ async def test_full_five_gets_one_stored_slot_and_counts(db, make) -> None:
     await run_build(db)
 
     row = (await slots(db))[user.id]
-    assert (row.promotion_id, row.is_swap, row.replaced_promotion_id) == (promo.id, False, None)
+    assert (row.promotion_id, row.is_swap, row.replaced_promotion_id) == (
+        promo.id,
+        False,
+        None,
+    )
     feed = await db.scalar(select(DailyFeed).where(DailyFeed.user_id == user.id))
     assert len(feed.event_ids) == 5 and ev.id not in feed.event_ids
     stat = await db.scalar(
         select(PromotionDailyStat).where(
-            PromotionDailyStat.promotion_id == promo.id, PromotionDailyStat.day == today()
+            PromotionDailyStat.promotion_id == promo.id,
+            PromotionDailyStat.day == today(),
         )
     )
-    assert (stat.gate_outcome, stat.gate_reason, stat.daily5_placed) == ("shown", None, 1)
+    assert (stat.gate_outcome, stat.gate_reason, stat.daily5_placed) == (
+        "shown",
+        None,
+        1,
+    )
     await db.refresh(promo)
     assert promo.daily5_reach == 1
 
@@ -150,12 +165,16 @@ async def test_five_is_identical_with_and_without_promotions(db, make) -> None:
     await organic(make)
     (user,) = await users(db, 1)
     await run_build(db)
-    baseline = (await db.scalar(select(DailyFeed).where(DailyFeed.user_id == user.id))).event_ids
+    baseline = (
+        await db.scalar(select(DailyFeed).where(DailyFeed.user_id == user.id))
+    ).event_ids
 
     await promoted(make, org)
     await db.execute(delete(DailyFeed))
     await run_build(db)
-    with_ads = (await db.scalar(select(DailyFeed).where(DailyFeed.user_id == user.id))).event_ids
+    with_ads = (
+        await db.scalar(select(DailyFeed).where(DailyFeed.user_id == user.id))
+    ).event_ids
     assert with_ads == baseline
     assert user.id in await slots(db)
 
@@ -219,7 +238,9 @@ async def test_cooldown_collapses_the_slot_instead_of_repeating(db, make) -> Non
     for ago in (1, 3):
         db.add(
             DailySponsoredSlot(
-                user_id=user.id, slot_date=today() - timedelta(days=ago), promotion_id=promo.id
+                user_id=user.id,
+                slot_date=today() - timedelta(days=ago),
+                promotion_id=promo.id,
             )
         )
     await db.flush()
@@ -228,7 +249,9 @@ async def test_cooldown_collapses_the_slot_instead_of_repeating(db, make) -> Non
 
 
 @pytest.mark.asyncio
-async def test_cooldown_lifts_after_three_days_and_rotates_to_the_unshown(db, make) -> None:
+async def test_cooldown_lifts_after_three_days_and_rotates_to_the_unshown(
+    db, make
+) -> None:
     org = await make.organizer("Acme")
     await organic(make)
     _, shown = await promoted(make, org)
@@ -236,7 +259,9 @@ async def test_cooldown_lifts_after_three_days_and_rotates_to_the_unshown(db, ma
     (user,) = await users(db, 1)
     db.add(
         DailySponsoredSlot(
-            user_id=user.id, slot_date=today() - timedelta(days=2), promotion_id=shown.id
+            user_id=user.id,
+            slot_date=today() - timedelta(days=2),
+            promotion_id=shown.id,
         )
     )
     await db.flush()
@@ -244,9 +269,13 @@ async def test_cooldown_lifts_after_three_days_and_rotates_to_the_unshown(db, ma
     assert (await slots(db))[user.id].promotion_id == other.id
 
     # Four days ago is outside the cooldown, so both are eligible again.
-    await db.execute(delete(DailySponsoredSlot).where(DailySponsoredSlot.slot_date == today()))
     await db.execute(
-        DailySponsoredSlot.__table__.update().values(slot_date=today() - timedelta(days=4))
+        delete(DailySponsoredSlot).where(DailySponsoredSlot.slot_date == today())
+    )
+    await db.execute(
+        DailySponsoredSlot.__table__.update().values(
+            slot_date=today() - timedelta(days=4)
+        )
     )
     await run_build(db)
     assert user.id in await slots(db)
@@ -279,7 +308,9 @@ async def test_gate_outcome_rows_name_the_paused_reason(db, make) -> None:
     rows = {
         r.promotion_id: r
         for r in (
-            await db.scalars(select(PromotionDailyStat).where(PromotionDailyStat.day == today()))
+            await db.scalars(
+                select(PromotionDailyStat).where(PromotionDailyStat.day == today())
+            )
         ).all()
     }
     assert (rows[ok.id].gate_outcome, rows[ok.id].gate_reason) == ("shown", None)
@@ -302,11 +333,16 @@ async def test_flag_off_picks_nothing_and_records_why(db, make, monkeypatch) -> 
     stat = await db.scalar(
         select(PromotionDailyStat).where(PromotionDailyStat.promotion_id == promo.id)
     )
-    assert (stat.gate_outcome, stat.gate_reason) == ("paused", PROMOTION_NOT_SHOWING_SLOTS_DISABLED)
+    assert (stat.gate_outcome, stat.gate_reason) == (
+        "paused",
+        PROMOTION_NOT_SHOWING_SLOTS_DISABLED,
+    )
 
 
 @pytest.mark.asyncio
-async def test_reach_counts_distinct_users_and_freezes_after_the_window(db, make) -> None:
+async def test_reach_counts_distinct_users_and_freezes_after_the_window(
+    db, make
+) -> None:
     org = await make.organizer("Acme")
     await organic(make)
     _, promo = await promoted(make, org)
@@ -323,7 +359,9 @@ async def test_reach_counts_distinct_users_and_freezes_after_the_window(db, make
         end_date=today() - timedelta(days=2),
         daily5_reach=42,
     )
-    await db.execute(delete(DailySponsoredSlot).where(DailySponsoredSlot.slot_date == today()))
+    await db.execute(
+        delete(DailySponsoredSlot).where(DailySponsoredSlot.slot_date == today())
+    )
     await run_build(db)
     await db.refresh(old)
     assert old.daily5_reach == 42

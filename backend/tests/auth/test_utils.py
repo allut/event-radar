@@ -12,13 +12,16 @@ class TestRequireConfiguredSecret:
     ALLOW_INSECURE_DEV must also be explicitly true."""
 
     def test_configured_secret_returns_true_regardless_of_env(self):
-        assert require_configured_secret(
-            "s3cret",
-            feature="Admin",
-            setting_name="ADMIN_PASSWORD",
-            app_env="production",
-            allow_insecure_dev=False,
-        ) is True
+        assert (
+            require_configured_secret(
+                "s3cret",
+                feature="Admin",
+                setting_name="ADMIN_PASSWORD",
+                app_env="production",
+                allow_insecure_dev=False,
+            )
+            is True
+        )
 
     def test_unset_secret_in_production_raises_503(self):
         with pytest.raises(HTTPException) as exc_info:

@@ -11,13 +11,18 @@ from app.integrations.registry import (
     CachedRegistryLookup,
     RegistryUnavailable,
 )
-from app.promotions.registry import is_valid_registry_checksum, registry_code_check_digit
+from app.promotions.registry import (
+    is_valid_registry_checksum,
+    registry_code_check_digit,
+)
 from app.promotions.registry_check import RegistryRefused, verified_legal_name
 from tests.promotions.fakes import FakeRegistry
 
 
 def response(status: int, body: dict | None = None) -> httpx.Response:
-    return httpx.Response(status, json=body, request=httpx.Request("GET", "https://ari.test/x"))
+    return httpx.Response(
+        status, json=body, request=httpx.Request("GET", "https://ari.test/x")
+    )
 
 
 @pytest.fixture
@@ -56,7 +61,9 @@ async def test_deleted_company_is_reported_deleted(configured, monkeypatch) -> N
 
 @pytest.mark.asyncio
 async def test_a_404_is_not_found(configured, monkeypatch) -> None:
-    err = httpx.HTTPStatusError("nf", request=httpx.Request("GET", "x"), response=response(404))
+    err = httpx.HTTPStatusError(
+        "nf", request=httpx.Request("GET", "x"), response=response(404)
+    )
     script_http(monkeypatch, err)
     assert (await AriregisterLookup().lookup("12345678")).status == "not_found"
 
@@ -66,11 +73,15 @@ async def test_a_404_is_not_found(configured, monkeypatch) -> None:
     "outcome",
     [
         httpx.ConnectError("down"),
-        httpx.HTTPStatusError("boom", request=httpx.Request("GET", "x"), response=response(503)),
+        httpx.HTTPStatusError(
+            "boom", request=httpx.Request("GET", "x"), response=response(503)
+        ),
         response(200, {"unexpected": True}),
     ],
 )
-async def test_outage_or_garbage_is_unavailable(configured, monkeypatch, outcome) -> None:
+async def test_outage_or_garbage_is_unavailable(
+    configured, monkeypatch, outcome
+) -> None:
     script_http(monkeypatch, outcome)
     with pytest.raises(RegistryUnavailable):
         await AriregisterLookup().lookup("12345678")
@@ -139,5 +150,7 @@ def test_checksum_refuses_unicode_digits() -> None:
     first_seven = "1234567"
     code = first_seven + str(registry_code_check_digit(first_seven))
     assert is_valid_registry_checksum(code)
-    assert not is_valid_registry_checksum(code.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")))
+    assert not is_valid_registry_checksum(
+        code.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+    )
     assert not is_valid_registry_checksum(code + "\n")

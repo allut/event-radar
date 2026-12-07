@@ -135,9 +135,13 @@ def serialize_promotion(
             and promotion.stripe_checkout_session_id is not None
         ),
         "checkout_expires_at": (
-            promotion.checkout_expires_at.isoformat() if promotion.checkout_expires_at else None
+            promotion.checkout_expires_at.isoformat()
+            if promotion.checkout_expires_at
+            else None
         ),
-        "created_at": promotion.created_at.isoformat() if promotion.created_at else None,
+        "created_at": promotion.created_at.isoformat()
+        if promotion.created_at
+        else None,
     }
 
 
@@ -164,7 +168,8 @@ async def list_promotions(
     ).all()
     paused = await paused_reasons(db, [p for p, _, _ in rows], now)
     return [
-        serialize_promotion(p, title, name, today, paused.get(p.id)) for p, title, name in rows
+        serialize_promotion(p, title, name, today, paused.get(p.id))
+        for p, title, name in rows
     ], total
 
 
@@ -211,7 +216,11 @@ async def grant_context(db: AsyncSession, event: Event, now: datetime) -> dict:
         },
         "promotions": [
             serialize_promotion(
-                p, event.title_orig, owner.name if owner else None, today, paused.get(p.id)
+                p,
+                event.title_orig,
+                owner.name if owner else None,
+                today,
+                paused.get(p.id),
             )
             for p in existing
         ],
@@ -234,7 +243,9 @@ def validation_payload(
 def available_actions(promotion: Promotion, today: date) -> dict:
     """Which lifecycle commands the console may offer now. `edit_scope` is
     `full` before the start date, `end_date` while live and null otherwise."""
-    holding = promotion.status in PROMOTION_HOLDING_STATUSES and today <= promotion.end_date
+    holding = (
+        promotion.status in PROMOTION_HOLDING_STATUSES and today <= promotion.end_date
+    )
     price = price_breakdown(promotion.net_price_cents, promotion.vat_rate_percent)
     refundable = (
         not promotion.is_complimentary
@@ -248,34 +259,52 @@ def available_actions(promotion: Promotion, today: date) -> dict:
             and promotion.stripe_checkout_session_id is None
         ),
         "edit": holding,
-        "edit_scope": (("full" if today < promotion.start_date else "end_date") if holding else None),
+        "edit_scope": (
+            ("full" if today < promotion.start_date else "end_date")
+            if holding
+            else None
+        ),
         "repoint": holding,
-        "end": promotion.status == PROMOTION_STATUS_PAID and today <= promotion.end_date,
+        "end": promotion.status == PROMOTION_STATUS_PAID
+        and today <= promotion.end_date,
         "void": promotion.status == PROMOTION_STATUS_UNPAID,
         "refund": refundable,
-        "refundable_cents": max(price["gross_cents"] - promotion.refunded_cents, 0) if refundable else 0,
+        "refundable_cents": max(price["gross_cents"] - promotion.refunded_cents, 0)
+        if refundable
+        else 0,
     }
 
 
-async def repoint_candidates(db: AsyncSession, promotion: Promotion, source: Event) -> list[dict]:
+async def repoint_candidates(
+    db: AsyncSession, promotion: Promotion, source: Event
+) -> list[dict]:
     """Events the Promotion could move to: same dedup group, same owner."""
     group = source.dedup_group_id if source.dedup_group_id is not None else source.id
     events = (
         await db.scalars(
             select(Event)
-            .where(or_(Event.dedup_group_id == group, Event.id == group), Event.id != source.id)
+            .where(
+                or_(Event.dedup_group_id == group, Event.id == group),
+                Event.id != source.id,
+            )
             .order_by(Event.id)
         )
     ).all()
     owners = await resolve_owner_ids(db, events)
     return [
-        {"event_id": e.id, "title": e.title_orig, "last_day": event_last_day(e).isoformat()}
+        {
+            "event_id": e.id,
+            "title": e.title_orig,
+            "last_day": event_last_day(e).isoformat(),
+        }
         for e in events
         if owners.get(e.id) == promotion.organizer_id
     ]
 
 
-async def promotion_detail(db: AsyncSession, promotion: Promotion, now: datetime) -> dict:
+async def promotion_detail(
+    db: AsyncSession, promotion: Promotion, now: datetime
+) -> dict:
     """Everything the Promotion detail page shows: the row, its event, what it
     displayed (content snapshots, newest first), the audit trail, the
     commands available now and the events it could be re-pointed to."""
@@ -320,7 +349,9 @@ async def promotion_detail(db: AsyncSession, promotion: Promotion, now: datetime
     stored = (await load_daily_stats(db, [promotion.id]))[promotion.id]
     payload["refund_prefill"] = refund_prefill(promotion, stored, today)
     payload["repoint_candidates"] = await repoint_candidates(db, promotion, event)
-    payload["snapshots"] = [serialize_snapshot(sn) for sn in await list_snapshots(db, promotion.id)]
+    payload["snapshots"] = [
+        serialize_snapshot(sn) for sn in await list_snapshots(db, promotion.id)
+    ]
     payload["audit"] = [
         {"action": a.action, "result": a.result, "created_at": a.created_at.isoformat()}
         for a in audit
@@ -336,10 +367,14 @@ async def load_daily_stats(
         return {}
     rows = (
         await db.scalars(
-            select(PromotionDailyStat).where(PromotionDailyStat.promotion_id.in_(promotion_ids))
+            select(PromotionDailyStat).where(
+                PromotionDailyStat.promotion_id.in_(promotion_ids)
+            )
         )
     ).all()
-    grouped: dict[int, dict[date, PromotionDailyStat]] = {pid: {} for pid in promotion_ids}
+    grouped: dict[int, dict[date, PromotionDailyStat]] = {
+        pid: {} for pid in promotion_ids
+    }
     for row in rows:
         grouped[row.promotion_id][row.day] = row
     return grouped
@@ -356,12 +391,13 @@ def daily_stats_table(
     table: list[dict] = []
     for day in window_dates(promotion.start_date, last):
         row = stored.get(day)
-        table.append(
-            {
-                "day": day.isoformat(),
-                "gate_outcome": row.gate_outcome if row else None,
-                "gate_reason": row.gate_reason if row else None,
-                **{col: getattr(row, col) if row else 0 for col in PROMOTION_STAT_REPORT_COLUMNS},
-            }
-        )
+        table.append({
+            "day": day.isoformat(),
+            "gate_outcome": row.gate_outcome if row else None,
+            "gate_reason": row.gate_reason if row else None,
+            **{
+                col: getattr(row, col) if row else 0
+                for col in PROMOTION_STAT_REPORT_COLUMNS
+            },
+        })
     return table

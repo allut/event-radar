@@ -139,7 +139,12 @@ async def prefetch_llm_cache(
     for i in range(0, len(hashes), SQL_IN_CHUNK_SIZE):
         rows = (
             await db.execute(
-                select(LlmCall.content_hash, LlmCall.response_json, LlmCall.provider, LlmCall.model)
+                select(
+                    LlmCall.content_hash,
+                    LlmCall.response_json,
+                    LlmCall.provider,
+                    LlmCall.model,
+                )
                 .where(
                     LlmCall.content_hash.in_(hashes[i : i + SQL_IN_CHUNK_SIZE]),
                     LlmCall.response_json.is_not(None),
@@ -249,7 +254,9 @@ async def llm_json(
     if prefetched_cache is not None:
         hit = prefetched_cache.get(content_hash)
         if hit is not None:
-            log.debug("llm cache hit (prefetched): task=%s hash=%.8s", task, content_hash)
+            log.debug(
+                "llm cache hit (prefetched): task=%s hash=%.8s", task, content_hash
+            )
             return hit
     else:
         # Cache lookup — only consider rows with a successful response; newest first
@@ -301,7 +308,9 @@ async def llm_json(
             if http_client is not None:
                 resp = await http_client.post(url, headers=headers, json=payload)
             else:
-                async with httpx.AsyncClient(timeout=LLM_REQUEST_TIMEOUT_SECONDS) as client:
+                async with httpx.AsyncClient(
+                    timeout=LLM_REQUEST_TIMEOUT_SECONDS
+                ) as client:
                     resp = await client.post(url, headers=headers, json=payload)
 
             if resp.status_code == http.HTTPStatus.TOO_MANY_REQUESTS:
@@ -309,7 +318,9 @@ async def llm_json(
                     "llm rate-limited: provider=%s task=%s", provider["name"], task
                 )
                 _record_attempt_failure(
-                    record, LLM_FAILURE_RATE_LIMITED, f"{provider['name']}: 429 rate-limited"
+                    record,
+                    LLM_FAILURE_RATE_LIMITED,
+                    f"{provider['name']}: 429 rate-limited",
                 )
                 continue
 
@@ -387,7 +398,9 @@ async def llm_json(
                 "llm network error: provider=%s error=%s", provider["name"], exc
             )
             _record_attempt_failure(
-                record, LLM_FAILURE_NETWORK_ERROR, f"{provider['name']}: network error — {exc}"
+                record,
+                LLM_FAILURE_NETWORK_ERROR,
+                f"{provider['name']}: network error — {exc}",
             )
         except (KeyError, IndexError) as exc:
             log.warning(

@@ -102,6 +102,7 @@ def make_user():
         u.created_at = MagicMock()
         u.created_at.isoformat.return_value = "2026-05-13T06:00:00+00:00"
         return u
+
     return _factory
 
 
@@ -110,6 +111,7 @@ def session_factory(db):
     async context manager, matching `async with AsyncSessionLocal() as db:`.
     Shared by every test module that monkeypatches a module-level
     `AsyncSessionLocal` binding rather than overriding the `get_db` dependency."""
+
     @asynccontextmanager
     async def _ctx():
         yield db
@@ -132,6 +134,7 @@ def patch_client(monkeypatch):
     Returns that post mock. Shared by every outbound-HTTP email sender test
     (auth magic link, contact, report notify/reporter, claim resolution) — each patches the shared
     module's httpx binding, so the module is a required argument."""
+
     def _factory(module, resp):
         post = AsyncMock(return_value=resp)
 
@@ -143,6 +146,7 @@ def patch_client(monkeypatch):
 
         monkeypatch.setattr(module.httpx, "AsyncClient", MagicMock(side_effect=_ctx))
         return post
+
     return _factory
 
 
@@ -165,6 +169,7 @@ def make_organizer():
         o.created_at = MagicMock()
         o.created_at.isoformat.return_value = "2026-05-13T06:00:00+00:00"
         return o
+
     return _factory
 
 
@@ -306,6 +311,7 @@ def make_report():
         r.created_at = datetime(2026, 5, 13, 6, 0, 0, tzinfo=timezone.utc)
         r.resolved_at = None
         return r
+
     return _factory
 
 
@@ -314,6 +320,7 @@ def make_request():
     """Factory for a real starlette Request — slowapi's @limiter.limit requires an
     actual Request instance (isinstance check), not a MagicMock. Shared across
     router tests that call a rate-limited endpoint function directly."""
+
     def _factory(
         accept_language: str = "",
         method: str = "GET",
@@ -322,16 +329,15 @@ def make_request():
         headers = (
             [(b"accept-language", accept_language.encode())] if accept_language else []
         )
-        return Request(
-            {
-                "type": "http",
-                "method": method,
-                "path": path,
-                "query_string": b"",
-                "headers": headers,
-                "client": ("127.0.0.1", 9999),
-            }
-        )
+        return Request({
+            "type": "http",
+            "method": method,
+            "path": path,
+            "query_string": b"",
+            "headers": headers,
+            "client": ("127.0.0.1", 9999),
+        })
+
     return _factory
 
 
@@ -400,7 +406,12 @@ def count_statements(db: AsyncSession) -> Iterator[list[str]]:
     statements: list[str] = []
 
     def tap(conn: Any, cursor: Any, statement: str, *_: Any) -> None:
-        if not statement.lstrip().upper().startswith(("SAVEPOINT", "RELEASE", "ROLLBACK")):
+        if (
+            not statement
+            .lstrip()
+            .upper()
+            .startswith(("SAVEPOINT", "RELEASE", "ROLLBACK"))
+        ):
             statements.append(statement)
 
     sync_engine = db.bind.sync_engine
@@ -416,7 +427,9 @@ def count_statements(db: AsyncSession) -> Iterator[list[str]]:
 _factory_counter = itertools.count(1)
 
 
-def at_tallinn(y: int, m: int, d: int, hh: int = 12, mm: int = 0, ss: int = 0) -> datetime:
+def at_tallinn(
+    y: int, m: int, d: int, hh: int = 12, mm: int = 0, ss: int = 0
+) -> datetime:
     return datetime(y, m, d, hh, mm, ss, tzinfo=TALLINN_TZ)
 
 
@@ -473,7 +486,12 @@ class Factory:
         return ev
 
     async def publisher_claim(
-        self, event: Event, organizer: Organizer, *, dormant: bool = False, status: str = CLAIM_STATUS_APPROVED
+        self,
+        event: Event,
+        organizer: Organizer,
+        *,
+        dormant: bool = False,
+        status: str = CLAIM_STATUS_APPROVED,
     ) -> Claim:
         n = next(_factory_counter)
         source = Source(slug=f"factory-src-{n}-{os.getpid()}", kind="html", config={})
@@ -482,7 +500,9 @@ class Factory:
         pub = Publisher(source_id=source.id, external_id=str(n), name=f"Pub {n}")
         self.db.add(pub)
         await self.db.flush()
-        self.db.add(EventSource(event_id=event.id, source_id=source.id, publisher_id=pub.id))
+        self.db.add(
+            EventSource(event_id=event.id, source_id=source.id, publisher_id=pub.id)
+        )
         claim = Claim(
             organizer_id=organizer.id,
             kind=CLAIM_KIND_PUBLISHER,
@@ -496,7 +516,12 @@ class Factory:
         return claim
 
     async def series_claim(
-        self, event: Event, organizer: Organizer, *, dormant: bool = False, status: str = CLAIM_STATUS_APPROVED
+        self,
+        event: Event,
+        organizer: Organizer,
+        *,
+        dormant: bool = False,
+        status: str = CLAIM_STATUS_APPROVED,
     ) -> Claim:
         claim = Claim(
             organizer_id=organizer.id,

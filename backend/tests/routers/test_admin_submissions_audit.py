@@ -15,7 +15,11 @@ from app.constants.admin import (
     ADMIN_ACTION_RETRACT_SUBMISSION,
 )
 from app.constants.core import APP_ENV_DEVELOPMENT
-from tests.routers.conftest import admin_action_calls, patch_admin_settings, scalars_returning
+from tests.routers.conftest import (
+    admin_action_calls,
+    patch_admin_settings,
+    scalars_returning,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -24,18 +28,25 @@ from tests.routers.conftest import admin_action_calls, patch_admin_settings, sca
 
 
 @pytest.mark.asyncio
-async def test_retract_writes_one_admin_action_row(admin_app, make_db_ctx, mock_db, make_event):
+async def test_retract_writes_one_admin_action_row(
+    admin_app, make_db_ctx, mock_db, make_event
+):
     app = admin_app
     event = make_event(event_id=42, status="published")
     event.submitted_by_organizer_id = 7
 
     db = mock_db
     db.get = AsyncMock(return_value=event)
-    db.execute = AsyncMock(return_value=MagicMock(scalars=lambda: scalars_returning([])))
+    db.execute = AsyncMock(
+        return_value=MagicMock(scalars=lambda: scalars_returning([]))
+    )
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_submissions.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_submissions.AsyncSessionLocal",
+            return_value=make_db_ctx(db),
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -69,7 +80,10 @@ async def test_retract_writes_no_admin_action_row_when_not_found(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_submissions.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_submissions.AsyncSessionLocal",
+            return_value=make_db_ctx(db),
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -119,7 +133,10 @@ async def test_approve_writes_one_admin_action_row(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_submissions.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_submissions.AsyncSessionLocal",
+            return_value=make_db_ctx(db),
+        ),
         patch("app.routers.admin_submissions.publish_pending", new_callable=AsyncMock),
     ):
         mock_settings.ADMIN_PASSWORD = ""
@@ -154,7 +171,10 @@ async def test_approve_writes_no_admin_action_row_when_not_found(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_submissions.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_submissions.AsyncSessionLocal",
+            return_value=make_db_ctx(db),
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -208,7 +228,10 @@ async def test_approve_logs_nothing_when_commit_fails(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_submissions.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_submissions.AsyncSessionLocal",
+            return_value=make_db_ctx(db),
+        ),
         patch("app.routers.admin_submissions.publish_pending", new_callable=AsyncMock),
         caplog.at_level("INFO"),
     ):

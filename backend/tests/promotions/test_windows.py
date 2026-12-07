@@ -42,31 +42,47 @@ def test_tallinn_today_flips_at_tallinn_midnight_not_utc() -> None:
 
 def test_tallinn_today_across_the_autumn_dst_change() -> None:
     # EEST -> EET on 2026-10-25 at 04:00 local: midnight is UTC+3 before, UTC+2 after.
-    assert tallinn_today(datetime(2026, 10, 24, 20, 59, tzinfo=timezone.utc)) == date(2026, 10, 24)
-    assert tallinn_today(datetime(2026, 10, 24, 21, 0, tzinfo=timezone.utc)) == date(2026, 10, 25)
-    assert tallinn_today(datetime(2026, 10, 25, 21, 59, tzinfo=timezone.utc)) == date(2026, 10, 25)
-    assert tallinn_today(datetime(2026, 10, 25, 22, 0, tzinfo=timezone.utc)) == date(2026, 10, 26)
+    assert tallinn_today(datetime(2026, 10, 24, 20, 59, tzinfo=timezone.utc)) == date(
+        2026, 10, 24
+    )
+    assert tallinn_today(datetime(2026, 10, 24, 21, 0, tzinfo=timezone.utc)) == date(
+        2026, 10, 25
+    )
+    assert tallinn_today(datetime(2026, 10, 25, 21, 59, tzinfo=timezone.utc)) == date(
+        2026, 10, 25
+    )
+    assert tallinn_today(datetime(2026, 10, 25, 22, 0, tzinfo=timezone.utc)) == date(
+        2026, 10, 26
+    )
 
 
 def test_tomorrow_is_the_earliest_start_just_before_midnight() -> None:
     today = tallinn_today(datetime(2026, 10, 17, 20, 59, 59, tzinfo=timezone.utc))
     assert codes(date(2026, 10, 18), date(2026, 10, 20), today) == []
-    assert codes(date(2026, 10, 17), date(2026, 10, 19), today) == [PROMOTION_ERROR_STARTS_TOO_EARLY]
+    assert codes(date(2026, 10, 17), date(2026, 10, 19), today) == [
+        PROMOTION_ERROR_STARTS_TOO_EARLY
+    ]
 
 
 def test_tomorrow_moves_forward_one_second_after_midnight() -> None:
     today = tallinn_today(datetime(2026, 10, 17, 21, 0, 1, tzinfo=timezone.utc))
-    assert codes(date(2026, 10, 18), date(2026, 10, 20), today) == [PROMOTION_ERROR_STARTS_TOO_EARLY]
+    assert codes(date(2026, 10, 18), date(2026, 10, 20), today) == [
+        PROMOTION_ERROR_STARTS_TOO_EARLY
+    ]
     assert codes(date(2026, 10, 19), date(2026, 10, 21), today) == []
 
 
 def test_length_bounds_are_inclusive_days() -> None:
     today = date(2026, 10, 17)
     start = date(2026, 10, 20)
-    assert codes(start, date(2026, 10, 21), today) == [PROMOTION_ERROR_TOO_SHORT]  # 2 days
+    assert codes(start, date(2026, 10, 21), today) == [
+        PROMOTION_ERROR_TOO_SHORT
+    ]  # 2 days
     assert codes(start, date(2026, 10, 22), today) == []  # 3 days
     assert codes(start, date(2026, 11, 2), today) == []  # 14 days
-    assert codes(start, date(2026, 11, 3), today) == [PROMOTION_ERROR_TOO_LONG]  # 15 days
+    assert codes(start, date(2026, 11, 3), today) == [
+        PROMOTION_ERROR_TOO_LONG
+    ]  # 15 days
 
 
 def test_end_before_start_is_a_single_order_error() -> None:
@@ -85,7 +101,9 @@ def test_must_end_on_or_before_the_events_last_day() -> None:
 
 
 def test_every_violation_is_reported_together() -> None:
-    got = codes(date(2026, 10, 17), date(2026, 10, 18), date(2026, 10, 17), date(2026, 10, 17))
+    got = codes(
+        date(2026, 10, 17), date(2026, 10, 18), date(2026, 10, 17), date(2026, 10, 17)
+    )
     assert got == [
         PROMOTION_ERROR_TOO_SHORT,
         PROMOTION_ERROR_STARTS_TOO_EARLY,
@@ -110,12 +128,24 @@ def test_event_last_day_uses_ends_at_else_starts_at_in_tallinn() -> None:
 def test_state_is_computed_from_window_and_today() -> None:
     start, end = date(2026, 10, 20), date(2026, 10, 22)
     paid = PROMOTION_STATUS_PAID
-    assert promotion_state(paid, start, end, date(2026, 10, 19)) == PROMOTION_STATE_SCHEDULED
+    assert (
+        promotion_state(paid, start, end, date(2026, 10, 19))
+        == PROMOTION_STATE_SCHEDULED
+    )
     assert promotion_state(paid, start, end, date(2026, 10, 20)) == PROMOTION_STATE_LIVE
     assert promotion_state(paid, start, end, date(2026, 10, 22)) == PROMOTION_STATE_LIVE
-    assert promotion_state(paid, start, end, date(2026, 10, 23)) == PROMOTION_STATE_FINISHED
-    assert promotion_state(PROMOTION_STATUS_UNPAID, start, end, date(2026, 10, 21)) == PROMOTION_STATE_LIVE
-    assert promotion_state(PROMOTION_STATUS_VOID, start, end, date(2026, 10, 21)) == PROMOTION_STATE_FINISHED
+    assert (
+        promotion_state(paid, start, end, date(2026, 10, 23))
+        == PROMOTION_STATE_FINISHED
+    )
+    assert (
+        promotion_state(PROMOTION_STATUS_UNPAID, start, end, date(2026, 10, 21))
+        == PROMOTION_STATE_LIVE
+    )
+    assert (
+        promotion_state(PROMOTION_STATUS_VOID, start, end, date(2026, 10, 21))
+        == PROMOTION_STATE_FINISHED
+    )
     assert (
         promotion_state(PROMOTION_STATUS_ENDED_EARLY, start, end, date(2026, 10, 19))
         == PROMOTION_STATE_FINISHED

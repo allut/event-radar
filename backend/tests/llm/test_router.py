@@ -1,4 +1,5 @@
 """Unit tests for app.llm.router — all LLM HTTP calls are mocked."""
+
 import http
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -83,7 +84,10 @@ class TestLlmJsonProviderFallback:
         groq_resp.status_code = http.HTTPStatus.TOO_MANY_REQUESTS
         groq_resp.raise_for_status = MagicMock()
 
-        cloudflare_resp = _make_openai_response({"categories": ["music"], "vibes": ["indie"]})
+        cloudflare_resp = _make_openai_response({
+            "categories": ["music"],
+            "vibes": ["indie"],
+        })
         cloudflare_resp.status_code = http.HTTPStatus.OK
 
         call_count = {"n": 0}
@@ -100,7 +104,9 @@ class TestLlmJsonProviderFallback:
         ):
             mock_settings.GROQ_API_KEY = "gsk_test"
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = "cfut_test"
-            mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
+            mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = (
+                "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
+            )
             mock_settings.MISTRAL_API_KEY = ""
 
             mock_client = AsyncMock()
@@ -118,7 +124,10 @@ class TestLlmJsonProviderFallback:
     async def test_cloudflare_skipped_when_base_url_empty(self, mock_db):
         # Key set but base URL empty — provider is skipped entirely (never posted to),
         # chain advances straight to Mistral.
-        mistral_resp = _make_openai_response({"categories": ["music"], "vibes": ["indie"]})
+        mistral_resp = _make_openai_response({
+            "categories": ["music"],
+            "vibes": ["indie"],
+        })
 
         with (
             patch("app.llm.router.settings") as mock_settings,
@@ -178,7 +187,9 @@ class TestLlmJsonProviderFallback:
         assert payload["max_tokens"] == LLM_REASONING_MAX_TOKENS
 
     async def test_cloudflare_request_uses_reasoning_params(self, mock_db):
-        mock_resp = _make_openai_response({"same": False, "confidence": 0.1}, "cloudflare")
+        mock_resp = _make_openai_response(
+            {"same": False, "confidence": 0.1}, "cloudflare"
+        )
 
         with (
             patch("app.llm.router.settings") as mock_settings,
@@ -186,7 +197,9 @@ class TestLlmJsonProviderFallback:
         ):
             mock_settings.GROQ_API_KEY = ""
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = "cfut_test"
-            mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
+            mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = (
+                "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
+            )
             mock_settings.MISTRAL_API_KEY = ""
 
             mock_client = AsyncMock()
@@ -212,7 +225,10 @@ class TestLlmJsonProviderFallback:
         }
         empty_content_resp.raise_for_status = MagicMock()
 
-        mistral_resp = _make_openai_response({"categories": ["music"], "vibes": ["indie"]})
+        mistral_resp = _make_openai_response({
+            "categories": ["music"],
+            "vibes": ["indie"],
+        })
 
         call_count = {"n": 0}
 
@@ -228,7 +244,9 @@ class TestLlmJsonProviderFallback:
         ):
             mock_settings.GROQ_API_KEY = ""
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = "cfut_test"
-            mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
+            mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = (
+                "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
+            )
             mock_settings.MISTRAL_API_KEY = "msk_test"
 
             mock_client = AsyncMock()
@@ -343,7 +361,9 @@ class TestLlmJsonTolerantParsing:
         assert "I cannot comply" in text
         assert "x" * 200 not in text
 
-    async def test_parse_failure_logs_tail_and_length_of_long_content(self, mock_db, caplog):
+    async def test_parse_failure_logs_tail_and_length_of_long_content(
+        self, mock_db, caplog
+    ):
         # #727: Cloudflare leaked its reasoning into content ("analysis: ..."),
         # and a head-only snippet could not show whether an answer followed it.
         content = "analysis: compare titles " + "m" * 500 + ' {"same": tru'
@@ -410,4 +430,6 @@ def test_mistral_pacing_fits_the_tier_token_limit():
     )
 
     calls_per_minute = 60 / LLM_MISTRAL_MIN_INTERVAL_SECONDS
-    assert calls_per_minute * LLM_CLASSIFY_CALL_MAX_TOKENS <= LLM_MISTRAL_TOKENS_PER_MINUTE
+    assert (
+        calls_per_minute * LLM_CLASSIFY_CALL_MAX_TOKENS <= LLM_MISTRAL_TOKENS_PER_MINUTE
+    )

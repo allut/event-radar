@@ -148,7 +148,9 @@ def _target_where(target: ClaimTarget) -> tuple:
     return (Claim.event_series_key == target.event_series_key,)
 
 
-async def active_claim_for_target(db: AsyncSession, target: ClaimTarget) -> Claim | None:
+async def active_claim_for_target(
+    db: AsyncSession, target: ClaimTarget
+) -> Claim | None:
     """The Claim to represent `target`'s pending/approved state, if any
     (#414) — backs both the public event page's claim_status/listed_by and
     the search/suggestions surfaces' cross-surface-retirement exclusion.
@@ -219,7 +221,9 @@ async def own_claim_for_event(
     )
 
 
-async def bulk_dormant_pinned_event_ids(db: AsyncSession, events: list[Event]) -> set[int]:
+async def bulk_dormant_pinned_event_ids(
+    db: AsyncSession, events: list[Event]
+) -> set[int]:
     """Ids of `events` whose pins should be treated as not applying right
     now — pinned_fields is set AND the covering claim is dormant (#422).
     Batched EventSource + Claim lookup (fixed query count, not one
@@ -348,7 +352,9 @@ async def _run_verification(
                 client, base_url, organizer_external_id, es.external_id, token
             )
         if source_slug in (SOURCE_SLUG_KUMU, SOURCE_SLUG_ESTONIA_CONCERT_HALL):
-            return await verify_institutional_publisher_claim(client, source_slug, token)
+            return await verify_institutional_publisher_claim(
+                client, source_slug, token
+            )
         if source_slug == SOURCE_SLUG_PILETILEVI and event is not None and event.url:
             # (#439) Reuse target resolution's already-fetched event.url HTML
             # on the create_claim path instead of a second live fetch of the
@@ -375,8 +381,7 @@ async def _run_verification(
             )
     except httpx.HTTPError:
         log.warning(
-            "claim verification fetch failed, falling back to admin review: "
-            "source=%s",
+            "claim verification fetch failed, falling back to admin review: source=%s",
             source_slug,
         )
     # No dispatchable mechanism (e.g. a Publisher with no live listing left to
@@ -449,7 +454,9 @@ async def _organizer_has_pending_claim(db: AsyncSession, organizer_id: int) -> b
     return (
         await db.scalar(
             select(Claim.id)
-            .where(Claim.organizer_id == organizer_id, Claim.status == CLAIM_STATUS_PENDING)
+            .where(
+                Claim.organizer_id == organizer_id, Claim.status == CLAIM_STATUS_PENDING
+            )
             .limit(1)
         )
     ) is not None
@@ -606,7 +613,9 @@ async def create_claim(
         # branch below, so the response can't be used to fingerprint who
         # submitted the event.
         if event.submitted_by_organizer_id == organizer.id:
-            raise ClaimError(HTTPStatus.UNPROCESSABLE_ENTITY, ERROR_CLAIM_OWN_SUBMISSION)
+            raise ClaimError(
+                HTTPStatus.UNPROCESSABLE_ENTITY, ERROR_CLAIM_OWN_SUBMISSION
+            )
         raise ClaimError(HTTPStatus.UNPROCESSABLE_ENTITY, ERROR_CLAIM_NOT_CLAIMABLE)
 
     es = await representative_event_source(db, event_id=event_id)
@@ -616,7 +625,9 @@ async def create_claim(
     try:
         target = await resolve_claim_target_live(db, client, event, es)
     except ClaimTargetError:
-        raise ClaimError(HTTPStatus.UNPROCESSABLE_ENTITY, ERROR_CLAIM_NOT_CLAIMABLE) from None
+        raise ClaimError(
+            HTTPStatus.UNPROCESSABLE_ENTITY, ERROR_CLAIM_NOT_CLAIMABLE
+        ) from None
 
     if await approved_claim_exists(db, target):
         # (#431) Unchanged from pre-0048 behavior for the approved case — no
@@ -684,7 +695,9 @@ async def create_claim(
         # (#431) Race: another claim on the same target was approved between
         # the pre-insert check above and this claim's own auto-grant landing.
         await db.rollback()
-        raise ClaimError(HTTPStatus.CONFLICT, ERROR_CLAIM_TARGET_ALREADY_APPROVED) from None
+        raise ClaimError(
+            HTTPStatus.CONFLICT, ERROR_CLAIM_TARGET_ALREADY_APPROVED
+        ) from None
     if auto_granted:
         try:
             await send_claim_granted_email(
@@ -701,7 +714,9 @@ async def create_claim(
                 exc_info=True,
                 extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
             )
-        await auto_decline_other_pending_claims(db, client, target, claim.id, organizer.id)
+        await auto_decline_other_pending_claims(
+            db, client, target, claim.id, organizer.id
+        )
     return claim, True
 
 
@@ -717,7 +732,9 @@ async def own_claim_or_404(db: AsyncSession, claim_id: int, organizer_id: int) -
     return claim
 
 
-async def _own_pending_claim_or_404(db: AsyncSession, claim_id: int, organizer_id: int) -> Claim:
+async def _own_pending_claim_or_404(
+    db: AsyncSession, claim_id: int, organizer_id: int
+) -> Claim:
     claim = await own_claim_or_404(db, claim_id, organizer_id)
     if claim.status != CLAIM_STATUS_PENDING:
         raise ClaimError(HTTPStatus.CONFLICT, ERROR_CLAIM_NOT_PENDING)
@@ -832,7 +849,9 @@ async def recheck_claim(
         # (#431) Another claim on the same Publisher was approved since this
         # one was created — same race as create_claim's commit guard.
         await db.rollback()
-        raise ClaimError(HTTPStatus.CONFLICT, ERROR_CLAIM_TARGET_ALREADY_APPROVED) from None
+        raise ClaimError(
+            HTTPStatus.CONFLICT, ERROR_CLAIM_TARGET_ALREADY_APPROVED
+        ) from None
     if auto_granted:
         try:
             await send_claim_granted_email(

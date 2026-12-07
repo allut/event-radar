@@ -28,9 +28,13 @@ from app.routers.admin_claims import router as admin_claims_router
 from app.routers.admin_events import router as admin_events_router
 from app.routers.admin_jobs import router as admin_jobs_router
 from app.routers.admin_overview import router as admin_overview_router
-from app.routers.admin_promotion_requests import router as admin_promotion_requests_router
+from app.routers.admin_promotion_requests import (
+    router as admin_promotion_requests_router,
+)
 from app.routers.admin_promotions import router as admin_promotions_router
-from app.routers.admin_promotion_commands import router as admin_promotion_commands_router
+from app.routers.admin_promotion_commands import (
+    router as admin_promotion_commands_router,
+)
 from app.routers.admin_reports import router as admin_reports_router
 from app.routers.admin_submissions import router as admin_submissions_router
 from app.routers.auth import router as auth_router
@@ -56,7 +60,9 @@ from app.email.consent import reset_consent_for_wording_change
 from app.routers.unsubscribe import router as unsubscribe_router
 from app.db import run_in_session
 from app.promotions.counters import flush as flush_promotion_counters
-from app.routers.organizer_promotion_checkout import router as organizer_promotion_checkout_router
+from app.routers.organizer_promotion_checkout import (
+    router as organizer_promotion_checkout_router,
+)
 from app.routers.stripe_webhook import router as stripe_webhook_router
 from app.routers.webhooks import router as webhooks_router
 from app.middleware import (

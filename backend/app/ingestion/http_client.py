@@ -323,9 +323,7 @@ def safe_external_url(url: str | None, source: str | None = None) -> str | None:
         return None
     scheme = urlsplit(url).scheme.lower()
     if scheme not in SAFE_URL_SCHEMES:
-        log.warning(
-            "dropped non-http(s) url from source %s: scheme=%s", source, scheme
-        )
+        log.warning("dropped non-http(s) url from source %s: scheme=%s", source, scheme)
         return None
     return url
 
@@ -381,7 +379,9 @@ def own_cloudinary_url(url: str | None) -> str | None:
     path = unquote(parts.path)
     if (
         parts.hostname in ALLOWED_IMAGE_HOSTS
-        and path.startswith(CLOUDINARY_DELIVERY_PATH_TEMPLATE.format(cloud_name=cloud_name))
+        and path.startswith(
+            CLOUDINARY_DELIVERY_PATH_TEMPLATE.format(cloud_name=cloud_name)
+        )
         and ".." not in path.split("/")
     ):
         return safe
@@ -411,7 +411,9 @@ def host_is_allowed(hostname: str | None) -> bool:
     if not hostname:
         return False
     hostname = hostname.lower()
-    return any(host_matches_domain(hostname, allowed) for allowed in ALLOWED_SOURCE_HOSTS)
+    return any(
+        host_matches_domain(hostname, allowed) for allowed in ALLOWED_SOURCE_HOSTS
+    )
 
 
 # host -> (verdict, expires_at monotonic time). A source's event batch shares
@@ -510,4 +512,3 @@ async def safe_fetchable_url(url: str | None, source: str | None = None) -> str 
         )
         return None
     return scheme_checked
-

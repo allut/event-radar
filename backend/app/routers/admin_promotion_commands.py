@@ -79,7 +79,9 @@ router = APIRouter(prefix="/admin")
 
 
 class _PromotionMarkPaidBody(BaseModel):
-    invoice_reference: str | None = Field(default=None, max_length=PROMOTION_INVOICE_REFERENCE_MAX_LEN)
+    invoice_reference: str | None = Field(
+        default=None, max_length=PROMOTION_INVOICE_REFERENCE_MAX_LEN
+    )
 
 
 class _PromotionEditBody(BaseModel):
@@ -88,11 +90,15 @@ class _PromotionEditBody(BaseModel):
     advertiser_legal_name: str | None = Field(
         default=None, max_length=PROMOTION_ADVERTISER_NAME_MAX_CHARS
     )
-    advertiser_registry_code: str | None = Field(default=None, max_length=PROMOTION_REGISTRY_CODE_MAX_LEN)
+    advertiser_registry_code: str | None = Field(
+        default=None, max_length=PROMOTION_REGISTRY_CODE_MAX_LEN
+    )
     billing_email: EmailStr | None = Field(
         default=None, max_length=PROMOTION_BILLING_EMAIL_MAX_CHARS
     )
-    invoice_reference: str | None = Field(default=None, max_length=PROMOTION_INVOICE_REFERENCE_MAX_LEN)
+    invoice_reference: str | None = Field(
+        default=None, max_length=PROMOTION_INVOICE_REFERENCE_MAX_LEN
+    )
 
 
 class _PromotionRepointBody(BaseModel):
@@ -128,34 +134,50 @@ async def _run_promotion_command(
             except PromotionNotFound:
                 await db.rollback()
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_PROMOTION_NOT_FOUND
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=ERROR_PROMOTION_NOT_FOUND,
                 ) from None
             except PromotionRefused as refused:
                 await db.rollback()
                 raise promotion_refusal(refused) from None
             except PaymentProviderError:
                 await db.rollback()
-                log.error("Stripe refused a Promotion command (%s)", action, exc_info=True)
+                log.error(
+                    "Stripe refused a Promotion command (%s)", action, exc_info=True
+                )
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail=PROMOTION_CHECKOUT_ERROR_MESSAGES[PROMOTION_ERROR_REFUND_PROVIDER],
+                    detail=PROMOTION_CHECKOUT_ERROR_MESSAGES[
+                        PROMOTION_ERROR_REFUND_PROVIDER
+                    ],
                 ) from None
             emit_admin_log = log_admin_action(
-                db, action, promotion.id, {**promotion_audit_summary(promotion), **audit_extra}
+                db,
+                action,
+                promotion.id,
+                {**promotion_audit_summary(promotion), **audit_extra},
             )
             payload = await promotion_detail(db, promotion, now)
             organizer = await db.get(Organizer, promotion.organizer_id)
             event = await db.get(Event, promotion.event_id)
             await db.commit()
             emit_admin_log()
-            if notify_reason is not None and organizer is not None and event is not None:
-                await notify_promotion_ended(organizer, event, promotion, notify_reason, voided)
+            if (
+                notify_reason is not None
+                and organizer is not None
+                and event is not None
+            ):
+                await notify_promotion_ended(
+                    organizer, event, promotion, notify_reason, voided
+                )
             return payload
 
     return await run_admin_job(f"Promotion {action}", _run())
 
 
-@router.post("/promotions/{promotion_id}/mark-paid", dependencies=[Depends(get_current_admin)])
+@router.post(
+    "/promotions/{promotion_id}/mark-paid", dependencies=[Depends(get_current_admin)]
+)
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_mark_promotion_paid(
     promotion_id: int, body: _PromotionMarkPaidBody, request: Request
@@ -186,7 +208,9 @@ async def admin_edit_promotion(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=ERROR_PROMOTION_FIELD_NOT_NULLABLE.format(key=key),
             )
-    logged = {k: (v.isoformat() if isinstance(v, date) else v) for k, v in changes.items()}
+    logged = {
+        k: (v.isoformat() if isinstance(v, date) else v) for k, v in changes.items()
+    }
     return await _run_promotion_command(
         promotion_id,
         ADMIN_ACTION_PROMOTION_EDIT,
@@ -195,7 +219,9 @@ async def admin_edit_promotion(
     )
 
 
-@router.post("/promotions/{promotion_id}/repoint", dependencies=[Depends(get_current_admin)])
+@router.post(
+    "/promotions/{promotion_id}/repoint", dependencies=[Depends(get_current_admin)]
+)
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_repoint_promotion(
     promotion_id: int, body: _PromotionRepointBody, request: Request
@@ -210,7 +236,10 @@ async def admin_repoint_promotion(
     )
 
 
-@router.post("/promotions/{promotion_id}/clear-restriction", dependencies=[Depends(get_current_admin)])
+@router.post(
+    "/promotions/{promotion_id}/clear-restriction",
+    dependencies=[Depends(get_current_admin)],
+)
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_clear_promotion_restriction(
     promotion_id: int, body: _PromotionClearBody, request: Request
@@ -226,7 +255,9 @@ async def admin_clear_promotion_restriction(
     )
 
 
-@router.post("/promotions/{promotion_id}/end", dependencies=[Depends(get_current_admin)])
+@router.post(
+    "/promotions/{promotion_id}/end", dependencies=[Depends(get_current_admin)]
+)
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_end_promotion(
     promotion_id: int, body: _PromotionReasonBody, request: Request
@@ -243,10 +274,14 @@ async def admin_end_promotion(
     )
 
 
-@router.post("/promotions/{promotion_id}/withdraw", dependencies=[Depends(get_current_admin)])
+@router.post(
+    "/promotions/{promotion_id}/withdraw", dependencies=[Depends(get_current_admin)]
+)
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_withdraw_promotion(
-    promotion_id: int, request: Request, gateway: PaymentGateway = Depends(get_payment_gateway)
+    promotion_id: int,
+    request: Request,
+    gateway: PaymentGateway = Depends(get_payment_gateway),
 ) -> dict:
     """Withdraw (#620) one paid Promotion: `ended_early` with
     `feature_withdrawn` and a full refund of its unused days, emailed to the
@@ -263,7 +298,8 @@ async def admin_withdraw_promotion(
             except PromotionNotFound:
                 await db.rollback()
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_PROMOTION_NOT_FOUND
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=ERROR_PROMOTION_NOT_FOUND,
                 ) from None
             except PromotionRefused as refused:
                 await db.rollback()
@@ -273,7 +309,9 @@ async def admin_withdraw_promotion(
                 log.error("Stripe refused a Promotion withdraw refund", exc_info=True)
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail=PROMOTION_CHECKOUT_ERROR_MESSAGES[PROMOTION_ERROR_REFUND_PROVIDER],
+                    detail=PROMOTION_CHECKOUT_ERROR_MESSAGES[
+                        PROMOTION_ERROR_REFUND_PROVIDER
+                    ],
                 ) from None
             emits = await audit_withdrawals(db, [item])
             payload = await promotion_detail(db, item.promotion, now)
@@ -291,7 +329,9 @@ async def admin_withdraw_promotion(
     return await run_admin_job("Withdraw promotion", _run())
 
 
-@router.post("/promotions/{promotion_id}/void", dependencies=[Depends(get_current_admin)])
+@router.post(
+    "/promotions/{promotion_id}/void", dependencies=[Depends(get_current_admin)]
+)
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_void_promotion(
     promotion_id: int, body: _PromotionReasonBody, request: Request
@@ -309,7 +349,9 @@ async def admin_void_promotion(
     )
 
 
-@router.post("/promotions/{promotion_id}/refund", dependencies=[Depends(get_current_admin)])
+@router.post(
+    "/promotions/{promotion_id}/refund", dependencies=[Depends(get_current_admin)]
+)
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_record_promotion_refund(
     promotion_id: int,

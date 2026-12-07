@@ -66,7 +66,13 @@ async def resolve_owner_ids(
     publisher_ids = set(events_by_publisher)
     claims = (
         await db.execute(
-            select(Claim.id, Claim.kind, Claim.organizer_id, Claim.publisher_id, Claim.event_series_key)
+            select(
+                Claim.id,
+                Claim.kind,
+                Claim.organizer_id,
+                Claim.publisher_id,
+                Claim.event_series_key,
+            )
             .where(
                 Claim.status == CLAIM_STATUS_APPROVED,
                 true() if include_dormant else Claim.dormant == false(),

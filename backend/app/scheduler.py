@@ -47,7 +47,10 @@ from app.constants.log_events import (
     LOG_STATUS_ERROR,
     LOG_STATUS_OK,
 )
-from app.constants.promotions import PROMOTION_COUNTER_FLUSH_SECONDS, PROMOTION_SWEEP_SECONDS
+from app.constants.promotions import (
+    PROMOTION_COUNTER_FLUSH_SECONDS,
+    PROMOTION_SWEEP_SECONDS,
+)
 from app.db import run_in_session
 from app.email.digest import send_daily_digests
 from app.ingestion.jobs import (

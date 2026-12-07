@@ -196,7 +196,13 @@ async def test_aggregate_keeps_last_value_for_snapshot_fields(monkeypatch):
     monkeypatch.setattr("app.ingestion.jobs.asyncio.sleep", sleep)
 
     summaries = [
-        {"total": 100, "candidate_pairs": 20, "grouped": 100, "groups": 60, "updated": 5},
+        {
+            "total": 100,
+            "candidate_pairs": 20,
+            "grouped": 100,
+            "groups": 60,
+            "updated": 5,
+        },
         {"total": 98, "candidate_pairs": 15, "grouped": 98, "groups": 58, "updated": 3},
         {"total": 98, "candidate_pairs": 0, "grouped": 98, "groups": 58, "updated": 0},
     ]

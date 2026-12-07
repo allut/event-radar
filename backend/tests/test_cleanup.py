@@ -146,7 +146,11 @@ async def test_cleanup_uses_configured_retention_windows(mock_db):
     # by asserting the retention day counts differ meaningfully (regression
     # guard against accidentally reusing one constant for every table).
     assert MAGIC_LINK_RETENTION_DAYS != LLM_CALLS_RETENTION_DAYS
-    assert RAW_EVENTS_RETENTION_DAYS == INGESTION_RUNS_RETENTION_DAYS == RAW_INBOUND_EMAILS_RETENTION_DAYS
+    assert (
+        RAW_EVENTS_RETENTION_DAYS
+        == INGESTION_RUNS_RETENTION_DAYS
+        == RAW_INBOUND_EMAILS_RETENTION_DAYS
+    )
     assert DAILY_FEEDS_RETENTION_DAYS > 0
     assert all(compiled_all)  # every statement compiled without error
 

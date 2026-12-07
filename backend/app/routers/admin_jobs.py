@@ -254,7 +254,10 @@ async def admin_build_feeds(request: Request) -> StreamingResponse:
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_send_digests(
     request: Request,
-    dry_run: bool = Query(True, description="When true (default), counts would-send but skips actual email delivery"),
+    dry_run: bool = Query(
+        True,
+        description="When true (default), counts would-send but skips actual email delivery",
+    ),
 ) -> StreamingResponse:
     """Trigger daily digest send. Defaults to dry-run — pass ?dry_run=false to actually send."""
     acquire_admin_job_lock(ADMIN_ACTION_SEND_DIGESTS)
@@ -264,7 +267,9 @@ async def admin_send_digests(
             "send_digests",
             ADMIN_ACTION_SEND_DIGESTS,
             "send_digests",
-            run_in_session(lambda db: send_daily_digests(db, dry_run=dry_run), commit=False),
+            run_in_session(
+                lambda db: send_daily_digests(db, dry_run=dry_run), commit=False
+            ),
             lock_key=ADMIN_ACTION_SEND_DIGESTS,
         )
     )
@@ -287,7 +292,9 @@ def _release_pipeline_run_locks() -> None:
         release_admin_job_lock(key)
 
 
-async def _run_pipeline_stages(dry_run: bool, queue: asyncio.Queue[bytes | None]) -> None:
+async def _run_pipeline_stages(
+    dry_run: bool, queue: asyncio.Queue[bytes | None]
+) -> None:
     """Run all seven pipeline stages in dependency order, pushing one NDJSON
     envelope line per completed stage onto *queue*. Stops at the first
     failure — later stages depend on earlier output — so a failed run
@@ -335,7 +342,10 @@ async def _run_pipeline_stages(dry_run: bool, queue: asyncio.Queue[bytes | None]
         # durable than the log line alone.
         async with AsyncSessionLocal() as audit_db:
             emit_admin_log = log_admin_action(
-                audit_db, ADMIN_ACTION_PIPELINE_RUN, "pipeline", {"ok": ok, "stages": stages}
+                audit_db,
+                ADMIN_ACTION_PIPELINE_RUN,
+                "pipeline",
+                {"ok": ok, "stages": stages},
             )
             await audit_db.commit()
         emit_admin_log()
@@ -366,7 +376,10 @@ async def _stream_pipeline_run(dry_run: bool) -> AsyncIterator[bytes]:
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_pipeline_run(
     request: Request,
-    dry_run: bool = Query(True, description="When true (default), digest stage counts would-send but skips actual email delivery"),
+    dry_run: bool = Query(
+        True,
+        description="When true (default), digest stage counts would-send but skips actual email delivery",
+    ),
 ) -> StreamingResponse:
     """Run all seven pipeline stages in dependency order, streamed as NDJSON
     (one line per completed stage — issue #159)."""

@@ -150,19 +150,17 @@ class KumuAdapter(HtmlListingAdapter):
             img_tag = item.select_one(KUMU_IMAGE_SELECTOR)
             image_url = full_res_wp_image(first_image_url(img_tag)) if img_tag else None
 
-            cards.append(
-                {
-                    "external_id": href,
-                    "title": title,
-                    "date_str": date_str,
-                    "image_url": image_url,
-                    "url": href,
-                    "venue": KUMU_VENUE_NAME,
-                    "venue_address": KUMU_VENUE_ADDRESS,
-                    "lat": KUMU_VENUE_LAT,
-                    "lng": KUMU_VENUE_LNG,
-                }
-            )
+            cards.append({
+                "external_id": href,
+                "title": title,
+                "date_str": date_str,
+                "image_url": image_url,
+                "url": href,
+                "venue": KUMU_VENUE_NAME,
+                "venue_address": KUMU_VENUE_ADDRESS,
+                "lat": KUMU_VENUE_LAT,
+                "lng": KUMU_VENUE_LNG,
+            })
         return cards
 
     def parse_date(self, card: dict[str, Any]) -> datetime | None:

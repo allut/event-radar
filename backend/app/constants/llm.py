@@ -44,9 +44,15 @@ LLM_PROBE_BODY_EXCERPT_CHARS = 300
 # The tier allows 20k tokens/min and 1 req/s; a classify call costs ~2.2k tokens
 # (max 2.5k, llm_calls 14d, #638), so 8s keeps it under ~19k tokens/min.
 LLM_MISTRAL_MIN_INTERVAL_SECONDS = 8.0
-LLM_MISTRAL_TOKENS_PER_MINUTE = 20_000  # account tier limit, read from the console 2026-10-25
-LLM_CLASSIFY_CALL_MAX_TOKENS = 2_500  # worst prompt+completion seen in llm_calls (14d, #638)
-LLM_BATCH_FANOUT_CONCURRENCY = 5  # bounded in-flight LLM calls for classify/dedup/venue-extract batches
+LLM_MISTRAL_TOKENS_PER_MINUTE = (
+    20_000  # account tier limit, read from the console 2026-10-25
+)
+LLM_CLASSIFY_CALL_MAX_TOKENS = (
+    2_500  # worst prompt+completion seen in llm_calls (14d, #638)
+)
+LLM_BATCH_FANOUT_CONCURRENCY = (
+    5  # bounded in-flight LLM calls for classify/dedup/venue-extract batches
+)
 
 LLM_DEDUP_TITLE_MAX_LEN = 200
 LLM_DEDUP_VENUE_MAX_LEN = 100
@@ -98,21 +104,19 @@ LLM_TASK_CLASSIFY = "classify"
 LLM_TASK_VENUE_EXTRACT = "venue_extract"
 # et/en direction markers that flag a venue_name as likely containing an address or
 # being a pure direction phrase rather than a real venue name.
-VENUE_NAME_DIRECTION_KEYWORDS: frozenset[str] = frozenset(
-    {
-        "algus",
-        "kõrval",
-        "asuv",
-        "ees",
-        "vastas",
-        "juures",
-        "taga",
-        "meeting point",
-        "in front of",
-        "next to",
-        "near",
-    }
-)
+VENUE_NAME_DIRECTION_KEYWORDS: frozenset[str] = frozenset({
+    "algus",
+    "kõrval",
+    "asuv",
+    "ees",
+    "vastas",
+    "juures",
+    "taga",
+    "meeting point",
+    "in front of",
+    "next to",
+    "near",
+})
 # A venue_name longer than this is treated as suspect (direction phrases run long).
 VENUE_NAME_SUSPECT_MAX_LEN = 40
 # Fresh (cache-miss) LLM call budget per geocode run for venue extraction.

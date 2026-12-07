@@ -46,7 +46,11 @@ from app.email.links import frontend_url
 from app.email.resend import resend_http_client
 from app.email.brand import brand_mark_attachments, brand_mark_html
 from app.email.styles import EmailStyles, get_email_styles
-from app.ingestion.http_client import host_is_allowed, own_cloudinary_url, safe_render_url
+from app.ingestion.http_client import (
+    host_is_allowed,
+    own_cloudinary_url,
+    safe_render_url,
+)
 from app.email.templates import (
     DIGEST_EMPTY_STATE,
     DIGEST_FOOTER,
@@ -174,7 +178,9 @@ def _build_event_block(
             s_img=s.s_img,
         )
     else:
-        category = (cl.categories[0] if cl and cl.categories else DIGEST_CATEGORY_FALLBACK).replace("_", " ")
+        category = (
+            cl.categories[0] if cl and cl.categories else DIGEST_CATEGORY_FALLBACK
+        ).replace("_", " ")
         image_html = EVENT_IMAGE_BAND.format(
             event_href=event_href,
             s_band=s.s_band,
@@ -342,7 +348,9 @@ async def send_digest_email(
         return
 
     unsubscribe_token = generate_unsubscribe_token(user_id)
-    unsubscribe_url = f"{frontend_url(UNSUBSCRIBE_PATH, locale)}?token={unsubscribe_token}"
+    unsubscribe_url = (
+        f"{frontend_url(UNSUBSCRIBE_PATH, locale)}?token={unsubscribe_token}"
+    )
     header_url = f"{settings.BACKEND_URL}/email/unsubscribe?token={unsubscribe_token}"
 
     ads_off_url = (
@@ -584,7 +592,9 @@ async def send_daily_digests(
             # the wrapper itself would otherwise abort the whole page's batch.
             results = await asyncio.gather(
                 *(
-                    _send_one(user_map[uid], eids, event_map, http_client, slots.get(uid))
+                    _send_one(
+                        user_map[uid], eids, event_map, http_client, slots.get(uid)
+                    )
                     for uid, eids in feed_by_user.items()
                     if uid in user_map
                 ),

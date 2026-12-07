@@ -55,8 +55,15 @@ async def send_promotion_ended_email(
     http_client: httpx.AsyncClient | None = None,
 ) -> None:
     await _send_notice(
-        "email.promotion_ended", to_email, event_title, start, end, reason, locale,
-        http_client, "promotion-ended",
+        "email.promotion_ended",
+        to_email,
+        event_title,
+        start,
+        end,
+        reason,
+        locale,
+        http_client,
+        "promotion-ended",
     )
 
 
@@ -70,8 +77,15 @@ async def send_promotion_void_email(
     http_client: httpx.AsyncClient | None = None,
 ) -> None:
     await _send_notice(
-        "email.promotion_void", to_email, event_title, start, end, reason, locale,
-        http_client, "promotion-void",
+        "email.promotion_void",
+        to_email,
+        event_title,
+        start,
+        end,
+        reason,
+        locale,
+        http_client,
+        "promotion-void",
     )
 
 
@@ -85,8 +99,15 @@ async def send_promotion_request_declined_email(
     http_client: httpx.AsyncClient | None = None,
 ) -> None:
     await _send_notice(
-        "email.promotion_request_declined", to_email, event_title, start, end, reason,
-        locale, http_client, "promotion-request-declined",
+        "email.promotion_request_declined",
+        to_email,
+        event_title,
+        start,
+        end,
+        reason,
+        locale,
+        http_client,
+        "promotion-request-declined",
     )
 
 
@@ -100,6 +121,13 @@ async def send_promotion_late_refund_email(
     http_client: httpx.AsyncClient | None = None,
 ) -> None:
     await _send_notice(
-        "email.promotion_late_refund", to_email, event_title, start, end, reason, locale,
-        http_client, "promotion-late-refund",
+        "email.promotion_late_refund",
+        to_email,
+        event_title,
+        start,
+        end,
+        reason,
+        locale,
+        http_client,
+        "promotion-late-refund",
     )

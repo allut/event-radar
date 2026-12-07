@@ -18,8 +18,14 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("stripe_customers", sa.Column("billing_email", sa.String(length=255), nullable=True))
-    op.add_column("stripe_customers", sa.Column("legal_name", sa.String(length=255), nullable=True))
+    op.add_column(
+        "stripe_customers",
+        sa.Column("billing_email", sa.String(length=255), nullable=True),
+    )
+    op.add_column(
+        "stripe_customers",
+        sa.Column("legal_name", sa.String(length=255), nullable=True),
+    )
 
 
 def downgrade() -> None:

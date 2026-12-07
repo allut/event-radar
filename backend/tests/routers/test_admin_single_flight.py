@@ -5,6 +5,7 @@ run. Each test blocks the trigger's underlying job on an asyncio.Event to
 simulate an in-flight run, fires a second request while the first is still
 running, then unblocks the first so it completes normally.
 """
+
 import asyncio
 import http
 from unittest.mock import AsyncMock, patch
@@ -50,7 +51,9 @@ async def test_second_concurrent_classify_call_gets_409(admin_app):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            first = asyncio.create_task(client.post("/admin/classify", auth=("admin", "")))
+            first = asyncio.create_task(
+                client.post("/admin/classify", auth=("admin", ""))
+            )
             await asyncio.sleep(0.05)
 
             second = await client.post("/admin/classify", auth=("admin", ""))
@@ -79,7 +82,9 @@ async def test_second_concurrent_full_ingest_call_gets_409(admin_app):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            first = asyncio.create_task(client.post("/admin/ingest", auth=("admin", "")))
+            first = asyncio.create_task(
+                client.post("/admin/ingest", auth=("admin", ""))
+            )
             await asyncio.sleep(0.05)
 
             second = await client.post("/admin/ingest", auth=("admin", ""))
@@ -110,7 +115,9 @@ async def test_second_concurrent_cleanup_call_gets_409(admin_app, make_db_ctx, m
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            first = asyncio.create_task(client.post("/admin/cleanup", auth=("admin", "")))
+            first = asyncio.create_task(
+                client.post("/admin/cleanup", auth=("admin", ""))
+            )
             await asyncio.sleep(0.05)
 
             second = await client.post("/admin/cleanup", auth=("admin", ""))
@@ -124,11 +131,16 @@ async def test_second_concurrent_cleanup_call_gets_409(admin_app, make_db_ctx, m
 
 
 @pytest.mark.asyncio
-async def test_second_concurrent_send_digests_call_gets_409(admin_app, make_db_ctx, mock_db):
+async def test_second_concurrent_send_digests_call_gets_409(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
     block = asyncio.Event()
-    job = _blocked_job(block, {"sent": 0, "skipped": 0, "errored": 0, "total_opted_in": 0, "dry_run": True})
+    job = _blocked_job(
+        block,
+        {"sent": 0, "skipped": 0, "errored": 0, "total_opted_in": 0, "dry_run": True},
+    )
 
     with (
         patch_admin_settings() as mock_settings,
@@ -141,7 +153,9 @@ async def test_second_concurrent_send_digests_call_gets_409(admin_app, make_db_c
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            first = asyncio.create_task(client.post("/admin/send-digests", auth=("admin", "")))
+            first = asyncio.create_task(
+                client.post("/admin/send-digests", auth=("admin", ""))
+            )
             await asyncio.sleep(0.05)
 
             second = await client.post("/admin/send-digests", auth=("admin", ""))
@@ -155,7 +169,9 @@ async def test_second_concurrent_send_digests_call_gets_409(admin_app, make_db_c
 
 
 @pytest.mark.asyncio
-async def test_second_concurrent_pipeline_run_call_gets_409(admin_app, make_db_ctx, mock_db):
+async def test_second_concurrent_pipeline_run_call_gets_409(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
     block = asyncio.Event()
@@ -169,11 +185,41 @@ async def test_second_concurrent_pipeline_run_call_gets_409(admin_app, make_db_c
         patch("app.db.AsyncSessionLocal", return_value=db_ctx),
         patch("app.routers.admin_jobs.sync_fienta_organizers", job),
         patch("app.routers.admin_jobs.ingest_all_enabled", AsyncMock(return_value=[])),
-        patch("app.routers.admin_jobs.dedup_pass_drain_now", AsyncMock(return_value={"merged": 0})),
-        patch("app.routers.admin_jobs.classify_pending_drain_now", AsyncMock(return_value={"classified": 0})),
-        patch("app.routers.admin_jobs.publish_pending_job", AsyncMock(return_value={"published": 0})),
-        patch("app.routers.admin_jobs.build_daily_feeds", AsyncMock(return_value={"built": 0, "empty": 0, "total_users": 0, "candidate_events": 0})),
-        patch("app.routers.admin_jobs.send_daily_digests", AsyncMock(return_value={"sent": 0, "skipped": 0, "errored": 0, "total_opted_in": 0, "dry_run": True})),
+        patch(
+            "app.routers.admin_jobs.dedup_pass_drain_now",
+            AsyncMock(return_value={"merged": 0}),
+        ),
+        patch(
+            "app.routers.admin_jobs.classify_pending_drain_now",
+            AsyncMock(return_value={"classified": 0}),
+        ),
+        patch(
+            "app.routers.admin_jobs.publish_pending_job",
+            AsyncMock(return_value={"published": 0}),
+        ),
+        patch(
+            "app.routers.admin_jobs.build_daily_feeds",
+            AsyncMock(
+                return_value={
+                    "built": 0,
+                    "empty": 0,
+                    "total_users": 0,
+                    "candidate_events": 0,
+                }
+            ),
+        ),
+        patch(
+            "app.routers.admin_jobs.send_daily_digests",
+            AsyncMock(
+                return_value={
+                    "sent": 0,
+                    "skipped": 0,
+                    "errored": 0,
+                    "total_opted_in": 0,
+                    "dry_run": True,
+                }
+            ),
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -181,7 +227,9 @@ async def test_second_concurrent_pipeline_run_call_gets_409(admin_app, make_db_c
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            first = asyncio.create_task(client.post("/admin/pipeline/run", auth=("admin", "")))
+            first = asyncio.create_task(
+                client.post("/admin/pipeline/run", auth=("admin", ""))
+            )
             await asyncio.sleep(0.05)
 
             second = await client.post("/admin/pipeline/run", auth=("admin", ""))
@@ -195,7 +243,9 @@ async def test_second_concurrent_pipeline_run_call_gets_409(admin_app, make_db_c
 
 
 @pytest.mark.asyncio
-async def test_standalone_classify_blocked_while_pipeline_run_is_mid_classify_stage(admin_app, make_db_ctx, mock_db):
+async def test_standalone_classify_blocked_while_pipeline_run_is_mid_classify_stage(
+    admin_app, make_db_ctx, mock_db
+):
     """Regression: pipeline/run only held its own lock, not the locks for the
     ingest/classify/send_digests sub-stages it runs internally — a standalone
     trigger for one of those stages could run concurrently with the
@@ -208,13 +258,43 @@ async def test_standalone_classify_blocked_while_pipeline_run_is_mid_classify_st
     with (
         patch_admin_settings() as mock_settings,
         patch("app.db.AsyncSessionLocal", return_value=db_ctx),
-        patch("app.routers.admin_jobs.sync_fienta_organizers", AsyncMock(return_value={"added": [], "stale": []})),
+        patch(
+            "app.routers.admin_jobs.sync_fienta_organizers",
+            AsyncMock(return_value={"added": [], "stale": []}),
+        ),
         patch("app.routers.admin_jobs.ingest_all_enabled", AsyncMock(return_value=[])),
-        patch("app.routers.admin_jobs.dedup_pass_drain_now", AsyncMock(return_value={"merged": 0})),
+        patch(
+            "app.routers.admin_jobs.dedup_pass_drain_now",
+            AsyncMock(return_value={"merged": 0}),
+        ),
         patch("app.routers.admin_jobs.classify_pending_drain_now", classify_job),
-        patch("app.routers.admin_jobs.publish_pending_job", AsyncMock(return_value={"published": 0})),
-        patch("app.routers.admin_jobs.build_daily_feeds", AsyncMock(return_value={"built": 0, "empty": 0, "total_users": 0, "candidate_events": 0})),
-        patch("app.routers.admin_jobs.send_daily_digests", AsyncMock(return_value={"sent": 0, "skipped": 0, "errored": 0, "total_opted_in": 0, "dry_run": True})),
+        patch(
+            "app.routers.admin_jobs.publish_pending_job",
+            AsyncMock(return_value={"published": 0}),
+        ),
+        patch(
+            "app.routers.admin_jobs.build_daily_feeds",
+            AsyncMock(
+                return_value={
+                    "built": 0,
+                    "empty": 0,
+                    "total_users": 0,
+                    "candidate_events": 0,
+                }
+            ),
+        ),
+        patch(
+            "app.routers.admin_jobs.send_daily_digests",
+            AsyncMock(
+                return_value={
+                    "sent": 0,
+                    "skipped": 0,
+                    "errored": 0,
+                    "total_opted_in": 0,
+                    "dry_run": True,
+                }
+            ),
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -222,10 +302,14 @@ async def test_standalone_classify_blocked_while_pipeline_run_is_mid_classify_st
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            pipeline = asyncio.create_task(client.post("/admin/pipeline/run", auth=("admin", "")))
+            pipeline = asyncio.create_task(
+                client.post("/admin/pipeline/run", auth=("admin", ""))
+            )
             await asyncio.sleep(0.05)
 
-            standalone_classify = await client.post("/admin/classify", auth=("admin", ""))
+            standalone_classify = await client.post(
+                "/admin/classify", auth=("admin", "")
+            )
             assert standalone_classify.status_code == http.HTTPStatus.CONFLICT
 
             block.set()

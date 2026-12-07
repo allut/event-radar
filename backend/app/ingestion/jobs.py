@@ -72,7 +72,9 @@ async def ingest_source(slug: str) -> dict:
             try:
                 await db.commit()
             except Exception:
-                log.exception("ingest source=%s: committing the run record failed", slug)
+                log.exception(
+                    "ingest source=%s: committing the run record failed", slug
+                )
                 await db.rollback()
             log.exception("ingest source=%s failed", slug)
             raise
@@ -162,21 +164,27 @@ async def classify_pending_job() -> dict:
     """Classify canonical draft events via LLM (one batch per call)."""
     from app.llm.classifier import classify_pending
 
-    return await _run_db_job(JOB_ID_CLASSIFY_PENDING, classify_pending, retry_deadlock=True)
+    return await _run_db_job(
+        JOB_ID_CLASSIFY_PENDING, classify_pending, retry_deadlock=True
+    )
 
 
 async def publish_pending_job() -> dict:
     """Promote qualifying classified events to published (one bulk UPDATE per call)."""
     from app.publish import publish_pending
 
-    return await _run_db_job(JOB_ID_PUBLISH_PENDING, publish_pending, retry_deadlock=True)
+    return await _run_db_job(
+        JOB_ID_PUBLISH_PENDING, publish_pending, retry_deadlock=True
+    )
 
 
 async def geocode_pending_job() -> dict:
     """Geocode events with a venue_address but no lat/lng (one batch per call)."""
     from app.ingestion.geocode import geocode_pending
 
-    return await _run_db_job(JOB_ID_GEOCODE_PENDING, geocode_pending, retry_deadlock=True)
+    return await _run_db_job(
+        JOB_ID_GEOCODE_PENDING, geocode_pending, retry_deadlock=True
+    )
 
 
 async def backfill_publisher_ids_job() -> dict:
@@ -220,7 +228,6 @@ def _classify_has_backlog(summary: dict) -> bool:
         summary.get("attempted", 0) >= LLM_CLASSIFY_BATCH_SIZE
         and summary.get("succeeded", 0) > 0
     )
-
 
 
 def _aggregate_summaries(summaries: list[dict]) -> dict:

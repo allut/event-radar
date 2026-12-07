@@ -72,7 +72,9 @@ class TestNormalizeAddressForGeocoding:
         assert "L." not in result
 
     def test_unit_suffix_stripped_slash_9(self):
-        result = normalize_address_for_geocoding("Telliskivi tänav 60a/9, 10412 Tallinn")
+        result = normalize_address_for_geocoding(
+            "Telliskivi tänav 60a/9, 10412 Tallinn"
+        )
         assert "/9" not in result
         assert "60a" in result
 
@@ -86,9 +88,15 @@ class TestNormalizeAddressForGeocoding:
 
     def test_all_three_unit_variants_normalize_to_same_string(self):
         base = "Telliskivi tänav 60a, 10412 Tallinn, Harju maakond"
-        v1 = normalize_address_for_geocoding("Telliskivi tänav 60a/9, 10412 Tallinn, Harju maakond")
-        v2 = normalize_address_for_geocoding("Telliskivi tänav 60a/ 9, 10412 Tallinn, Harju maakond")
-        v3 = normalize_address_for_geocoding("Telliskivi tänav 60a / 9, 10412 Tallinn, Harju maakond")
+        v1 = normalize_address_for_geocoding(
+            "Telliskivi tänav 60a/9, 10412 Tallinn, Harju maakond"
+        )
+        v2 = normalize_address_for_geocoding(
+            "Telliskivi tänav 60a/ 9, 10412 Tallinn, Harju maakond"
+        )
+        v3 = normalize_address_for_geocoding(
+            "Telliskivi tänav 60a / 9, 10412 Tallinn, Harju maakond"
+        )
         expected = normalize_address_for_geocoding(base)
         assert v1 == expected
         assert v2 == expected
@@ -157,7 +165,9 @@ class TestAddressNamesLocality:
         assert address_names_locality("Pärnu mnt 10", ["Pärnu"]) is False
 
     def test_address_naming_tallinn_never_confirms(self):
-        assert address_names_locality("Pärnu mnt 10, Pärnu, Tallinn", ["Pärnu"]) is False
+        assert (
+            address_names_locality("Pärnu mnt 10, Pärnu, Tallinn", ["Pärnu"]) is False
+        )
 
     def test_other_town_does_not_confirm(self):
         assert address_names_locality("Rüütli 40, Pärnu", ["Tartu"]) is False
@@ -175,7 +185,11 @@ class TestLookupAddress:
         tartu = {
             "lat": "58.378",
             "lon": "26.729",
-            "address": {"road": "Vanemuise", "city": "Tartu", "county": "Tartu maakond"},
+            "address": {
+                "road": "Vanemuise",
+                "city": "Tartu",
+                "county": "Tartu maakond",
+            },
         }
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
             mock_get.return_value = _mock_response([tartu])
@@ -210,7 +224,9 @@ class TestGeocodeAddress:
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
             mock_get.return_value = _mock_response([])
             with caplog.at_level(logging.WARNING, logger="app.ingestion.geocode"):
-                result = await geocode_address(MagicMock(), "Nowhere tn 1, Estonia", original="Nowhere tänav 1")
+                result = await geocode_address(
+                    MagicMock(), "Nowhere tn 1, Estonia", original="Nowhere tänav 1"
+                )
         assert result is None
         assert "no match" in caplog.text
 
@@ -230,7 +246,9 @@ class TestGeocodeAddress:
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
             mock_get.return_value = _mock_response([{"lat": "58.51", "lon": "22.71"}])
             with caplog.at_level(logging.WARNING, logger="app.ingestion.geocode"):
-                result = await geocode_address(MagicMock(), "Kopli, Estonia", original="Kopli")
+                result = await geocode_address(
+                    MagicMock(), "Kopli, Estonia", original="Kopli"
+                )
         assert result is None
         assert "out-of-bbox" in caplog.text
 
@@ -246,7 +264,9 @@ class TestGeocodePending:
     @pytest.mark.asyncio
     async def test_no_pending_events_returns_zero_summary(self, mock_db):
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
-        mock_db.execute.return_value = MagicMock(rowcount=0, all=MagicMock(return_value=[]))
+        mock_db.execute.return_value = MagicMock(
+            rowcount=0, all=MagicMock(return_value=[])
+        )
         with patch(
             "app.ingestion.geocode.copy_venue_from_siblings",
             new=AsyncMock(return_value=0),
@@ -323,7 +343,9 @@ class TestGeocodePending:
         mock_geo.assert_called_once()  # only "Address A" needed a Nominatim call
 
     @pytest.mark.asyncio
-    async def test_format_variants_of_one_venue_cost_single_nominatim_call(self, mock_db, make_event):
+    async def test_format_variants_of_one_venue_cost_single_nominatim_call(
+        self, mock_db, make_event
+    ):
         """Three address variants that normalize identically → one geocode call."""
         event1 = make_event(event_id=1)
         event1.venue_address = "Telliskivi tänav 60a/9, 10412 Tallinn, Harju maakond"
@@ -343,7 +365,9 @@ class TestGeocodePending:
         mock_db.scalars.return_value = MagicMock(
             all=MagicMock(return_value=[event1, event2, event3])
         )
-        mock_db.execute.return_value = MagicMock(rowcount=0, all=MagicMock(return_value=[]))
+        mock_db.execute.return_value = MagicMock(
+            rowcount=0, all=MagicMock(return_value=[])
+        )
 
         with (
             patch(
@@ -424,9 +448,7 @@ class TestGeocodePending:
                 "app.ingestion.geocode._sync_venue_linked_coords",
                 new=AsyncMock(return_value=0),
             ),
-            patch(
-                "app.ingestion.geocode.lookup_address", new=AsyncMock()
-            ) as mock_geo,
+            patch("app.ingestion.geocode.lookup_address", new=AsyncMock()) as mock_geo,
             patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
         ):
             summary = await geocode_pending(mock_db)
@@ -456,7 +478,9 @@ class TestGeocodePending:
         event1.lng = None
 
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event1]))
-        mock_db.execute.return_value = MagicMock(rowcount=0, all=MagicMock(return_value=[]))
+        mock_db.execute.return_value = MagicMock(
+            rowcount=0, all=MagicMock(return_value=[])
+        )
 
         with (
             patch(
@@ -492,7 +516,9 @@ class TestGeocodePending:
         }
         assert event1.lat is None
         assert event1.lng is None
-        assert event1.geocode_attempted_at is not None  # stamped on a definitive no-match
+        assert (
+            event1.geocode_attempted_at is not None
+        )  # stamped on a definitive no-match
 
 
 _TARTU = (58.378, 26.729)
@@ -510,9 +536,18 @@ async def _run_pending_with_lookup(mock_db, events, lookup):
         else AsyncMock(return_value=lookup)
     )
     with (
-        patch("app.ingestion.geocode.copy_venue_from_siblings", new=AsyncMock(return_value=0)),
-        patch("app.ingestion.geocode.geocode_pending_venues", new=AsyncMock(return_value=(0, 0))),
-        patch("app.ingestion.geocode._sync_venue_linked_coords", new=AsyncMock(return_value=0)),
+        patch(
+            "app.ingestion.geocode.copy_venue_from_siblings",
+            new=AsyncMock(return_value=0),
+        ),
+        patch(
+            "app.ingestion.geocode.geocode_pending_venues",
+            new=AsyncMock(return_value=(0, 0)),
+        ),
+        patch(
+            "app.ingestion.geocode._sync_venue_linked_coords",
+            new=AsyncMock(return_value=0),
+        ),
         patch("app.ingestion.geocode.lookup_address", new=mock_lookup),
         patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
     ):
@@ -547,16 +582,25 @@ class TestGeocodePendingOutOfArea:
         assert summary["healed"] == 0
 
     @pytest.mark.asyncio
-    async def test_coordless_tartu_event_is_marked_out_of_area(self, mock_db, make_event):
+    async def test_coordless_tartu_event_is_marked_out_of_area(
+        self, mock_db, make_event
+    ):
         event = make_event(
-            venue_name=None, venue_address="Vanemuise 6, 51003 Tartu", lat=None, lng=None
+            venue_name=None,
+            venue_address="Vanemuise 6, 51003 Tartu",
+            lat=None,
+            lng=None,
         )
-        await _run_pending_with_lookup(mock_db, [event], GeocodeHit(*_TARTU, ("Tartu",)))
+        await _run_pending_with_lookup(
+            mock_db, [event], GeocodeHit(*_TARTU, ("Tartu",))
+        )
         assert event.is_out_of_area is True
         assert event.lat is None
 
     @pytest.mark.asyncio
-    async def test_same_named_place_match_is_healed_not_flagged(self, mock_db, make_event):
+    async def test_same_named_place_match_is_healed_not_flagged(
+        self, mock_db, make_event
+    ):
         event = make_event(
             venue_address="Kopli",
             lat=_SAAREMAA_KOPLI[0],
@@ -575,9 +619,13 @@ class TestGeocodePendingOutOfArea:
         assert summary["out_of_area"] == 0
 
     @pytest.mark.asyncio
-    async def test_wrong_coord_on_tallinn_address_is_replaced(self, mock_db, make_event):
+    async def test_wrong_coord_on_tallinn_address_is_replaced(
+        self, mock_db, make_event
+    ):
         event = make_event(
-            venue_address="Kopli 93, Tallinn", lat=_SAAREMAA_KOPLI[0], lng=_SAAREMAA_KOPLI[1]
+            venue_address="Kopli 93, Tallinn",
+            lat=_SAAREMAA_KOPLI[0],
+            lng=_SAAREMAA_KOPLI[1],
         )
         summary = await _run_pending_with_lookup(
             mock_db, [event], GeocodeHit(59.45, 24.69, ("Tallinn",))
@@ -587,7 +635,9 @@ class TestGeocodePendingOutOfArea:
         assert summary["geocoded"] == 1
 
     @pytest.mark.asyncio
-    async def test_tallinn_address_without_coords_is_geocoded(self, mock_db, make_event):
+    async def test_tallinn_address_without_coords_is_geocoded(
+        self, mock_db, make_event
+    ):
         event = make_event(venue_address="Narva mnt 7, Tallinn", lat=None, lng=None)
         await _run_pending_with_lookup(
             mock_db, [event], GeocodeHit(59.437, 24.76, ("Tallinn",))
@@ -617,7 +667,9 @@ class TestGeocodePendingOutOfArea:
         self, mock_db, make_event
     ):
         event = make_event(
-            venue_address="Kopli 93, Tallinn", lat=_SAAREMAA_KOPLI[0], lng=_SAAREMAA_KOPLI[1]
+            venue_address="Kopli 93, Tallinn",
+            lat=_SAAREMAA_KOPLI[0],
+            lng=_SAAREMAA_KOPLI[1],
         )
         summary = await _run_pending_with_lookup(mock_db, [event], None)
         assert (event.lat, event.lng) == (None, None)
@@ -722,7 +774,9 @@ class TestCopyVenueFromSiblings:
     async def test_donor_query_takes_only_in_bbox_coords(self, mock_db, make_event):
         """An out-of-bbox coord on an in-area row waits for the Nominatim pass
         to judge it (#721), so it must not donate to a sibling meanwhile."""
-        target = make_event(event_id=1, venue_name="Some Venue", venue_address=None, lat=None, lng=None)
+        target = make_event(
+            event_id=1, venue_name="Some Venue", venue_address=None, lat=None, lng=None
+        )
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[target]))
         mock_db.execute.return_value = MagicMock(all=MagicMock(return_value=[]))
 
@@ -765,9 +819,24 @@ class TestCopyVenueFromSiblings:
         mock_db.execute.return_value = MagicMock(
             all=MagicMock(
                 return_value=[
-                    ("Sõltumatu Tantsu Lava (STL)", "Telliskivi tänav 60a/9, Tallinn", 59.4381936, 24.7286398),
-                    ("Sõltumatu Tantsu Lava (STL)", "Telliskivi tänav 60a, Tallinn", 59.4381936, 24.7286398),
-                    ("Sõltumatu Tantsu Lava (STL)", "Telliskivi 60a/9, Harjumaa", 59.4381936, 24.7286398),
+                    (
+                        "Sõltumatu Tantsu Lava (STL)",
+                        "Telliskivi tänav 60a/9, Tallinn",
+                        59.4381936,
+                        24.7286398,
+                    ),
+                    (
+                        "Sõltumatu Tantsu Lava (STL)",
+                        "Telliskivi tänav 60a, Tallinn",
+                        59.4381936,
+                        24.7286398,
+                    ),
+                    (
+                        "Sõltumatu Tantsu Lava (STL)",
+                        "Telliskivi 60a/9, Harjumaa",
+                        59.4381936,
+                        24.7286398,
+                    ),
                 ]
             )
         )
@@ -794,7 +863,9 @@ class TestCopyVenueFromSiblings:
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[target]))
         mock_db.execute.return_value = MagicMock(
             all=MagicMock(
-                return_value=[("Kalamaja muuseum", "Kotzebue 16, Tallinn", 59.45, 24.74)]
+                return_value=[
+                    ("Kalamaja muuseum", "Kotzebue 16, Tallinn", 59.45, 24.74)
+                ]
             )
         )
 
@@ -820,8 +891,18 @@ class TestCopyVenueFromSiblings:
         mock_db.execute.return_value = MagicMock(
             all=MagicMock(
                 return_value=[
-                    ("Paavli Kultuurivabrik", "Paavli tänav 4, Tallinn", 59.4476026, 24.7049754),
-                    ("Paavli Kultuurivabrik", "Paavli 4, Tallinn", 59.4476026, 24.7049754),
+                    (
+                        "Paavli Kultuurivabrik",
+                        "Paavli tänav 4, Tallinn",
+                        59.4476026,
+                        24.7049754,
+                    ),
+                    (
+                        "Paavli Kultuurivabrik",
+                        "Paavli 4, Tallinn",
+                        59.4476026,
+                        24.7049754,
+                    ),
                 ]
             )
         )
@@ -832,9 +913,7 @@ class TestCopyVenueFromSiblings:
         assert (target.lat, target.lng) == (59.4476026, 24.7049754)
 
     @pytest.mark.asyncio
-    async def test_float_split_coords_treated_as_one_venue(
-        self, mock_db, make_event
-    ):
+    async def test_float_split_coords_treated_as_one_venue(self, mock_db, make_event):
         """Fix 1: one physical coord stored as two sub-meter-apart doubles
         (59.43793509999999 vs 59.4379351) must round to a single distinct coord →
         copy succeeds, and a real unrounded donor coord is written (not the key)."""
@@ -848,8 +927,18 @@ class TestCopyVenueFromSiblings:
         mock_db.execute.return_value = MagicMock(
             all=MagicMock(
                 return_value=[
-                    ("Sõltumatu Tantsu Lava (STL)", "Telliskivi 60a, Tallinn", 59.43793509999999, 24.7286398),
-                    ("Sõltumatu Tantsu Lava (STL)", "Telliskivi 60a, Tallinn", 59.4379351, 24.7286398),
+                    (
+                        "Sõltumatu Tantsu Lava (STL)",
+                        "Telliskivi 60a, Tallinn",
+                        59.43793509999999,
+                        24.7286398,
+                    ),
+                    (
+                        "Sõltumatu Tantsu Lava (STL)",
+                        "Telliskivi 60a, Tallinn",
+                        59.4379351,
+                        24.7286398,
+                    ),
                 ]
             )
         )
@@ -876,7 +965,12 @@ class TestCopyVenueFromSiblings:
         mock_db.execute.return_value = MagicMock(
             all=MagicMock(
                 return_value=[
-                    ("Sõltumatu Tantsu Lava (STL)", "Telliskivi 60a, Tallinn", 59.4381936, 24.7286398),
+                    (
+                        "Sõltumatu Tantsu Lava (STL)",
+                        "Telliskivi 60a, Tallinn",
+                        59.4381936,
+                        24.7286398,
+                    ),
                 ]
             )
         )
@@ -896,7 +990,9 @@ class TestCopyVenueFromSiblings:
         house-numbered sibling address (overwriting the junk) plus its coords."""
         target = make_event(event_id=1)
         target.venue_name = "Kalamaja muuseum"
-        target.venue_address = "Kotzebue tänav, Tallinn, Eesti"  # street-only, never geocoded
+        target.venue_address = (
+            "Kotzebue tänav, Tallinn, Eesti"  # street-only, never geocoded
+        )
         target.lat = None
         target.lng = None
 
@@ -904,7 +1000,12 @@ class TestCopyVenueFromSiblings:
         mock_db.execute.return_value = MagicMock(
             all=MagicMock(
                 return_value=[
-                    ("Kalamaja muuseum", "Kotzebue tänav 16, 10411 Tallinn, Harju maakond", 59.4485, 24.7400),
+                    (
+                        "Kalamaja muuseum",
+                        "Kotzebue tänav 16, 10411 Tallinn, Harju maakond",
+                        59.4485,
+                        24.7400,
+                    ),
                 ]
             )
         )
@@ -931,7 +1032,12 @@ class TestCopyVenueFromSiblings:
         mock_db.execute.return_value = MagicMock(
             all=MagicMock(
                 return_value=[
-                    ("Sõltumatu Tantsu Lava (STL)", "Telliskivi 60a, Tallinn", 59.4381936, 24.7286398),
+                    (
+                        "Sõltumatu Tantsu Lava (STL)",
+                        "Telliskivi 60a, Tallinn",
+                        59.4381936,
+                        24.7286398,
+                    ),
                     ("Sõltumatu Tantsu Lava", "Other 1, Tallinn", 59.5, 24.8),
                 ]
             )
@@ -956,9 +1062,7 @@ class TestCopyVenueFromSiblings:
 
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[target]))
         mock_db.execute.return_value = MagicMock(
-            all=MagicMock(
-                return_value=[("Jazz Club", "Vana 2, Tallinn", 59.43, 24.75)]
-            )
+            all=MagicMock(return_value=[("Jazz Club", "Vana 2, Tallinn", 59.43, 24.75)])
         )
 
         copied = await copy_venue_from_siblings(mock_db, _NOW)
@@ -980,9 +1084,7 @@ class TestCopyVenueFromSiblings:
 
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[target]))
         mock_db.execute.return_value = MagicMock(
-            all=MagicMock(
-                return_value=[("online", "10614 Tallinn", 59.43, 24.75)]
-            )
+            all=MagicMock(return_value=[("online", "10614 Tallinn", 59.43, 24.75)])
         )
 
         with caplog.at_level(logging.WARNING, logger="app.ingestion.geocode"):
@@ -993,7 +1095,9 @@ class TestCopyVenueFromSiblings:
         assert "venue copy skipped" not in caplog.text
 
     @pytest.mark.asyncio
-    async def test_copies_from_genuinely_fuzzy_non_exact_donor(self, mock_db, make_event):
+    async def test_copies_from_genuinely_fuzzy_non_exact_donor(
+        self, mock_db, make_event
+    ):
         """P2-1 regression: the score_cutoff optimization passed to fuzz_ratio must not
         change the match outcome for a pair whose true ratio clears
         VENUE_SIBLING_RATIO_THRESHOLD but isn't a 100 (exact-canon) match — this is
@@ -1035,7 +1139,10 @@ class TestCopyVenueFromSiblings:
 
 class TestCanonicalVenueName:
     def test_strips_parenthetical_suffix(self):
-        assert canonical_venue_name("Sõltumatu Tantsu Lava (STL)") == "sõltumatu tantsu lava"
+        assert (
+            canonical_venue_name("Sõltumatu Tantsu Lava (STL)")
+            == "sõltumatu tantsu lava"
+        )
 
     def test_drops_address_tail_after_first_comma(self):
         assert (
@@ -1044,7 +1151,10 @@ class TestCanonicalVenueName:
         )
 
     def test_collapses_whitespace_and_lowercases(self):
-        assert canonical_venue_name("  Paavli   Kultuurivabrik  ") == "paavli kultuurivabrik"
+        assert (
+            canonical_venue_name("  Paavli   Kultuurivabrik  ")
+            == "paavli kultuurivabrik"
+        )
 
     def test_parens_and_tail_combined(self):
         assert canonical_venue_name("Foo (Bar), Some Street 1") == "foo"
@@ -1077,6 +1187,7 @@ class TestIsSuspectVenueName:
 
     def test_exactly_max_len_not_suspect(self):
         from app.constants.llm import VENUE_NAME_SUSPECT_MAX_LEN
+
         assert is_suspect_venue_name("A" * VENUE_NAME_SUSPECT_MAX_LEN) is False
 
     def test_meeting_point_en_flags_suspect(self):
@@ -1092,10 +1203,12 @@ class TestIsSuspectVenueName:
 class TestSqlAlternationPattern:
     def test_non_ascii_letter_spells_both_cases(self):
         from app.ingestion.patterns import sql_alternation_pattern
+
         assert sql_alternation_pattern(frozenset({"kõrval"})) == r"\y(?:k[õÕ]rval)\y"
 
     def test_ascii_keyword_left_to_case_insensitive_operator(self):
         from app.ingestion.patterns import sql_alternation_pattern
+
         assert sql_alternation_pattern(frozenset({"next to"})) == r"\y(?:next\ to)\y"
 
 
@@ -1111,7 +1224,9 @@ class TestExtractAddressFromVenueName:
 
     @pytest.mark.asyncio
     async def test_no_llm_available_returns_zero(self, mock_db):
-        with patch("app.ingestion.geocode.venue_extract.llm_available", return_value=False):
+        with patch(
+            "app.ingestion.geocode.venue_extract.llm_available", return_value=False
+        ):
             result = await extract_address_from_venue_name(mock_db)
         assert result == 0
         mock_db.scalars.assert_not_called()
@@ -1119,7 +1234,9 @@ class TestExtractAddressFromVenueName:
     @pytest.mark.asyncio
     async def test_no_candidates_returns_zero(self, mock_db):
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
-        with patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True):
+        with patch(
+            "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+        ):
             result = await extract_address_from_venue_name(mock_db)
         assert result == 0
 
@@ -1128,7 +1245,9 @@ class TestExtractAddressFromVenueName:
         event = self._make_event(1, "KUMU")
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
             patch("app.ingestion.geocode.venue_extract.llm_json") as mock_llm,
         ):
             result = await extract_address_from_venue_name(mock_db)
@@ -1143,8 +1262,13 @@ class TestExtractAddressFromVenueName:
 
         llm_response = {"venue_name": None, "venue_address": "Kopli 116"}
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
-            patch("app.ingestion.geocode.venue_extract.llm_json", new=AsyncMock(return_value=(llm_response, "groq/llama"))),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_json",
+                new=AsyncMock(return_value=(llm_response, "groq/llama")),
+            ),
         ):
             result = await extract_address_from_venue_name(mock_db)
 
@@ -1154,7 +1278,9 @@ class TestExtractAddressFromVenueName:
 
     @pytest.mark.asyncio
     async def test_comma_tail_keeps_venue_name_sets_address(self, mock_db):
-        event = self._make_event(1, "Viljandi tennise- ja padelikeskuse padeli väliväljakud, Ranna pst 3")
+        event = self._make_event(
+            1, "Viljandi tennise- ja padelikeskuse padeli väliväljakud, Ranna pst 3"
+        )
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
         mock_db.execute.return_value = MagicMock(all=MagicMock(return_value=[]))
 
@@ -1163,13 +1289,20 @@ class TestExtractAddressFromVenueName:
             "venue_address": "Ranna pst 3",
         }
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
-            patch("app.ingestion.geocode.venue_extract.llm_json", new=AsyncMock(return_value=(llm_response, "groq/llama"))),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_json",
+                new=AsyncMock(return_value=(llm_response, "groq/llama")),
+            ),
         ):
             result = await extract_address_from_venue_name(mock_db)
 
         assert result == 1
-        assert event.venue_name == "Viljandi tennise- ja padelikeskuse padeli väliväljakud"
+        assert (
+            event.venue_name == "Viljandi tennise- ja padelikeskuse padeli väliväljakud"
+        )
         assert event.venue_address == "Ranna pst 3"
 
     @pytest.mark.asyncio
@@ -1184,8 +1317,13 @@ class TestExtractAddressFromVenueName:
         # LLM proposes a shortened name but no address — must be ignored.
         llm_response = {"venue_name": "Hildegardi aed", "venue_address": None}
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
-            patch("app.ingestion.geocode.venue_extract.llm_json", new=AsyncMock(return_value=(llm_response, "groq/llama"))),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_json",
+                new=AsyncMock(return_value=(llm_response, "groq/llama")),
+            ),
         ):
             result = await extract_address_from_venue_name(mock_db)
 
@@ -1198,7 +1336,9 @@ class TestExtractAddressFromVenueName:
     @pytest.mark.asyncio
     async def test_candidate_query_honours_attempt_cooldown(self, mock_db):
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
-        with patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True):
+        with patch(
+            "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+        ):
             await extract_address_from_venue_name(mock_db)
         compiled = str(mock_db.scalars.call_args.args[0])
         assert "venue_extract_attempted_at IS NULL" in compiled
@@ -1221,7 +1361,9 @@ class TestExtractAddressFromVenueName:
         )
 
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
             patch("app.ingestion.geocode.venue_extract.llm_json") as mock_llm,
         ):
             result = await extract_address_from_venue_name(mock_db)
@@ -1251,7 +1393,9 @@ class TestExtractAddressFromVenueName:
             return (llm_response, "groq/llama")
 
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
             patch(
                 "app.ingestion.geocode.venue_extract.llm_json",
                 new=AsyncMock(side_effect=_llm_side_effect),
@@ -1267,7 +1411,10 @@ class TestExtractAddressFromVenueName:
     async def test_fresh_call_budget_defers_excess(self, mock_db):
         from app.constants.llm import VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN
 
-        events = [self._make_event(i, f"Kopli {i}") for i in range(VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN + 2)]
+        events = [
+            self._make_event(i, f"Kopli {i}")
+            for i in range(VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN + 2)
+        ]
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=events))
         mock_db.execute.return_value = MagicMock(all=MagicMock(return_value=[]))
 
@@ -1280,8 +1427,12 @@ class TestExtractAddressFromVenueName:
             return (llm_response, "groq/llama")
 
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
-            patch("app.ingestion.geocode.venue_extract.llm_json", new=counting_llm_json),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_json", new=counting_llm_json
+            ),
         ):
             await extract_address_from_venue_name(mock_db)
 
@@ -1294,8 +1445,13 @@ class TestExtractAddressFromVenueName:
         mock_db.execute.return_value = MagicMock(all=MagicMock(return_value=[]))
 
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
-            patch("app.ingestion.geocode.venue_extract.llm_json", new=AsyncMock(return_value=(None, "groq/llama"))),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_json",
+                new=AsyncMock(return_value=(None, "groq/llama")),
+            ),
         ):
             result = await extract_address_from_venue_name(mock_db)
 
@@ -1312,8 +1468,13 @@ class TestExtractAddressFromVenueName:
         mock_db.execute.return_value = MagicMock(all=MagicMock(return_value=[]))
 
         with (
-            patch("app.ingestion.geocode.venue_extract.llm_available", return_value=True),
-            patch("app.ingestion.geocode.venue_extract.llm_json", new=AsyncMock(side_effect=LLMError("all providers failed"))),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_available", return_value=True
+            ),
+            patch(
+                "app.ingestion.geocode.venue_extract.llm_json",
+                new=AsyncMock(side_effect=LLMError("all providers failed")),
+            ),
         ):
             result = await extract_address_from_venue_name(mock_db)
 
@@ -1324,17 +1485,27 @@ class TestExtractAddressFromVenueName:
     @pytest.mark.asyncio
     async def test_geocode_pending_summary_includes_extracted(self, mock_db):
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
-        mock_db.execute.return_value = MagicMock(rowcount=0, all=MagicMock(return_value=[]))
+        mock_db.execute.return_value = MagicMock(
+            rowcount=0, all=MagicMock(return_value=[])
+        )
         with (
-            patch("app.ingestion.geocode.extract_address_from_venue_name", new=AsyncMock(return_value=3)),
-            patch("app.ingestion.geocode.copy_venue_from_siblings", new=AsyncMock(return_value=1)),
+            patch(
+                "app.ingestion.geocode.extract_address_from_venue_name",
+                new=AsyncMock(return_value=3),
+            ),
+            patch(
+                "app.ingestion.geocode.copy_venue_from_siblings",
+                new=AsyncMock(return_value=1),
+            ),
         ):
             summary = await geocode_pending(mock_db)
         assert summary["extracted"] == 3
         assert summary["copied"] == 1
 
     @pytest.mark.asyncio
-    async def test_transient_http_failure_not_stamped_for_retry(self, mock_db, make_event):
+    async def test_transient_http_failure_not_stamped_for_retry(
+        self, mock_db, make_event
+    ):
         """Bug B: a transient HTTP error must not start the cooldown — the address
         should be retried next run, not throttled out for GEOCODE_RETRY_INTERVAL_DAYS."""
         event1 = make_event(event_id=1)
@@ -1344,7 +1515,9 @@ class TestExtractAddressFromVenueName:
         event1.geocode_attempted_at = None
 
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event1]))
-        mock_db.execute.return_value = MagicMock(rowcount=0, all=MagicMock(return_value=[]))
+        mock_db.execute.return_value = MagicMock(
+            rowcount=0, all=MagicMock(return_value=[])
+        )
 
         with (
             patch(
@@ -1376,7 +1549,9 @@ class TestExtractAddressFromVenueName:
         recency ordering must be present — asserts on the compiled SQL since
         mock_db.scalars doesn't execute a real query."""
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
-        mock_db.execute.return_value = MagicMock(rowcount=0, all=MagicMock(return_value=[]))
+        mock_db.execute.return_value = MagicMock(
+            rowcount=0, all=MagicMock(return_value=[])
+        )
 
         with patch(
             "app.ingestion.geocode.copy_venue_from_siblings",
@@ -1391,7 +1566,9 @@ class TestExtractAddressFromVenueName:
         assert "coalesce(events.ends_at, events.starts_at)" in compiled
 
     @pytest.mark.asyncio
-    async def test_pending_query_skips_out_of_area_and_takes_out_of_bbox_rows(self, mock_db):
+    async def test_pending_query_skips_out_of_area_and_takes_out_of_bbox_rows(
+        self, mock_db
+    ):
         """AC4: an event known to be out of area is never retried. An in-area
         row with an out-of-bbox coord is pending, to be judged by its address."""
         await _run_pending_with_lookup(mock_db, [], None)
@@ -1414,7 +1591,8 @@ class TestExtractAddressFromVenueName:
         # Donor address normalizes identically but its stored coord is the
         # mis-geocoded Saaremaa village, outside the Tallinn bbox.
         mock_db.execute.return_value = MagicMock(
-            rowcount=0, all=MagicMock(return_value=[("Kopli 116, Estonia", 58.51, 22.71, 1)])
+            rowcount=0,
+            all=MagicMock(return_value=[("Kopli 116, Estonia", 58.51, 22.71, 1)]),
         )
 
         with (
@@ -1472,7 +1650,6 @@ class TestSelfHealOutOfBboxCoords:
         compiled = str(mock_db.execute.call_args.args[0])
         assert "coalesce(events.ends_at, events.starts_at)" in compiled
 
-
     @pytest.mark.asyncio
     async def test_statement_leaves_rows_with_an_address_to_nominatim(self, mock_db):
         """#721: NULLing the coord of a row with an address erased the only
@@ -1494,9 +1671,7 @@ class TestSelfHealOutOfBboxCoords:
 
 class TestGeocodePendingVenues:
     @pytest.mark.asyncio
-    async def test_no_pending_venues_returns_zero_without_nominatim_call(
-        self, mock_db
-    ):
+    async def test_no_pending_venues_returns_zero_without_nominatim_call(self, mock_db):
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
         with patch(
             "app.ingestion.geocode.venue_pass.geocode_address", new=AsyncMock()
@@ -1653,10 +1828,21 @@ class TestGeocodePendingHoldsNoRowLockOverTheNetwork:
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[pending]))
 
         with (
-            patch("app.ingestion.geocode.geocode_pending_venues", _record("network", (0, 0))),
-            patch("app.ingestion.geocode.extract_address_from_venue_name", _record("network", 0)),
-            patch("app.ingestion.geocode.copy_venue_from_siblings", _record("write", 1)),
-            patch("app.ingestion.geocode._run_nominatim_pass", _record("network", Counter())),
+            patch(
+                "app.ingestion.geocode.geocode_pending_venues",
+                _record("network", (0, 0)),
+            ),
+            patch(
+                "app.ingestion.geocode.extract_address_from_venue_name",
+                _record("network", 0),
+            ),
+            patch(
+                "app.ingestion.geocode.copy_venue_from_siblings", _record("write", 1)
+            ),
+            patch(
+                "app.ingestion.geocode._run_nominatim_pass",
+                _record("network", Counter()),
+            ),
         ):
             await geocode_pending(mock_db)
 

@@ -58,13 +58,16 @@ async def oclient(db, make, monkeypatch, notices) -> AsyncIterator[AsyncClient]:
         yield db
 
     app.dependency_overrides[get_db] = _db
+
     async def _organizer() -> Any:
         # A refused request rolls the session back, which expires the row.
         await db.refresh(Who.organizer)
         return Who.organizer
 
     app.dependency_overrides[get_current_organizer] = _organizer
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c
 
 
@@ -99,15 +102,21 @@ async def test_endpoints_404_while_offer_flag_off(oclient, make, monkeypatch) ->
     ev = await own_event(make)
     monkeypatch.setattr(settings, "PROMOTIONS_OFFER_ENABLED", False)
     assert (await oclient.get("/organizer/promotions")).status_code == 404
-    assert (await oclient.get(f"/organizer/promotions/context?event_id={ev.id}")).status_code == 404
-    assert (await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))).status_code == 404
+    assert (
+        await oclient.get(f"/organizer/promotions/context?event_id={ev.id}")
+    ).status_code == 404
+    assert (
+        await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))
+    ).status_code == 404
     assert (await oclient.get("/organizer/promotions/1/report")).status_code == 404
     rows = (await oclient.get("/organizer/events")).json()["events"]
     assert all("promotion" not in r for r in rows)
 
 
 @pytest.mark.asyncio
-async def test_create_request_records_terms_and_notifies_admin(oclient, db, make, notices) -> None:
+async def test_create_request_records_terms_and_notifies_admin(
+    oclient, db, make, notices
+) -> None:
     ev = await own_event(make)
     resp = await oclient.post(
         "/organizer/promotions/requests", json=req_body(ev.id, note="  please  ")
@@ -151,7 +160,8 @@ async def test_request_refusals(oclient, make, notices) -> None:
         "starts_too_early",
     ]
     resp = await oclient.post(
-        "/organizer/promotions/requests", json=req_body(ev.id, advertiser_registry_code="123")
+        "/organizer/promotions/requests",
+        json=req_body(ev.id, advertiser_registry_code="123"),
     )
     assert await codes(resp) == ["invalid_registry_code"]
     assert notices == []
@@ -161,22 +171,32 @@ async def test_request_refusals(oclient, make, notices) -> None:
 async def test_other_organizers_event_is_404(oclient, make) -> None:
     other = await make.organizer()
     ev = await make.event(submitted_by=other)
-    assert (await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))).status_code == 404
-    assert (await oclient.get(f"/organizer/promotions/context?event_id={ev.id}")).status_code == 404
+    assert (
+        await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))
+    ).status_code == 404
+    assert (
+        await oclient.get(f"/organizer/promotions/context?event_id={ev.id}")
+    ).status_code == 404
 
 
 @pytest.mark.asyncio
 async def test_dormant_claim_event_cannot_be_requested(oclient, make) -> None:
     ev = await make.event()
     await make.publisher_claim(ev, Who.organizer, dormant=True)
-    assert (await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))).status_code == 404
+    assert (
+        await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))
+    ).status_code == 404
 
 
 @pytest.mark.asyncio
 async def test_one_pending_request_per_event(oclient, make) -> None:
     ev = await own_event(make)
-    assert (await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))).status_code == 201
-    resp = await oclient.post("/organizer/promotions/requests", json=req_body(ev.id, 20, 24))
+    assert (
+        await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))
+    ).status_code == 201
+    resp = await oclient.post(
+        "/organizer/promotions/requests", json=req_body(ev.id, 20, 24)
+    )
     assert resp.status_code == 409
     assert await codes(resp) == ["request_pending"]
 
@@ -184,21 +204,33 @@ async def test_one_pending_request_per_event(oclient, make) -> None:
 @pytest.mark.asyncio
 async def test_overlap_with_unpaid_promotion_is_refused(oclient, db, make) -> None:
     ev = await make.event(submitted_by=Who.organizer)
-    await grant_promotion(db, ev, GrantRequest(d(12), d(16), "Acme OÜ", "12345678"), NOW)
+    await grant_promotion(
+        db, ev, GrantRequest(d(12), d(16), "Acme OÜ", "12345678"), NOW
+    )
     await db.commit()
     ev_id = ev.id
-    resp = await oclient.post("/organizer/promotions/requests", json=req_body(ev_id, 10, 14))
+    resp = await oclient.post(
+        "/organizer/promotions/requests", json=req_body(ev_id, 10, 14)
+    )
     assert resp.status_code == 409
     assert "overlap" in await codes(resp)
     # Back-to-back is fine.
-    assert (await oclient.post("/organizer/promotions/requests", json=req_body(ev_id, 17, 20))).status_code == 201
+    assert (
+        await oclient.post(
+            "/organizer/promotions/requests", json=req_body(ev_id, 17, 20)
+        )
+    ).status_code == 201
 
 
 @pytest.mark.asyncio
-async def test_sold_out_days_are_refused_and_listed_without_counts(oclient, db, make) -> None:
+async def test_sold_out_days_are_refused_and_listed_without_counts(
+    oclient, db, make
+) -> None:
     for _ in range(PROMOTION_LIVE_CAP):
         other = await make.event(submitted_by=await make.organizer())
-        await grant_promotion(db, other, GrantRequest(d(11), d(13), "X OÜ", "12345678"), NOW)
+        await grant_promotion(
+            db, other, GrantRequest(d(11), d(13), "X OÜ", "12345678"), NOW
+        )
     ev = await own_event(make)
     validate = await oclient.get(
         f"/organizer/promotions/validate?event_id={ev.id}&start_date={d(10)}&end_date={d(14)}"
@@ -206,11 +238,17 @@ async def test_sold_out_days_are_refused_and_listed_without_counts(oclient, db, 
     body = validate.json()
     assert body["valid"] is False
     cap_error = next(e for e in body["errors"] if e["code"] == "cap_exceeded")
-    assert cap_error["dates"] == [d(11).isoformat(), d(12).isoformat(), d(13).isoformat()]
+    assert cap_error["dates"] == [
+        d(11).isoformat(),
+        d(12).isoformat(),
+        d(13).isoformat(),
+    ]
     assert "reserved" not in validate.text and "free" not in validate.text
     ctx = (await oclient.get(f"/organizer/promotions/context?event_id={ev.id}")).json()
     assert ctx["unavailable_dates"] == cap_error["dates"]
-    resp = await oclient.post("/organizer/promotions/requests", json=req_body(ev.id, 10, 14))
+    resp = await oclient.post(
+        "/organizer/promotions/requests", json=req_body(ev.id, 10, 14)
+    )
     assert resp.status_code == 409
     assert "cap_exceeded" in await codes(resp)
 
@@ -222,7 +260,9 @@ async def test_daily_request_cap_is_429(oclient, make, monkeypatch) -> None:
     monkeypatch.setattr(requests_module, "ORGANIZER_DAILY_PROMOTION_REQUEST_CAP", cap)
     for _ in range(cap):
         ev = await own_event(make)
-        assert (await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))).status_code == 201
+        assert (
+            await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))
+        ).status_code == 201
     ev = await own_event(make)
     resp = await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))
     assert resp.status_code == 429
@@ -232,15 +272,23 @@ async def test_daily_request_cap_is_429(oclient, make, monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_withdraw_frees_the_event_and_is_own_only(oclient, make) -> None:
     ev = await own_event(make)
-    rid = (await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))).json()["id"]
+    rid = (
+        await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))
+    ).json()["id"]
     first = Who.organizer
     Who.organizer = await make.organizer()
-    assert (await oclient.post(f"/organizer/promotions/requests/{rid}/withdraw")).status_code == 404
+    assert (
+        await oclient.post(f"/organizer/promotions/requests/{rid}/withdraw")
+    ).status_code == 404
     Who.organizer = first
-    assert (await oclient.post(f"/organizer/promotions/requests/{rid}/withdraw")).status_code == 200
+    assert (
+        await oclient.post(f"/organizer/promotions/requests/{rid}/withdraw")
+    ).status_code == 200
     again = await oclient.post(f"/organizer/promotions/requests/{rid}/withdraw")
     assert again.status_code == 409
-    assert (await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))).status_code == 201
+    assert (
+        await oclient.post("/organizer/promotions/requests", json=req_body(ev.id))
+    ).status_code == 201
     # Withdrawn requests drop off the list; only the new one shows.
     items = (await oclient.get("/organizer/promotions")).json()["items"]
     assert [i["status"] for i in items] == ["requested"]
@@ -253,15 +301,22 @@ async def test_list_statuses_newest_first_with_paused_reason(
     org = Who.organizer
     # Declined request.
     declined_ev = await own_event(make)
-    rid = (await oclient.post("/organizer/promotions/requests", json=req_body(declined_ev.id))).json()["id"]
+    rid = (
+        await oclient.post(
+            "/organizer/promotions/requests", json=req_body(declined_ev.id)
+        )
+    ).json()["id"]
     req = await db.get(PromotionRequest, rid)
     req.status = "declined"
     req.decline_reason = "Not eligible"
     await db.flush()
+
     # Awaiting payment, scheduled (paid, future), live, paused, ended early, cancelled.
     async def promo(start: int, end: int, *, paid: bool = False, **ev_kw):
         ev = await make.event(submitted_by=Who.organizer, **ev_kw)
-        p = await grant_promotion(db, ev, GrantRequest(d(start), d(end), "Acme OÜ", "12345678"), NOW)
+        p = await grant_promotion(
+            db, ev, GrantRequest(d(start), d(end), "Acme OÜ", "12345678"), NOW
+        )
         if paid:
             await mark_paid(db, p.id, NOW)
         return ev, p
@@ -270,30 +325,63 @@ async def test_list_statuses_newest_first_with_paused_reason(
     _, scheduled = await promo(20, 24, paid=True)
     live_ev = await own_event(make, promotion_restriction="none")
     live_p = Promotion(
-        event_id=live_ev.id, organizer_id=org.id, status="paid", start_date=d(1), end_date=d(5),
-        days=5, net_price_cents=2500, vat_rate_percent=24, advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678", paid_at=NOW,
+        event_id=live_ev.id,
+        organizer_id=org.id,
+        status="paid",
+        start_date=d(1),
+        end_date=d(5),
+        days=5,
+        net_price_cents=2500,
+        vat_rate_percent=24,
+        advertiser_legal_name="Acme OÜ",
+        advertiser_registry_code="12345678",
+        paid_at=NOW,
     )
     paused_ev = await own_event(make, status="draft")
     paused_p = Promotion(
-        event_id=paused_ev.id, organizer_id=org.id, status="paid", start_date=d(1), end_date=d(5),
-        days=5, net_price_cents=2500, vat_rate_percent=24, advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678", paid_at=NOW,
+        event_id=paused_ev.id,
+        organizer_id=org.id,
+        status="paid",
+        start_date=d(1),
+        end_date=d(5),
+        days=5,
+        net_price_cents=2500,
+        vat_rate_percent=24,
+        advertiser_legal_name="Acme OÜ",
+        advertiser_registry_code="12345678",
+        paid_at=NOW,
     )
     ended_p = Promotion(
-        event_id=live_ev.id, organizer_id=org.id, status="ended_early", start_date=d(20), end_date=d(24),
-        days=5, net_price_cents=2500, vat_rate_percent=24, advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678", end_reason="admin",
+        event_id=live_ev.id,
+        organizer_id=org.id,
+        status="ended_early",
+        start_date=d(20),
+        end_date=d(24),
+        days=5,
+        net_price_cents=2500,
+        vat_rate_percent=24,
+        advertiser_legal_name="Acme OÜ",
+        advertiser_registry_code="12345678",
+        end_reason="admin",
     )
     void_p = Promotion(
-        event_id=live_ev.id, organizer_id=org.id, status="void", start_date=d(26), end_date=d(28),
-        days=3, net_price_cents=1500, vat_rate_percent=24, advertiser_legal_name="Acme OÜ",
+        event_id=live_ev.id,
+        organizer_id=org.id,
+        status="void",
+        start_date=d(26),
+        end_date=d(28),
+        days=3,
+        net_price_cents=1500,
+        vat_rate_percent=24,
+        advertiser_legal_name="Acme OÜ",
         advertiser_registry_code="12345678",
     )
     db.add_all([live_p, paused_p, ended_p, void_p])
     await db.flush()
     # The clock for the list is the router's: freeze it inside the live windows.
-    monkeypatch.setattr(router_module, "now_tallinn", lambda: at_tallinn(2090, 1, 3, 12))
+    monkeypatch.setattr(
+        router_module, "now_tallinn", lambda: at_tallinn(2090, 1, 3, 12)
+    )
     items = (await oclient.get("/organizer/promotions")).json()["items"]
     by_id = {(i["kind"], i["id"]): i for i in items}
     assert by_id[("request", rid)]["status"] == "declined"
@@ -319,7 +407,10 @@ async def test_event_list_flags_promotable_and_badge(oclient, db, make) -> None:
     ended = await own_event(
         make, starts_at=at_tallinn(2020, 1, 1), ends_at=at_tallinn(2020, 1, 2)
     )
-    rows = {r["id"]: r["promotion"] for r in (await oclient.get("/organizer/events")).json()["events"]}
+    rows = {
+        r["id"]: r["promotion"]
+        for r in (await oclient.get("/organizer/events")).json()["events"]
+    }
     assert rows[free.id] == {"promotable": True, "badge": None}
     assert rows[asked.id] == {"promotable": False, "badge": "requested"}
     assert rows[ended.id] == {"promotable": False, "badge": None}
@@ -328,34 +419,57 @@ async def test_event_list_flags_promotable_and_badge(oclient, db, make) -> None:
 
 async def paid_promo(db, make, org, start=10, end=14):
     ev = await make.event(submitted_by=org)
-    p = await grant_promotion(db, ev, GrantRequest(d(start), d(end), "Acme OÜ", "12345678"), NOW)
+    p = await grant_promotion(
+        db, ev, GrantRequest(d(start), d(end), "Acme OÜ", "12345678"), NOW
+    )
     await mark_paid(db, p.id, NOW)
     return ev, p
 
 
 @pytest.mark.asyncio
-async def test_report_shows_complete_days_only_and_no_viewer_data(oclient, db, make, monkeypatch) -> None:
+async def test_report_shows_complete_days_only_and_no_viewer_data(
+    oclient, db, make, monkeypatch
+) -> None:
     _, p = await paid_promo(db, make, Who.organizer)
-    db.add_all(
-        [
-            PromotionDailyStat(
-                promotion_id=p.id, day=d(10), gate_outcome="shown", explore_served=7,
-                daily5_placed=3, digest_sent=2, web_opens=4, digest_opens=1, slot_dislikes=9,
-            ),
-            PromotionDailyStat(
-                promotion_id=p.id, day=d(11), gate_outcome="paused", gate_reason="organizer_not_owner",
-            ),
-            PromotionDailyStat(promotion_id=p.id, day=d(12), gate_outcome="shown", explore_served=5),
-        ]
-    )
+    db.add_all([
+        PromotionDailyStat(
+            promotion_id=p.id,
+            day=d(10),
+            gate_outcome="shown",
+            explore_served=7,
+            daily5_placed=3,
+            digest_sent=2,
+            web_opens=4,
+            digest_opens=1,
+            slot_dislikes=9,
+        ),
+        PromotionDailyStat(
+            promotion_id=p.id,
+            day=d(11),
+            gate_outcome="paused",
+            gate_reason="organizer_not_owner",
+        ),
+        PromotionDailyStat(
+            promotion_id=p.id, day=d(12), gate_outcome="shown", explore_served=5
+        ),
+    ])
     p.daily5_reach = 3
     await db.flush()
-    monkeypatch.setattr(router_module, "now_tallinn", lambda: at_tallinn(2090, 1, 12, 9))
+    monkeypatch.setattr(
+        router_module, "now_tallinn", lambda: at_tallinn(2090, 1, 12, 9)
+    )
     data = (await oclient.get(f"/organizer/promotions/{p.id}/report")).json()
-    assert [row["day"] for row in data["days"]] == [d(10).isoformat(), d(11).isoformat()]
+    assert [row["day"] for row in data["days"]] == [
+        d(10).isoformat(),
+        d(11).isoformat(),
+    ]
     first, second = data["days"]
     assert first["shown"] is True and first["paused"] is False
-    assert (first["explore_served"], first["daily5_placed"], first["digest_sent"]) == (7, 3, 2)
+    assert (first["explore_served"], first["daily5_placed"], first["digest_sent"]) == (
+        7,
+        3,
+        2,
+    )
     assert (first["web_opens"], first["digest_opens"]) == (4, 1)
     assert "slot_dislikes" not in first
     assert second["paused"] is True and second["paused_reason"] == "organizer_not_owner"
@@ -365,27 +479,45 @@ async def test_report_shows_complete_days_only_and_no_viewer_data(oclient, db, m
 
 
 @pytest.mark.asyncio
-async def test_report_survives_lost_ownership_and_hides_from_others(oclient, db, make) -> None:
+async def test_report_survives_lost_ownership_and_hides_from_others(
+    oclient, db, make
+) -> None:
     org = Who.organizer
     ev = await make.event()
     claim = await make.publisher_claim(ev, org)
-    p = await grant_promotion(db, ev, GrantRequest(d(10), d(14), "Acme OÜ", "12345678"), NOW)
+    p = await grant_promotion(
+        db, ev, GrantRequest(d(10), d(14), "Acme OÜ", "12345678"), NOW
+    )
     await mark_paid(db, p.id, NOW)
     claim.status = CLAIM_STATUS_REVOKED
     await db.flush()
-    assert (await oclient.get(f"/organizer/promotions/{p.id}/report")).status_code == 200
+    assert (
+        await oclient.get(f"/organizer/promotions/{p.id}/report")
+    ).status_code == 200
     listed = (await oclient.get("/organizer/promotions")).json()["items"]
     assert [i["id"] for i in listed] == [p.id]
     Who.organizer = await make.organizer()
-    assert (await oclient.get(f"/organizer/promotions/{p.id}/report")).status_code == 404
+    assert (
+        await oclient.get(f"/organizer/promotions/{p.id}/report")
+    ).status_code == 404
     assert (await oclient.get("/organizer/promotions")).json()["items"] == []
 
 
-def _promo(ev_id: int, org_id: int, status: str, start: int, end: int, **kw: Any) -> Promotion:
+def _promo(
+    ev_id: int, org_id: int, status: str, start: int, end: int, **kw: Any
+) -> Promotion:
     return Promotion(
-        event_id=ev_id, organizer_id=org_id, status=status, start_date=d(start), end_date=d(end),
-        days=end - start + 1, net_price_cents=2500, vat_rate_percent=24,
-        advertiser_legal_name="Acme OÜ", advertiser_registry_code="12345678", **kw,
+        event_id=ev_id,
+        organizer_id=org_id,
+        status=status,
+        start_date=d(start),
+        end_date=d(end),
+        days=end - start + 1,
+        net_price_cents=2500,
+        vat_rate_percent=24,
+        advertiser_legal_name="Acme OÜ",
+        advertiser_registry_code="12345678",
+        **kw,
     )
 
 
@@ -393,16 +525,35 @@ def _promo(ev_id: int, org_id: int, status: str, start: int, end: int, **kw: Any
 async def test_list_card_checkout_holds_and_invoice_url(oclient, db, make) -> None:
     org = Who.organizer
     ev = await own_event(make)
-    open_hold = _promo(ev.id, org.id, "unpaid", 20, 24, stripe_checkout_session_id="cs_open")
-    abandoned = _promo(ev.id, org.id, "void", 26, 28, stripe_checkout_session_id="cs_gone")
+    open_hold = _promo(
+        ev.id, org.id, "unpaid", 20, 24, stripe_checkout_session_id="cs_open"
+    )
+    abandoned = _promo(
+        ev.id, org.id, "void", 26, 28, stripe_checkout_session_id="cs_gone"
+    )
     manual_void = _promo(ev.id, org.id, "void", 5, 6)
-    manual_unpaid = _promo(ev.id, org.id, "unpaid", 7, 9, billing_email="pay@acme.example")
+    manual_unpaid = _promo(
+        ev.id, org.id, "unpaid", 7, 9, billing_email="pay@acme.example"
+    )
     paid_card = _promo(
-        ev.id, org.id, "paid", 11, 13, paid_at=NOW, stripe_checkout_session_id="cs_paid",
+        ev.id,
+        org.id,
+        "paid",
+        11,
+        13,
+        paid_at=NOW,
+        stripe_checkout_session_id="cs_paid",
         invoice_url="https://invoice.stripe.com/i/x",
     )
     paid_manual = _promo(ev.id, org.id, "paid", 15, 17, paid_at=NOW)
-    db.add_all([open_hold, abandoned, manual_void, manual_unpaid, paid_card, paid_manual])
+    db.add_all([
+        open_hold,
+        abandoned,
+        manual_void,
+        manual_unpaid,
+        paid_card,
+        paid_manual,
+    ])
     await db.flush()
     items = (await oclient.get("/organizer/promotions")).json()["items"]
     by_id = {i["id"]: i for i in items if i["kind"] == "promotion"}
@@ -420,10 +571,13 @@ async def test_list_items_carry_billing_email(oclient, db, make) -> None:
     ev = await own_event(make)
     rid = (
         await oclient.post(
-            "/organizer/promotions/requests", json=req_body(ev.id, billing_email="bill@acme.example")
+            "/organizer/promotions/requests",
+            json=req_body(ev.id, billing_email="bill@acme.example"),
         )
     ).json()["id"]
-    unpaid = _promo(ev.id, Who.organizer.id, "unpaid", 20, 22, billing_email="pay@acme.example")
+    unpaid = _promo(
+        ev.id, Who.organizer.id, "unpaid", 20, 22, billing_email="pay@acme.example"
+    )
     db.add(unpaid)
     await db.flush()
     items = (await oclient.get("/organizer/promotions")).json()["items"]
@@ -452,7 +606,14 @@ async def test_context_card_eligibility(oclient, make, monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_event_list_badge_for_open_card_checkout(oclient, db, make) -> None:
     ev = await own_event(make)
-    db.add(_promo(ev.id, Who.organizer.id, "unpaid", 20, 24, stripe_checkout_session_id="cs_b"))
+    db.add(
+        _promo(
+            ev.id, Who.organizer.id, "unpaid", 20, 24, stripe_checkout_session_id="cs_b"
+        )
+    )
     await db.flush()
-    rows = {r["id"]: r["promotion"] for r in (await oclient.get("/organizer/events")).json()["events"]}
+    rows = {
+        r["id"]: r["promotion"]
+        for r in (await oclient.get("/organizer/events")).json()["events"]
+    }
     assert rows[ev.id]["badge"] == "awaiting_checkout"

@@ -64,9 +64,7 @@ def downgrade() -> None:
     op.drop_index("ix_llm_calls_created_at", table_name="llm_calls")
     op.drop_index("ix_ingestion_runs_started_at", table_name="ingestion_runs")
     op.drop_index("ix_raw_events_fetched_at", table_name="raw_events")
-    op.drop_index(
-        "ix_event_classifications_vibes", table_name="event_classifications"
-    )
+    op.drop_index("ix_event_classifications_vibes", table_name="event_classifications")
     op.execute("DROP INDEX IF EXISTS ix_events_detail_refetched_at")
     op.execute("DROP INDEX IF EXISTS ix_events_geocode_attempted_at")
     op.execute("DROP INDEX IF EXISTS ix_events_description_orig_trgm")

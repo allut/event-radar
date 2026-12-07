@@ -45,7 +45,9 @@ def _clean(monkeypatch):
 async def stats(db, promotion_id: int) -> dict[Any, PromotionDailyStat]:
     rows = (
         await db.scalars(
-            select(PromotionDailyStat).where(PromotionDailyStat.promotion_id == promotion_id)
+            select(PromotionDailyStat).where(
+                PromotionDailyStat.promotion_id == promotion_id
+            )
         )
     ).all()
     for r in rows:
@@ -69,7 +71,11 @@ async def test_flush_sums_across_flushes(db, make):
     counters.bump(p.id, d(1), PROMOTION_STAT_EXPLORE_SERVED)
     await counters.flush(db)
     got = await stats(db, p.id)
-    assert (got[d(1)].explore_served, got[d(1)].web_opens, got[d(1)].slot_dislikes) == (3, 1, 0)
+    assert (got[d(1)].explore_served, got[d(1)].web_opens, got[d(1)].slot_dislikes) == (
+        3,
+        1,
+        0,
+    )
     assert (got[d(2)].slot_dislikes, got[d(2)].explore_served) == (1, 0)
 
 
@@ -104,7 +110,9 @@ async def client(db) -> AsyncIterator[AsyncClient]:
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_optional_user] = lambda: None
     app.dependency_overrides[get_current_user] = lambda: user
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c
 
 
@@ -121,7 +129,12 @@ def _from(ip: str, ua: str = "Mozilla/5.0") -> dict[str, str]:
 
 async def test_ref_ad_on_live_promotion_counts_a_web_open(db, make, client):
     ev, p = await live_promotion(db, make)
-    for ref, ip in (("ad", "198.51.100.1"), ("ad", "198.51.100.2"), (None, "198.51.100.3"), ("other", "198.51.100.4")):
+    for ref, ip in (
+        ("ad", "198.51.100.1"),
+        ("ad", "198.51.100.2"),
+        (None, "198.51.100.3"),
+        ("other", "198.51.100.4"),
+    ):
         resp = await client.get(
             f"/events/{ev.id}", params={"ref": ref} if ref else {}, headers=_from(ip)
         )
@@ -132,7 +145,12 @@ async def test_ref_ad_on_live_promotion_counts_a_web_open(db, make, client):
 
 async def test_ref_digest_ad_on_live_promotion_counts_a_digest_open(db, make, client):
     ev, p = await live_promotion(db, make)
-    for ref, ip in (("digest-ad", "198.51.100.1"), ("digest-ad", "198.51.100.2"), ("ad", "198.51.100.1"), (None, "198.51.100.1")):
+    for ref, ip in (
+        ("digest-ad", "198.51.100.1"),
+        ("digest-ad", "198.51.100.2"),
+        ("ad", "198.51.100.1"),
+        (None, "198.51.100.1"),
+    ):
         resp = await client.get(
             f"/events/{ev.id}", params={"ref": ref} if ref else {}, headers=_from(ip)
         )
@@ -147,10 +165,14 @@ async def test_ref_open_counts_once_per_client_a_day(db, make, client):
     rotating within its IPv6 /64, must not inflate them (security audit)."""
     ev, p = await live_promotion(db, make)
     for ip in ("198.51.100.7", "198.51.100.7", "2001:db8::1", "2001:db8::2"):
-        resp = await client.get(f"/events/{ev.id}", params={"ref": "ad"}, headers=_from(ip))
+        resp = await client.get(
+            f"/events/{ev.id}", params={"ref": "ad"}, headers=_from(ip)
+        )
         assert resp.status_code == 200
     await counters.flush(db)  # a flush must not forget who already counted
-    resp = await client.get(f"/events/{ev.id}", params={"ref": "ad"}, headers=_from("198.51.100.7"))
+    resp = await client.get(
+        f"/events/{ev.id}", params={"ref": "ad"}, headers=_from("198.51.100.7")
+    )
     await counters.flush(db)
     assert (await stats(db, p.id))[d(1)].web_opens == 2
 
@@ -167,7 +189,9 @@ async def test_ref_open_from_a_bot_does_not_count(db, make, client):
     assert d(1) not in await stats(db, p.id)
 
 
-def test_first_ref_hit_is_per_day_and_refuses_new_clients_when_full(monkeypatch, caplog):
+def test_first_ref_hit_is_per_day_and_refuses_new_clients_when_full(
+    monkeypatch, caplog
+):
     monkeypatch.setattr(counters, "PROMOTION_REF_SEEN_MAX_ENTRIES", 2)
     col = PROMOTION_STAT_WEB_OPENS
     assert counters.first_ref_hit("a", 1, d(1), col)
@@ -195,7 +219,9 @@ async def test_ref_ad_on_non_live_promotion_counts_nothing(db, make, client):
     ev, _ = await live_promotion(db, make, status=PROMOTION_STATUS_UNPAID)
     ev2, _ = await live_promotion(db, make, start_date=d(10), end_date=d(14))
     for e in (ev, ev2):
-        assert (await client.get(f"/events/{e.id}", params={"ref": "ad"})).status_code == 200
+        assert (
+            await client.get(f"/events/{e.id}", params={"ref": "ad"})
+        ).status_code == 200
     assert (await counters.flush(db))["rows"] == 0
 
 
@@ -205,12 +231,16 @@ async def test_ref_ad_dislike_counts_and_still_writes_feedback(db, make, client)
         "/feedback", json={"event_id": ev.id, "signal": "dislike", "ref": "ad"}
     )
     assert resp.status_code == 200
-    await client.post("/feedback", json={"event_id": ev.id, "signal": "bookmark", "ref": "ad"})
+    await client.post(
+        "/feedback", json={"event_id": ev.id, "signal": "bookmark", "ref": "ad"}
+    )
     await client.post("/feedback", json={"event_id": ev.id, "signal": "dislike"})
     await counters.flush(db)
     assert (await stats(db, p.id))[d(1)].slot_dislikes == 1
     rows = (
-        await db.scalars(select(UserEventFeedback).where(UserEventFeedback.event_id == ev.id))
+        await db.scalars(
+            select(UserEventFeedback).where(UserEventFeedback.event_id == ev.id)
+        )
     ).all()
     assert [r.signal for r in rows] == ["dislike"]
 
@@ -226,7 +256,9 @@ async def admin_client(db, monkeypatch) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
     app.include_router(admin_module.router)
     app.dependency_overrides[get_current_admin] = lambda: None
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c
 
 
@@ -240,7 +272,11 @@ async def test_admin_daily_stats_lists_complete_days_only(db, make, admin_client
     assert resp.status_code == 200
     body = resp.json()
     assert body["promotion_id"] == p.id
-    assert [r["day"] for r in body["days"]] == ["2090-01-01", "2090-01-02", "2090-01-03"]
+    assert [r["day"] for r in body["days"]] == [
+        "2090-01-01",
+        "2090-01-02",
+        "2090-01-03",
+    ]
     assert body["days"][0]["explore_served"] == 1
     assert body["days"][1]["web_opens"] == 1
     assert body["days"][2] == {
@@ -257,4 +293,6 @@ async def test_admin_daily_stats_lists_complete_days_only(db, make, admin_client
 
 
 async def test_admin_daily_stats_404(admin_client):
-    assert (await admin_client.get("/admin/promotions/987654321/daily-stats")).status_code == 404
+    assert (
+        await admin_client.get("/admin/promotions/987654321/daily-stats")
+    ).status_code == 404

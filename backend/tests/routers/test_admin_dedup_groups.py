@@ -45,7 +45,9 @@ async def test_dedup_groups_empty_page(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -88,7 +90,9 @@ async def test_dedup_groups_populated_page(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -147,7 +151,9 @@ async def test_dedup_groups_walks_pages_with_total_on_every_request(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -181,7 +187,9 @@ async def test_dedup_groups_past_end_page_still_reports_total(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -215,7 +223,9 @@ async def test_dedup_groups_list_uses_browse_rate_not_admin_bucket(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -249,7 +259,9 @@ async def test_dedup_groups_list_does_not_spend_the_admin_action_bucket(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
         patch(
             "app.routers.admin_jobs.publish_pending_job",
             new_callable=AsyncMock,
@@ -278,7 +290,9 @@ async def test_dedup_groups_prefers_joined_venue_when_linked(
     from datetime import datetime, timezone
 
     app = admin_app
-    venue = make_venue(name="Telliskivi Creative City", name_en="Telliskivi Loomelinnak")
+    venue = make_venue(
+        name="Telliskivi Creative City", name_en="Telliskivi Loomelinnak"
+    )
     ev = MagicMock()
     ev.id = 11
     ev.dedup_group_id = 5
@@ -299,7 +313,9 @@ async def test_dedup_groups_prefers_joined_venue_when_linked(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT

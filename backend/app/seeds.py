@@ -29,8 +29,7 @@ def _persona_affinity(slug: str) -> dict:
         return getattr(settings, attr)
     except AttributeError:
         raise KeyError(
-            f"No affinity configured for persona {slug!r} — "
-            f"add {attr} to config.py"
+            f"No affinity configured for persona {slug!r} — add {attr} to config.py"
         ) from None
 
 
@@ -58,7 +57,12 @@ def _simple_source_def(sdef: SourceDef) -> dict[str, Any]:
         config: dict[str, Any] = {"url": url}
     else:
         config = {}
-    return {"slug": sdef.slug, "kind": sdef.kind, "enabled": sdef.enabled, "config": config}
+    return {
+        "slug": sdef.slug,
+        "kind": sdef.kind,
+        "enabled": sdef.enabled,
+        "config": config,
+    }
 
 
 def _fienta_source() -> dict[str, Any]:

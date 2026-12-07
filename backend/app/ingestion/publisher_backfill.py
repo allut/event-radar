@@ -41,6 +41,7 @@ from app.events.queries import event_not_ended_filter
 
 log = logging.getLogger(__name__)
 
+
 def _claimable_event_filter(now: datetime):
     return (
         EventSource.publisher_id.is_(None),

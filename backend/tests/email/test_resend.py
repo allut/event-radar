@@ -24,7 +24,9 @@ async def test_success_adds_from_and_bearer_header(patch_client, monkeypatch):
     monkeypatch.setattr(resend.settings, "RESEND_API_KEY", "re_key")
     monkeypatch.setattr(resend.settings, "RESEND_FROM_ADDRESS", "noreply@radar.example")
     post = patch_client(resend, MagicMock(status_code=httpx.codes.OK, text="ok"))
-    await resend.send_resend_email({"to": ["a@b.example"]}, log_label="x", log_ref="ref")
+    await resend.send_resend_email(
+        {"to": ["a@b.example"]}, log_label="x", log_ref="ref"
+    )
     post.assert_awaited_once()
     _, kwargs = post.await_args
     assert kwargs["headers"]["Authorization"] == "Bearer re_key"
@@ -46,9 +48,7 @@ async def test_passed_client_is_reused(patch_client, monkeypatch):
     opener = patch_client(resend, MagicMock(status_code=200, text="ok"))
     client = MagicMock()
     client.post = AsyncMock(return_value=MagicMock(status_code=200, text="ok"))
-    await resend.send_resend_email(
-        {}, http_client=client, log_label="x", log_ref="ref"
-    )
+    await resend.send_resend_email({}, http_client=client, log_label="x", log_ref="ref")
     client.post.assert_awaited_once()
     opener.assert_not_awaited()
 

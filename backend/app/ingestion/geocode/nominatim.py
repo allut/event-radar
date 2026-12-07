@@ -88,7 +88,9 @@ def address_names_locality(address: str, localities: Iterable[str]) -> bool:
         return False
     parts = [_fold(part) for part in address.split(",")[1:]]
     for locality in localities:
-        pattern = re.compile(GEOCODE_LOCALITY_WORD_RE.format(re.escape(_fold(locality))))
+        pattern = re.compile(
+            GEOCODE_LOCALITY_WORD_RE.format(re.escape(_fold(locality)))
+        )
         if any(pattern.search(part) for part in parts):
             return True
     return False

@@ -3,6 +3,7 @@
 Hits /health (no DB dependency, lifespan not triggered without `with TestClient`)
 to assert the headers land on every response, and that HSTS is gated to production.
 """
+
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient

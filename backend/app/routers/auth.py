@@ -310,7 +310,10 @@ async def verify_magic_link(
                 log.info(
                     "user identity linked via confirmation: user_id=%s",
                     user_row.id,
-                    extra={"event": LOG_EVENT_IDENTITY_LINKED, "provider": IDENTITY_PROVIDER_GOOGLE},
+                    extra={
+                        "event": LOG_EVENT_IDENTITY_LINKED,
+                        "provider": IDENTITY_PROVIDER_GOOGLE,
+                    },
                 )
                 await notify_identity_linked(user_row.email, user_row.locale)
             except IntegrityError:
@@ -438,7 +441,9 @@ def _set_oauth_state_cookie(response: Response, token: str) -> None:
 
 def _clear_oauth_state_cookie(response: Response) -> None:
     clear_oauth_state_cookie(
-        response, cookie_name=OAUTH_STATE_COOKIE_NAME, cookie_path=OAUTH_STATE_COOKIE_PATH
+        response,
+        cookie_name=OAUTH_STATE_COOKIE_NAME,
+        cookie_path=OAUTH_STATE_COOKIE_PATH,
     )
 
 
@@ -470,7 +475,8 @@ async def start_google_signin(request: Request) -> RedirectResponse:
     )
     response = RedirectResponse(auth_url, status_code=status.HTTP_302_FOUND)
     _set_oauth_state_cookie(
-        response, generate_oauth_state_token(state, code_verifier, track=AUTH_TRACK_USER)
+        response,
+        generate_oauth_state_token(state, code_verifier, track=AUTH_TRACK_USER),
     )
     return response
 
@@ -492,7 +498,9 @@ async def _get_or_create_user_for_google(db: AsyncSession, email: str) -> User:
     return user
 
 
-async def _send_google_confirmation_link(db: AsyncSession, user: User, sub: str) -> None:
+async def _send_google_confirmation_link(
+    db: AsyncSession, user: User, sub: str
+) -> None:
     """Send a confirmation magic link that, once used, absorbs `sub` into
     user_identities (see verify_magic_link above) rather than starting a
     session directly — the non-authoritative-address gate."""
@@ -538,7 +546,9 @@ async def _link_new_google_identity(
     outcome to report on the happy path (``success_outcome``)."""
     user.email_verified = True
     db.add(
-        UserIdentity(user_id=user.id, provider=IDENTITY_PROVIDER_GOOGLE, provider_sub=sub)
+        UserIdentity(
+            user_id=user.id, provider=IDENTITY_PROVIDER_GOOGLE, provider_sub=sub
+        )
     )
     try:
         await db.commit()
@@ -565,7 +575,10 @@ async def _link_new_google_identity(
     log.info(
         "user identity linked: user_id=%s",
         user.id,
-        extra={"event": LOG_EVENT_IDENTITY_LINKED, "provider": IDENTITY_PROVIDER_GOOGLE},
+        extra={
+            "event": LOG_EVENT_IDENTITY_LINKED,
+            "provider": IDENTITY_PROVIDER_GOOGLE,
+        },
     )
     return success_outcome, user
 
@@ -606,7 +619,9 @@ async def _apply_google_linking_gate(
             user,
             identity["sub"],
             success_outcome=(
-                GOOGLE_SIGNIN_OUTCOME_NEW_ACCOUNT if is_new else GOOGLE_SIGNIN_OUTCOME_AUTO_LINKED
+                GOOGLE_SIGNIN_OUTCOME_NEW_ACCOUNT
+                if is_new
+                else GOOGLE_SIGNIN_OUTCOME_AUTO_LINKED
             ),
         )
 
@@ -700,7 +715,11 @@ async def google_callback(
     log.info(
         "google sign-in: outcome=%s",
         outcome,
-        extra={"event": LOG_EVENT_GOOGLE_SIGNIN, "track": AUTH_TRACK_USER, "outcome": outcome},
+        extra={
+            "event": LOG_EVENT_GOOGLE_SIGNIN,
+            "track": AUTH_TRACK_USER,
+            "outcome": outcome,
+        },
     )
 
     if outcome == GOOGLE_SIGNIN_OUTCOME_UNVERIFIED_EMAIL:
@@ -727,7 +746,9 @@ async def google_callback(
         # rather than straight to the (empty) feed; every other outcome lands
         # on the feed, mirroring the plain magic-link flow's AuthVerify.tsx.
         destination = (
-            ONBOARDING_PATH if outcome == GOOGLE_SIGNIN_OUTCOME_NEW_ACCOUNT else HOME_PATH
+            ONBOARDING_PATH
+            if outcome == GOOGLE_SIGNIN_OUTCOME_NEW_ACCOUNT
+            else HOME_PATH
         )
         session_token = generate_session_token(user.id, user.session_token_version)
         response = RedirectResponse(

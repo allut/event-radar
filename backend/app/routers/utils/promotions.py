@@ -12,7 +12,10 @@ from app._generated.shared_constants import (
     PROMOTION_ERROR_REQUEST_DAILY_LIMIT,
 )
 from app.config import settings
-from app.constants.admin import ADMIN_ACTION_PROMOTION_END, ADMIN_ACTION_PROMOTION_REFUND
+from app.constants.admin import (
+    ADMIN_ACTION_PROMOTION_END,
+    ADMIN_ACTION_PROMOTION_REFUND,
+)
 from app.constants.log_events import LOG_EVENT_EMAIL_SEND_FAILED
 from app.constants.promotions import (
     ERROR_PROMOTION_SLOTS_STILL_ENABLED,
@@ -26,7 +29,10 @@ from app.constants.promotions import (
     PROMOTION_NOTE_MAX_CHARS,
     PROMOTION_REGISTRY_CODE_MAX_LEN,
 )
-from app.email.promotion_notice import send_promotion_ended_email, send_promotion_void_email
+from app.email.promotion_notice import (
+    send_promotion_ended_email,
+    send_promotion_void_email,
+)
 from app.events.localize import resolve_title
 from app.models.events import Event
 from app.models.organizers import Organizer
@@ -68,11 +74,17 @@ class PromotionGrantBody(BaseModel):
         default=None, max_length=PROMOTION_BILLING_EMAIL_MAX_CHARS
     )
     is_complimentary: bool = False
-    complimentary_note: str | None = Field(default=None, max_length=PROMOTION_NOTE_MAX_CHARS)
-    invoice_reference: str | None = Field(default=None, max_length=PROMOTION_INVOICE_REFERENCE_MAX_LEN)
+    complimentary_note: str | None = Field(
+        default=None, max_length=PROMOTION_NOTE_MAX_CHARS
+    )
+    invoice_reference: str | None = Field(
+        default=None, max_length=PROMOTION_INVOICE_REFERENCE_MAX_LEN
+    )
     # Required (both) when the event carries a Promotion restriction (#612).
     restriction_clearance_confirmed: bool = False
-    restriction_clearance_note: str | None = Field(default=None, max_length=PROMOTION_NOTE_MAX_CHARS)
+    restriction_clearance_note: str | None = Field(
+        default=None, max_length=PROMOTION_NOTE_MAX_CHARS
+    )
 
 
 def promotion_audit_summary(promotion: Promotion) -> dict:
@@ -124,7 +136,9 @@ def withdraw_audit(result: WithdrawResult) -> dict:
     }
 
 
-async def audit_withdrawals(db: AsyncSession, results: list[WithdrawResult]) -> list[Callable[[], None]]:
+async def audit_withdrawals(
+    db: AsyncSession, results: list[WithdrawResult]
+) -> list[Callable[[], None]]:
     emits: list[Callable[[], None]] = []
     for item in results:
         emits.append(
@@ -138,8 +152,11 @@ async def audit_withdrawals(db: AsyncSession, results: list[WithdrawResult]) -> 
                     db,
                     ADMIN_ACTION_PROMOTION_REFUND,
                     item.promotion.id,
-                    {**promotion_audit_summary(item.promotion), "amount_cents": item.refund_cents,
-                     "note": PROMOTION_WITHDRAWN_REFUND_NOTE},
+                    {
+                        **promotion_audit_summary(item.promotion),
+                        "amount_cents": item.refund_cents,
+                        "note": PROMOTION_WITHDRAWN_REFUND_NOTE,
+                    },
                 )
             )
     return emits
@@ -150,5 +167,6 @@ def withdraw_guard() -> None:
     runbook), so no ad is still being served while Promotions end."""
     if settings.PROMOTIONS_SLOTS_ENABLED:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=ERROR_PROMOTION_SLOTS_STILL_ENABLED
+            status_code=status.HTTP_409_CONFLICT,
+            detail=ERROR_PROMOTION_SLOTS_STILL_ENABLED,
         )

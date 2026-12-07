@@ -14,7 +14,15 @@ from __future__ import annotations
 from app._generated.i18n_data import DAY_NAMES, MONTH_NAMES, TRANSLATIONS
 from app._generated.shared_constants import DEFAULT_USER_LOCALE, VALID_LOCALES
 
-__all__ = ["TRANSLATIONS", "DAY_NAMES", "MONTH_NAMES", "t", "ti", "day_name", "month_name"]
+__all__ = [
+    "TRANSLATIONS",
+    "DAY_NAMES",
+    "MONTH_NAMES",
+    "t",
+    "ti",
+    "day_name",
+    "month_name",
+]
 
 
 def resolve_locale(locale: str) -> str:

@@ -23,6 +23,7 @@ from app.ingestion.selectors import (
     JSONLD_SOLD_OUT_SUFFIX,
 )
 
+
 def _coerce_float(value: Any) -> float | None:
     """Coerce a JSON-LD numeric field (number or numeric string) to float."""
     if isinstance(value, bool):
@@ -214,9 +215,17 @@ def text_from_jsonld_items(
     """
     for item in items:
         name_raw = item.get("name")
-        name: str | None = name_raw.strip()[:LOCALIZED_TEXT_MAX_TITLE_CHARS] or None if isinstance(name_raw, str) else None
+        name: str | None = (
+            name_raw.strip()[:LOCALIZED_TEXT_MAX_TITLE_CHARS] or None
+            if isinstance(name_raw, str)
+            else None
+        )
         desc_raw = item.get("description")
-        desc: str | None = desc_raw.strip()[:LOCALIZED_TEXT_MAX_DESC_CHARS] or None if isinstance(desc_raw, str) else None
+        desc: str | None = (
+            desc_raw.strip()[:LOCALIZED_TEXT_MAX_DESC_CHARS] or None
+            if isinstance(desc_raw, str)
+            else None
+        )
         if name is None:
             h1 = soup.find("h1")
             if h1:

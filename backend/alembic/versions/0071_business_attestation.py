@@ -22,7 +22,10 @@ _TABLES = ("promotions", "promotion_requests")
 def upgrade() -> None:
     for table in _TABLES:
         op.add_column(
-            table, sa.Column("business_attested_at", sa.DateTime(timezone=True), nullable=True)
+            table,
+            sa.Column(
+                "business_attested_at", sa.DateTime(timezone=True), nullable=True
+            ),
         )
 
 

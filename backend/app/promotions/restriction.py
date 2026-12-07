@@ -43,7 +43,10 @@ from app.email.resend import resend_http_client
 from app.events.queries import event_not_ended_filter
 from app.events.venue import resolve_venue_name
 from app.ingestion.sanitize import html_to_text
-from app.llm.prompts import LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE, escape_prompt_delimiters
+from app.llm.prompts import (
+    LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE,
+    escape_prompt_delimiters,
+)
 from app.llm.router import llm_http_client, llm_json_or_none, prefetch_llm_cache
 from app.models.events import Event
 from app.models.promotions import Promotion
@@ -57,7 +60,10 @@ def parse_promotion_restriction(value: Any) -> str | None:
     """A valid `promotion_restriction` value, else None (unassessed). Unlike
     the fail-safe content flags, a missing or malformed answer leaves the
     event unassessed, which keeps it out of the Sponsored slot."""
-    if isinstance(value, str) and value.strip().lower() in VALID_PROMOTION_RESTRICTION_VALUES:
+    if (
+        isinstance(value, str)
+        and value.strip().lower() in VALID_PROMOTION_RESTRICTION_VALUES
+    ):
         return value.strip().lower()
     return None
 
@@ -66,7 +72,9 @@ def is_restricted(value: str | None) -> bool:
     return value is not None and value != PROMOTION_RESTRICTION_NONE
 
 
-def clearance_violations(event: Event, confirmed: bool, note: str | None) -> list[RuleViolation]:
+def clearance_violations(
+    event: Event, confirmed: bool, note: str | None
+) -> list[RuleViolation]:
     """What a grant of this event still needs: nothing for a clear or
     unassessed event, the checkbox and a note for a restricted one."""
     if not is_restricted(event.promotion_restriction):
@@ -79,7 +87,9 @@ def clearance_violations(event: Event, confirmed: bool, note: str | None) -> lis
     return found
 
 
-def record_clearance(promotion: Promotion, event: Event, note: str, now: datetime) -> None:
+def record_clearance(
+    promotion: Promotion, event: Event, note: str, now: datetime
+) -> None:
     promotion.restriction_cleared = event.promotion_restriction
     promotion.restriction_clearance_by = PROMOTION_GRANTED_BY_ADMIN
     promotion.restriction_clearance_note = note.strip()
@@ -114,7 +124,8 @@ async def notify_newly_restricted(
     flagged = {
         event.id: event
         for event, previous in changes
-        if is_restricted(event.promotion_restriction) and event.promotion_restriction != previous
+        if is_restricted(event.promotion_restriction)
+        and event.promotion_restriction != previous
     }
     if not flagged:
         return []
@@ -133,7 +144,8 @@ async def notify_newly_restricted(
     pending = [
         promotion
         for promotion in promotions
-        if promotion.restriction_cleared != flagged[promotion.event_id].promotion_restriction
+        if promotion.restriction_cleared
+        != flagged[promotion.event_id].promotion_restriction
     ]
     if not pending:
         return []
@@ -144,10 +156,15 @@ async def notify_newly_restricted(
         async with semaphore:
             try:
                 await send_restriction_flagged_notice(
-                    promotion, event, event.promotion_restriction or "", http_client=http_client
+                    promotion,
+                    event,
+                    event.promotion_restriction or "",
+                    http_client=http_client,
                 )
             except Exception:
-                log.exception("restriction notice failed for promotion_id=%s", promotion.id)
+                log.exception(
+                    "restriction notice failed for promotion_id=%s", promotion.id
+                )
                 return False
         return True
 
@@ -163,7 +180,9 @@ def _assess_prompt(event: Event) -> str:
     desc = (html_to_text(event.description_orig) or "").strip()[:LLM_MAX_PROMPT_CHARS]
     return LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE.format(
         title=escape_prompt_delimiters(event.title_orig),
-        venue=escape_prompt_delimiters(resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK),
+        venue=escape_prompt_delimiters(
+            resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK
+        ),
         description=escape_prompt_delimiters(desc or LLM_CLASSIFY_DESC_FALLBACK),
     )
 
@@ -194,7 +213,9 @@ async def assess_events(db: AsyncSession, events: Sequence[Event]) -> int:
         return parse_promotion_restriction(response[0].get("promotion_restriction"))
 
     async with llm_http_client() as http_client:
-        results = await asyncio.gather(*(_one(e) for e in events), return_exceptions=True)
+        results = await asyncio.gather(
+            *(_one(e) for e in events), return_exceptions=True
+        )
     assessed = 0
     for event, result in zip(events, results):
         if isinstance(result, str):

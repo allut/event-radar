@@ -36,11 +36,16 @@ class TestVerifyFientaPublisherClaim:
             return_value=True,
         ):
             result = await verify_fienta_publisher_claim(
-                MagicMock(), "https://fienta.com/api/v1/public/events", "42", "100", "tok"
+                MagicMock(),
+                "https://fienta.com/api/v1/public/events",
+                "42",
+                "100",
+                "tok",
             )
 
         assert result == VerificationResult(
-            CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN, CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT
+            CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+            CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
         )
 
     @pytest.mark.asyncio
@@ -51,11 +56,16 @@ class TestVerifyFientaPublisherClaim:
             return_value=False,
         ):
             result = await verify_fienta_publisher_claim(
-                MagicMock(), "https://fienta.com/api/v1/public/events", "42", "100", "tok"
+                MagicMock(),
+                "https://fienta.com/api/v1/public/events",
+                "42",
+                "100",
+                "tok",
             )
 
         assert result == VerificationResult(
-            CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN, CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW
+            CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+            CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
         )
 
 
@@ -199,7 +209,9 @@ class TestVerifyPiletileviClaim:
         )
 
     @pytest.mark.asyncio
-    async def test_non_resolving_promoter_routes_to_admin_review_without_dns_check(self):
+    async def test_non_resolving_promoter_routes_to_admin_review_without_dns_check(
+        self,
+    ):
         with (
             patch(
                 "app.claims.verification.resolve_promoter_contact",
@@ -225,7 +237,8 @@ def test_series_claim_always_routes_to_admin_review():
     """(#428) No Trusted-claimant fast-track exists any more — this is the
     only outcome a Series claim can ever get from the verification engine."""
     assert series_claim_result() == VerificationResult(
-        CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW, CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW
+        CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
+        CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
     )
 
 

@@ -66,6 +66,8 @@ class TestAdminSessionToken:
         payload = _serializer().loads(token, salt=AUTH_ADMIN_SESSION_SALT)
         assert payload["e"] != bare
 
-        legacy = _serializer().dumps({"admin": True, "e": bare}, salt=AUTH_ADMIN_SESSION_SALT)
+        legacy = _serializer().dumps(
+            {"admin": True, "e": bare}, salt=AUTH_ADMIN_SESSION_SALT
+        )
         with pytest.raises(BadSignature):
             verify_admin_session_token(legacy)

@@ -1,4 +1,5 @@
 """Tests for app.dedup.llm_tiebreaker — stage-2 LLM dedup wiring."""
+
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -101,13 +102,20 @@ class TestLlmAvailable:
 
 class TestLlmConfirmsPair:
     @pytest.mark.asyncio
-    async def test_confirms_when_same_and_confident(self, mock_db, monkeypatch, make_event):
+    async def test_confirms_when_same_and_confident(
+        self, mock_db, monkeypatch, make_event
+    ):
         monkeypatch.setattr(
             tiebreaker,
             "llm_json_or_none",
             AsyncMock(return_value=({"same": True, "confidence": 0.9}, "groq/x")),
         )
-        assert await tiebreaker._llm_confirms_pair(_event(make_event, 1), _event(make_event, 2), mock_db) is True
+        assert (
+            await tiebreaker._llm_confirms_pair(
+                _event(make_event, 1), _event(make_event, 2), mock_db
+            )
+            is True
+        )
 
     @pytest.mark.asyncio
     async def test_rejects_below_threshold(self, mock_db, monkeypatch, make_event):
@@ -116,7 +124,12 @@ class TestLlmConfirmsPair:
             "llm_json_or_none",
             AsyncMock(return_value=({"same": True, "confidence": 0.5}, "groq/x")),
         )
-        assert await tiebreaker._llm_confirms_pair(_event(make_event, 1), _event(make_event, 2), mock_db) is False
+        assert (
+            await tiebreaker._llm_confirms_pair(
+                _event(make_event, 1), _event(make_event, 2), mock_db
+            )
+            is False
+        )
 
     @pytest.mark.asyncio
     async def test_rejects_when_not_same(self, mock_db, monkeypatch, make_event):
@@ -125,7 +138,12 @@ class TestLlmConfirmsPair:
             "llm_json_or_none",
             AsyncMock(return_value=({"same": False, "confidence": 0.99}, "groq/x")),
         )
-        assert await tiebreaker._llm_confirms_pair(_event(make_event, 1), _event(make_event, 2), mock_db) is False
+        assert (
+            await tiebreaker._llm_confirms_pair(
+                _event(make_event, 1), _event(make_event, 2), mock_db
+            )
+            is False
+        )
 
     @pytest.mark.asyncio
     async def test_rejects_on_llm_error(self, mock_db, monkeypatch, make_event):
@@ -135,7 +153,12 @@ class TestLlmConfirmsPair:
             "llm_json_or_none",
             AsyncMock(return_value=None),
         )
-        assert await tiebreaker._llm_confirms_pair(_event(make_event, 1), _event(make_event, 2), mock_db) is False
+        assert (
+            await tiebreaker._llm_confirms_pair(
+                _event(make_event, 1), _event(make_event, 2), mock_db
+            )
+            is False
+        )
 
     @pytest.mark.asyncio
     async def test_rejects_on_bad_response(self, mock_db, monkeypatch, make_event):
@@ -145,7 +168,12 @@ class TestLlmConfirmsPair:
             "llm_json_or_none",
             AsyncMock(return_value=({"same": True, "confidence": "high"}, "groq/x")),
         )
-        assert await tiebreaker._llm_confirms_pair(_event(make_event, 1), _event(make_event, 2), mock_db) is False
+        assert (
+            await tiebreaker._llm_confirms_pair(
+                _event(make_event, 1), _event(make_event, 2), mock_db
+            )
+            is False
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -158,7 +186,9 @@ class TestVerdictConfirms:
         assert tiebreaker._verdict_confirms({"same": True, "confidence": 0.9}) is True
 
     def test_rejects_when_not_same(self):
-        assert tiebreaker._verdict_confirms({"same": False, "confidence": 0.99}) is False
+        assert (
+            tiebreaker._verdict_confirms({"same": False, "confidence": 0.99}) is False
+        )
 
     def test_rejects_below_threshold(self):
         assert tiebreaker._verdict_confirms({"same": True, "confidence": 0.5}) is False
@@ -218,7 +248,9 @@ class TestRunDedupPassLlm:
             "candidate_pair_ids_in_window",
             AsyncMock(return_value=[(1, 2)]),
         )
-        monkeypatch.setattr(tiebreaker, "_llm_confirms_pair", AsyncMock(return_value=True))
+        monkeypatch.setattr(
+            tiebreaker, "_llm_confirms_pair", AsyncMock(return_value=True)
+        )
 
         result = await tiebreaker.run_dedup_pass_llm(mock_db)
 
@@ -258,14 +290,21 @@ class TestRunDedupPassLlm:
         assert b.dedup_group_id is None
 
     @pytest.mark.asyncio
-    async def test_pair_failing_fuzzy_check_skips_llm(self, mock_db, monkeypatch, make_event):
+    async def test_pair_failing_fuzzy_check_skips_llm(
+        self, mock_db, monkeypatch, make_event
+    ):
         # SQL time-window pre-filter returns the pair, but titles differ enough
         # and venues are incompatible, so is_candidate_pair rejects it under both
         # bypasses → LLM is never consulted. (Distinct, incompatible venues also
         # rule out the exact-time-and-venue title bypass, not just the fuzzy gate.)
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
         a = _event(make_event, 1, title="Jazz Night", venue_name="Von Krahli")
-        b = _event(make_event, 2, title="Completely Different Circus Show", venue_name="Fotografiska")
+        b = _event(
+            make_event,
+            2,
+            title="Completely Different Circus Show",
+            venue_name="Fotografiska",
+        )
         _wire_db(mock_db, [a, b])
         _wire_execute(mock_db, [])
         monkeypatch.setattr(
@@ -289,7 +328,9 @@ class TestRunDedupPassLlm:
         # gate would reject this, but the LLM path's bypass_venue_on_near_exact_title
         # lets it survive to the LLM, which confirms and merges it.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
-        a = _event(make_event, 1, title="Klassikatähed", venue_name="Estonia Concert Hall")
+        a = _event(
+            make_event, 1, title="Klassikatähed", venue_name="Estonia Concert Hall"
+        )
         b = _event(make_event, 2, title="Klassikatähed", venue_name="Eesti Kontsert")
         _wire_db(mock_db, [a, b])
         _wire_execute(mock_db, [])
@@ -341,16 +382,24 @@ class TestRunDedupPassLlm:
         assert b.dedup_group_id == 1
 
     @pytest.mark.asyncio
-    async def test_cross_language_near_title_reaches_llm(self, mock_db, monkeypatch, make_event):
+    async def test_cross_language_near_title_reaches_llm(
+        self, mock_db, monkeypatch, make_event
+    ):
         # Different normalized titles (ratio in [85, 90)) at cross-language venue
         # spellings: not collapsed by the same-day union, but Fix 2's lowered
         # bypass threshold lets the pair survive the venue gate and reach the LLM.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
         a = _event(
-            make_event, 1, title="Bach Cantata Evening Series", venue_name="Estonia kontserdisaal"
+            make_event,
+            1,
+            title="Bach Cantata Evening Series",
+            venue_name="Estonia kontserdisaal",
         )
         b = _event(
-            make_event, 2, title="Bach Cantata Evening Show", venue_name="Estonia Concert Hall"
+            make_event,
+            2,
+            title="Bach Cantata Evening Show",
+            venue_name="Estonia Concert Hall",
         )
         _wire_db(mock_db, [a, b])
         _wire_execute(mock_db, [])
@@ -376,9 +425,24 @@ class TestRunDedupPassLlm:
         # identical starts_at/venue. token_set_ratio is near 0 — only the new
         # bypass_title_on_exact_time_and_venue path gets this to the LLM.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
-        a = _event(make_event, 1, title="Energia avastuskeskuse sissepääsupilet", venue_name="Energia avastuskeskus")
-        b = _event(make_event, 2, title="Входной билет Познавательного центра", venue_name="Energia avastuskeskus")
-        c = _event(make_event, 3, title="Entrance ticket to Energy Discovery Centre", venue_name="Energia avastuskeskus")
+        a = _event(
+            make_event,
+            1,
+            title="Energia avastuskeskuse sissepääsupilet",
+            venue_name="Energia avastuskeskus",
+        )
+        b = _event(
+            make_event,
+            2,
+            title="Входной билет Познавательного центра",
+            venue_name="Energia avastuskeskus",
+        )
+        c = _event(
+            make_event,
+            3,
+            title="Entrance ticket to Energy Discovery Centre",
+            venue_name="Energia avastuskeskus",
+        )
         _wire_db(mock_db, [a, b, c])
         _wire_execute(mock_db, [])
         monkeypatch.setattr(
@@ -449,8 +513,18 @@ class TestRunDedupPassLlm:
         # reaches the LLM, but the (mocked) LLM correctly says "different" and
         # no merge happens.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
-        a = _event(make_event, 1, title="Piletid Pirita Seiklusparki", venue_name="Pirita Seikluspark")
-        b = _event(make_event, 2, title="Kinkekaart Pirita Seiklusparki", venue_name="Pirita Seikluspark")
+        a = _event(
+            make_event,
+            1,
+            title="Piletid Pirita Seiklusparki",
+            venue_name="Pirita Seikluspark",
+        )
+        b = _event(
+            make_event,
+            2,
+            title="Kinkekaart Pirita Seiklusparki",
+            venue_name="Pirita Seikluspark",
+        )
         _wire_db(mock_db, [a, b])
         _wire_execute(mock_db, [])
         monkeypatch.setattr(
@@ -470,7 +544,9 @@ class TestRunDedupPassLlm:
         assert b.dedup_group_id is None
 
     @pytest.mark.asyncio
-    async def test_fresh_call_cap_bounds_network_calls(self, mock_db, monkeypatch, make_event):
+    async def test_fresh_call_cap_bounds_network_calls(
+        self, mock_db, monkeypatch, make_event
+    ):
         # cap=2 with 3 cache-miss, never-confirmed pairs, retry_seconds=0 (the
         # admin-triggered dedup_pass_drain_now path, which already accepts a
         # full unpaced burst) → the internal drain loop (H4) resolves all 3
@@ -496,7 +572,9 @@ class TestRunDedupPassLlm:
         assert confirm.await_count == 3
 
     @pytest.mark.asyncio
-    async def test_fresh_call_cap_defers_when_paced(self, mock_db, monkeypatch, make_event):
+    async def test_fresh_call_cap_defers_when_paced(
+        self, mock_db, monkeypatch, make_event
+    ):
         # Same setup, but the default (paced, retry_seconds>0) scheduled path:
         # exactly one sub-pass runs — the 3rd pair stays deferred for the next
         # external _drain_backlog call (jobs.py) rather than being resolved
@@ -523,13 +601,17 @@ class TestRunDedupPassLlm:
         assert confirm.await_count == 2
 
     @pytest.mark.asyncio
-    async def test_cached_pairs_do_not_consume_fresh_budget(self, mock_db, monkeypatch, make_event):
+    async def test_cached_pairs_do_not_consume_fresh_budget(
+        self, mock_db, monkeypatch, make_event
+    ):
         # cap=1, 2 cached pairs transitively merge all 3 events → the 3rd
         # (fresh) pair is now redundant (H2's same_group skip) and never
         # reaches the LLM at all.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
         monkeypatch.setattr(tiebreaker, "LLM_DEDUP_MAX_FRESH_LLM_CALLS_PER_PASS", 1)
-        monkeypatch.setattr(tiebreaker, "load_claims_for_events", AsyncMock(return_value={}))
+        monkeypatch.setattr(
+            tiebreaker, "load_claims_for_events", AsyncMock(return_value={})
+        )
         events = [_event(make_event, 1), _event(make_event, 2), _event(make_event, 3)]
         _wire_db(mock_db, events)
         monkeypatch.setattr(
@@ -558,7 +640,9 @@ class TestRunDedupPassLlm:
     @pytest.mark.asyncio
     async def test_cached_reject_is_respected(self, mock_db, monkeypatch, make_event):
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
-        monkeypatch.setattr(tiebreaker, "load_claims_for_events", AsyncMock(return_value={}))
+        monkeypatch.setattr(
+            tiebreaker, "load_claims_for_events", AsyncMock(return_value={})
+        )
         a, b = _event(make_event, 1), _event(make_event, 2)
         _wire_db(mock_db, [a, b])
         monkeypatch.setattr(
@@ -587,7 +671,9 @@ class TestRunDedupPassLlm:
         # high-id pair's already-cached confirmation from being applied.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
         monkeypatch.setattr(tiebreaker, "LLM_DEDUP_MAX_FRESH_LLM_CALLS_PER_PASS", 1)
-        monkeypatch.setattr(tiebreaker, "load_claims_for_events", AsyncMock(return_value={}))
+        monkeypatch.setattr(
+            tiebreaker, "load_claims_for_events", AsyncMock(return_value={})
+        )
         low_a, low_b = _event(make_event, 1), _event(make_event, 2)
         high_a, high_b = _event(make_event, 100), _event(make_event, 101)
         events = [low_a, low_b, high_a, high_b]
@@ -634,7 +720,12 @@ class TestRunDedupPassLlm:
             "candidate_pair_ids_in_window",
             AsyncMock(return_value=[(1, 2), (3, 4)]),
         )
-        events = [_event(make_event, 1), _event(make_event, 2), _event(make_event, 3), _event(make_event, 4)]
+        events = [
+            _event(make_event, 1),
+            _event(make_event, 2),
+            _event(make_event, 3),
+            _event(make_event, 4),
+        ]
         _wire_db(mock_db, events)
         _wire_execute(mock_db, [])
         confirm = AsyncMock(return_value=True)
@@ -648,7 +739,9 @@ class TestRunDedupPassLlm:
         assert confirm.await_count == 2
 
     @pytest.mark.asyncio
-    async def test_backlog_stays_single_pass_when_paced(self, mock_db, monkeypatch, make_event):
+    async def test_backlog_stays_single_pass_when_paced(
+        self, mock_db, monkeypatch, make_event
+    ):
         # Same setup as above but the default (paced) retry_seconds — the
         # scheduled dedup_pass_drained path. Only one sub-pass runs; the
         # second pair stays deferred for jobs.py's _drain_backlog to pick up
@@ -662,7 +755,12 @@ class TestRunDedupPassLlm:
             "candidate_pair_ids_in_window",
             AsyncMock(return_value=[(1, 2), (3, 4)]),
         )
-        events = [_event(make_event, 1), _event(make_event, 2), _event(make_event, 3), _event(make_event, 4)]
+        events = [
+            _event(make_event, 1),
+            _event(make_event, 2),
+            _event(make_event, 3),
+            _event(make_event, 4),
+        ]
         _wire_db(mock_db, events)
         _wire_execute(mock_db, [])
         confirm = AsyncMock(return_value=True)
@@ -676,10 +774,14 @@ class TestRunDedupPassLlm:
         assert confirm.await_count == 1
 
     @pytest.mark.asyncio
-    async def test_complete_clustering_at_warm_cache(self, mock_db, monkeypatch, make_event):
+    async def test_complete_clustering_at_warm_cache(
+        self, mock_db, monkeypatch, make_event
+    ):
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
         monkeypatch.setattr(tiebreaker, "LLM_DEDUP_MAX_FRESH_LLM_CALLS_PER_PASS", 1)
-        monkeypatch.setattr(tiebreaker, "load_claims_for_events", AsyncMock(return_value={}))
+        monkeypatch.setattr(
+            tiebreaker, "load_claims_for_events", AsyncMock(return_value={})
+        )
         a, b = _event(make_event, 1), _event(make_event, 2)
         _wire_db(mock_db, [a, b])
         monkeypatch.setattr(
@@ -699,11 +801,15 @@ class TestRunDedupPassLlm:
         confirm.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_prefetch_uses_single_bulk_query(self, mock_db, monkeypatch, make_event):
+    async def test_prefetch_uses_single_bulk_query(
+        self, mock_db, monkeypatch, make_event
+    ):
         # M=4 cached-reject pairs → one bulk prefetch query (plus the final
         # stale-group cleanup), never one query per pair; llm_json untouched.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
-        monkeypatch.setattr(tiebreaker, "load_claims_for_events", AsyncMock(return_value={}))
+        monkeypatch.setattr(
+            tiebreaker, "load_claims_for_events", AsyncMock(return_value={})
+        )
         events = [_event(make_event, i) for i in range(1, 6)]
         _wire_db(mock_db, events)
         pairs = [(1, 2), (1, 3), (1, 4), (1, 5)]
@@ -733,7 +839,9 @@ class TestRunDedupPassLlm:
         # Two rows for the same hash, returned oldest-first (older reject,
         # newer confirm) → the newer confirm wins by dict overwrite.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
-        monkeypatch.setattr(tiebreaker, "load_claims_for_events", AsyncMock(return_value={}))
+        monkeypatch.setattr(
+            tiebreaker, "load_claims_for_events", AsyncMock(return_value={})
+        )
         a, b = _event(make_event, 1), _event(make_event, 2)
         _wire_db(mock_db, [a, b])
         monkeypatch.setattr(
@@ -765,7 +873,9 @@ class TestRunDedupPassLlm:
         # Bad confidence in the cached row → treated as absent, falls through
         # to a fresh call (not a cached reject).
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
-        monkeypatch.setattr(tiebreaker, "load_claims_for_events", AsyncMock(return_value={}))
+        monkeypatch.setattr(
+            tiebreaker, "load_claims_for_events", AsyncMock(return_value={})
+        )
         a, b = _event(make_event, 1), _event(make_event, 2)
         _wire_db(mock_db, [a, b])
         monkeypatch.setattr(
@@ -792,7 +902,9 @@ class TestRunDedupPassLlm:
         # array) must not crash the pass — treated as absent, falls through
         # to a fresh call.
         monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
-        monkeypatch.setattr(tiebreaker, "load_claims_for_events", AsyncMock(return_value={}))
+        monkeypatch.setattr(
+            tiebreaker, "load_claims_for_events", AsyncMock(return_value={})
+        )
         a, b = _event(make_event, 1), _event(make_event, 2)
         _wire_db(mock_db, [a, b])
         monkeypatch.setattr(

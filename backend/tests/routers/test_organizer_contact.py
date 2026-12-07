@@ -1,4 +1,5 @@
 """Tests for POST /organizer/contact (app/routers/organizer_contact.py)."""
+
 from unittest.mock import AsyncMock
 
 import pytest
@@ -17,7 +18,9 @@ class TestSubmitOrganizerContact:
         self, make_request, make_organizer, monkeypatch
     ):
         mock_send = AsyncMock()
-        monkeypatch.setattr("app.routers.organizer_contact.send_contact_message", mock_send)
+        monkeypatch.setattr(
+            "app.routers.organizer_contact.send_contact_message", mock_send
+        )
         organizer = make_organizer(organizer_id=5, name="Tallinn Live")
 
         body = OrganizerContactBody(message="Hello there")
@@ -26,14 +29,18 @@ class TestSubmitOrganizerContact:
         )
 
         assert result["detail"] == "Message sent."
-        mock_send.assert_awaited_once_with("Tallinn Live", organizer.email, "Hello there")
+        mock_send.assert_awaited_once_with(
+            "Tallinn Live", organizer.email, "Hello there"
+        )
 
     @pytest.mark.asyncio
     async def test_falls_back_to_email_when_name_unset(
         self, make_request, make_organizer, monkeypatch
     ):
         mock_send = AsyncMock()
-        monkeypatch.setattr("app.routers.organizer_contact.send_contact_message", mock_send)
+        monkeypatch.setattr(
+            "app.routers.organizer_contact.send_contact_message", mock_send
+        )
         organizer = make_organizer(organizer_id=5)
 
         body = OrganizerContactBody(message="Hello there")
@@ -41,14 +48,18 @@ class TestSubmitOrganizerContact:
             body, make_request(method="POST", path="/organizer/contact"), organizer
         )
 
-        mock_send.assert_awaited_once_with(organizer.email, organizer.email, "Hello there")
+        mock_send.assert_awaited_once_with(
+            organizer.email, organizer.email, "Hello there"
+        )
 
     @pytest.mark.asyncio
     async def test_send_failure_does_not_propagate(
         self, make_request, make_organizer, monkeypatch
     ):
         mock_send = AsyncMock(side_effect=RuntimeError("resend down"))
-        monkeypatch.setattr("app.routers.organizer_contact.send_contact_message", mock_send)
+        monkeypatch.setattr(
+            "app.routers.organizer_contact.send_contact_message", mock_send
+        )
         organizer = make_organizer(organizer_id=5)
 
         body = OrganizerContactBody(message="Hello there")

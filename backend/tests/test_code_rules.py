@@ -74,7 +74,11 @@ def _awaits_db_in_loops(node: ast.AST, in_loop: bool = False) -> list[int]:
     lines: list[int] = []
     if in_loop and isinstance(node, ast.Await) and isinstance(node.value, ast.Call):
         func, args = node.value.func, node.value.args
-        on_db = isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "db"
+        on_db = (
+            isinstance(func, ast.Attribute)
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "db"
+        )
         if on_db or any(isinstance(a, ast.Name) and a.id == "db" for a in args):
             lines.append(node.lineno)
     if isinstance(node, (ast.For, ast.AsyncFor)):

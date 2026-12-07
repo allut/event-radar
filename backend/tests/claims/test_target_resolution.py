@@ -27,7 +27,9 @@ from app.constants.ingestion import (
 from tests.claims.conftest import fake_event_source
 
 
-def _fake_source(*, slug: str, config: dict | None = None, source_id: int = 1) -> MagicMock:
+def _fake_source(
+    *, slug: str, config: dict | None = None, source_id: int = 1
+) -> MagicMock:
     source = MagicMock()
     source.id = source_id
     source.slug = slug
@@ -83,7 +85,9 @@ class TestGetOrCreatePublisher:
         mock_db.scalar = AsyncMock(side_effect=[None, winner])
         mock_db.expunge = MagicMock()
         mock_db.begin_nested = MagicMock(
-            return_value=_nested_cm(raises=IntegrityError("stmt", "params", Exception("dup")))
+            return_value=_nested_cm(
+                raises=IntegrityError("stmt", "params", Exception("dup"))
+            )
         )
 
         result = await _get_or_create_publisher(
@@ -134,7 +138,8 @@ class TestFientaResolution:
         """No raw_events stamp → rejected; the request path never calls
         FientaAdapter.fetch_organizer (the backfill job stamps it later)."""
         source = _fake_source(
-            slug=SOURCE_SLUG_FIENTA, config={"organizer_ids": [1, 2], "retired_organizer_ids": [3]}
+            slug=SOURCE_SLUG_FIENTA,
+            config={"organizer_ids": [1, 2], "retired_organizer_ids": [3]},
         )
         es = fake_event_source(source=source, publisher_id=None, external_id="200")
         mock_db.scalar = AsyncMock(return_value=None)  # no raw_events row
@@ -162,9 +167,13 @@ class TestFientaResolution:
 
 
 class TestInstitutionalResolution:
-    @pytest.mark.parametrize("slug", [SOURCE_SLUG_KUMU, SOURCE_SLUG_ESTONIA_CONCERT_HALL])
+    @pytest.mark.parametrize(
+        "slug", [SOURCE_SLUG_KUMU, SOURCE_SLUG_ESTONIA_CONCERT_HALL]
+    )
     @pytest.mark.asyncio
-    async def test_always_resolves_constant_publisher_even_if_unstamped(self, mock_db, slug):
+    async def test_always_resolves_constant_publisher_even_if_unstamped(
+        self, mock_db, slug
+    ):
         source = _fake_source(slug=slug)
         es = fake_event_source(source=source, publisher_id=None)
         event = MagicMock()
@@ -222,7 +231,9 @@ class TestPiletileviResolution:
         es = fake_event_source(source=source, publisher_id=None)
         event = MagicMock(url="https://www.piletilevi.ee/en/tickets/x/some-event")
         publisher = MagicMock(id=33)
-        identity = PromoterIdentity(external_id="https://www.piletilevi.ee/en/promoters/1/x", name="X OÜ")
+        identity = PromoterIdentity(
+            external_id="https://www.piletilevi.ee/en/promoters/1/x", name="X OÜ"
+        )
 
         with (
             patch(
@@ -231,7 +242,8 @@ class TestPiletileviResolution:
                 return_value=MagicMock(text="<html></html>"),
             ),
             patch(
-                "app.claims.target_resolution.resolve_promoter_identity", return_value=identity
+                "app.claims.target_resolution.resolve_promoter_identity",
+                return_value=identity,
             ),
             patch(
                 "app.claims.target_resolution._get_or_create_publisher",
@@ -259,7 +271,9 @@ class TestPiletileviResolution:
         es = fake_event_source(source=source, publisher_id=None)
         event = MagicMock(url="https://www.piletilevi.ee/en/tickets/x/some-event")
         publisher = MagicMock(id=34)
-        identity = PromoterIdentity(external_id="https://www.piletilevi.ee/en/promoters/2/y", name=None)
+        identity = PromoterIdentity(
+            external_id="https://www.piletilevi.ee/en/promoters/2/y", name=None
+        )
 
         with (
             patch(
@@ -268,7 +282,8 @@ class TestPiletileviResolution:
                 return_value=MagicMock(text="<html></html>"),
             ),
             patch(
-                "app.claims.target_resolution.resolve_promoter_identity", return_value=identity
+                "app.claims.target_resolution.resolve_promoter_identity",
+                return_value=identity,
             ),
             patch(
                 "app.claims.target_resolution._get_or_create_publisher",
@@ -280,7 +295,10 @@ class TestPiletileviResolution:
 
         # Falls back to the external_id itself when the promoter node carries no name.
         get_or_create.assert_awaited_once_with(
-            mock_db, source_id=source.id, external_id=identity.external_id, name=identity.external_id
+            mock_db,
+            source_id=source.id,
+            external_id=identity.external_id,
+            name=identity.external_id,
         )
         assert target.kind == CLAIM_KIND_PUBLISHER
         assert target.event_page_html == "<html></html>"
@@ -314,7 +332,8 @@ class TestPiletileviResolution:
                 return_value=MagicMock(text="<html></html>"),
             ),
             patch(
-                "app.claims.target_resolution.resolve_promoter_identity", return_value=None
+                "app.claims.target_resolution.resolve_promoter_identity",
+                return_value=None,
             ),
         ):
             target = await resolve_claim_target_live(mock_db, AsyncMock(), event, es)

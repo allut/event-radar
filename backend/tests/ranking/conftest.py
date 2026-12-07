@@ -13,7 +13,6 @@ def fixed_now() -> datetime:
     return datetime(2026, 5, 10, 9, 0, 0, tzinfo=TALLINN_TZ)
 
 
-
 def make_event(
     event_id: int = 1,
     starts_at: datetime | None = None,
@@ -42,9 +41,13 @@ def make_event(
     return cast(Event, e)
 
 
-def make_ctx(*rows: tuple[str, int, list[str], int | None, datetime]) -> FeedbackContext:
+def make_ctx(
+    *rows: tuple[str, int, list[str], int | None, datetime],
+) -> FeedbackContext:
     fb_rows = [
-        _FeedbackRow(signal=sig, event_id=eid, categories=cats, dedup_group_id=grp, created_at=ts)
+        _FeedbackRow(
+            signal=sig, event_id=eid, categories=cats, dedup_group_id=grp, created_at=ts
+        )
         for sig, eid, cats, grp, ts in rows
     ]
     disliked_groups = frozenset(

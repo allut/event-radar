@@ -12,6 +12,7 @@ from itertools import groupby
 from app._generated import shared_constants as shared
 from app.constants import ranking
 
+
 def _weights(prefix: str, *, anon: bool) -> dict[str, float]:
     """Every SCORE_WEIGHT_* constant in the module, keyed by signal name.
 
@@ -36,7 +37,10 @@ SIGNED_OUT_WEIGHTS = _weights("SCORE_WEIGHT_ANON_", anon=True)
 def _tiers(weights: dict[str, float]) -> list[frozenset[str]]:
     """Signals grouped by equal weight, heaviest tier first."""
     ordered = sorted(weights.items(), key=lambda kv: kv[1], reverse=True)
-    return [frozenset(name for name, _ in grp) for _, grp in groupby(ordered, key=lambda kv: kv[1])]
+    return [
+        frozenset(name for name, _ in grp)
+        for _, grp in groupby(ordered, key=lambda kv: kv[1])
+    ]
 
 
 def _declared(tiers: tuple[tuple[str, ...], ...]) -> list[frozenset[str]]:

@@ -55,8 +55,12 @@ mod.main()
 
 
 def _check_dir(committed: Path, generated: Path) -> None:
-    committed_names = {f.name for f in committed.iterdir() if f.suffix in (".py", ".ts")}
-    generated_names = {f.name for f in generated.iterdir() if f.suffix in (".py", ".ts")}
+    committed_names = {
+        f.name for f in committed.iterdir() if f.suffix in (".py", ".ts")
+    }
+    generated_names = {
+        f.name for f in generated.iterdir() if f.suffix in (".py", ".ts")
+    }
     assert committed_names == generated_names, (
         f"Generated file set mismatch in {committed}.\n"
         f"  Only in committed: {committed_names - generated_names}\n"

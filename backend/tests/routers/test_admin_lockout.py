@@ -35,8 +35,9 @@ def _configure(mock_settings) -> None:
 
 @pytest.mark.asyncio
 async def test_lockout_after_max_consecutive_failures():
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
     ):
         _configure(mock_settings)
 
@@ -64,9 +65,11 @@ async def test_admin_auth_failures_dict_is_bounded():
     caps it, mirroring browse.py's _score_cache."""
     from app.auth import admin_lockout
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
-    ), patch("app.auth.admin_lockout.ADMIN_AUTH_FAILURES_MAX_ENTRIES", 3):
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
+        patch("app.auth.admin_lockout.ADMIN_AUTH_FAILURES_MAX_ENTRIES", 3),
+    ):
         _configure(mock_settings)
 
         async with AsyncClient(
@@ -91,9 +94,11 @@ async def test_eviction_does_not_lift_an_active_lockout():
     to evict instead."""
     from app.auth import admin_lockout
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
-    ), patch("app.auth.admin_lockout.ADMIN_AUTH_FAILURES_MAX_ENTRIES", 1):
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
+        patch("app.auth.admin_lockout.ADMIN_AUTH_FAILURES_MAX_ENTRIES", 1),
+    ):
         _configure(mock_settings)
 
         async with AsyncClient(

@@ -233,7 +233,9 @@ async def get_or_create_organizer(
     Mirrors auth.py::_get_or_create_user."""
     organizer = await db.scalar(select(Organizer).where(Organizer.email == email))
     if organizer is None:
-        organizer = Organizer(email=email, locale=requested_locale or DEFAULT_USER_LOCALE)
+        organizer = Organizer(
+            email=email, locale=requested_locale or DEFAULT_USER_LOCALE
+        )
         db.add(organizer)
         await db.flush()
         log.info(

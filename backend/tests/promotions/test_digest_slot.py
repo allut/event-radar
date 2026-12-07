@@ -53,12 +53,16 @@ async def subscriber(db, *, consent: bool = True, locale: str = "en") -> User:
 
 
 async def with_feed(db, user: User, events: list) -> None:
-    db.add(DailyFeed(user_id=user.id, feed_date=today(), event_ids=[e.id for e in events]))
+    db.add(
+        DailyFeed(user_id=user.id, feed_date=today(), event_ids=[e.id for e in events])
+    )
     await db.flush()
 
 
 async def store_slot(db, user: User, promo) -> None:
-    db.add(DailySponsoredSlot(user_id=user.id, slot_date=today(), promotion_id=promo.id))
+    db.add(
+        DailySponsoredSlot(user_id=user.id, slot_date=today(), promotion_id=promo.id)
+    )
     await db.flush()
 
 
@@ -195,7 +199,9 @@ async def test_no_block_without_stored_slot(db, make, monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_failed_send_is_not_counted(db, make, monkeypatch) -> None:
     await setup(db, make)
-    monkeypatch.setattr(digest, "http_post", AsyncMock(side_effect=RuntimeError("boom")))
+    monkeypatch.setattr(
+        digest, "http_post", AsyncMock(side_effect=RuntimeError("boom"))
+    )
 
     await digest.send_daily_digests(db)
 
@@ -223,4 +229,3 @@ async def test_block_copy_in_each_locale(
     assert f">{label}</p>" in html
     assert advertiser in html
     assert stop in html
-

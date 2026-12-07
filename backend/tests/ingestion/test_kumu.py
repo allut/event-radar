@@ -23,7 +23,7 @@ class TestKumuPriceBounds:
 
     def test_multiple_tiers_return_min_max_span(self):
         soup = _price_html(
-            '<span>Adult:</span>&euro;16'
+            "<span>Adult:</span>&euro;16"
             '<div class="tooltip-list__item">'
             '<span class="tooltip-list__item-title">Family:</span>'
             '<span class="tooltip-list__item-value">&euro;32</span>'

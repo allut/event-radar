@@ -18,7 +18,12 @@ def configure(monkeypatch) -> None:
 
 async def send_ended(locale: str, reason: str = "Event <moved>") -> None:
     await promotion_notice.send_promotion_ended_email(
-        "org@example.com", "Jazz Night", date(2090, 1, 10), date(2090, 1, 14), reason, locale
+        "org@example.com",
+        "Jazz Night",
+        date(2090, 1, 10),
+        date(2090, 1, 14),
+        reason,
+        locale,
     )
 
 
@@ -50,12 +55,19 @@ async def test_ended_email_carries_the_reason_in_the_locale(
 
 
 @pytest.mark.asyncio
-async def test_void_email_has_its_own_subject_and_the_reason(patch_client, monkeypatch) -> None:
+async def test_void_email_has_its_own_subject_and_the_reason(
+    patch_client, monkeypatch
+) -> None:
     configure(monkeypatch)
     post = patch_client(resend, MagicMock(status_code=httpx.codes.OK, text="ok"))
 
     await promotion_notice.send_promotion_void_email(
-        "org@example.com", "Jazz Night", date(2090, 1, 10), date(2090, 1, 14), "Not paid in time", "en"
+        "org@example.com",
+        "Jazz Night",
+        date(2090, 1, 10),
+        date(2090, 1, 14),
+        "Not paid in time",
+        "en",
     )
 
     body = post.call_args.kwargs["json"]

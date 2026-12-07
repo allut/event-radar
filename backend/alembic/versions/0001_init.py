@@ -32,7 +32,9 @@ def upgrade() -> None:
         sa.Column("display_name_en", sa.String(100), nullable=False),
         sa.Column("display_name_et", sa.String(100), nullable=False),
         sa.Column("display_name_ru", sa.String(100), nullable=False),
-        sa.Column("affinity_vector", postgresql.JSONB(), nullable=False, server_default="{}"),
+        sa.Column(
+            "affinity_vector", postgresql.JSONB(), nullable=False, server_default="{}"
+        ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("slug"),
     )
@@ -60,8 +62,15 @@ def upgrade() -> None:
         "users",
         sa.Column("id", sa.BigInteger(), nullable=False),
         sa.Column("email", sa.Text(), nullable=False),
-        sa.Column("locale", sa.String(2), nullable=False, server_default=DEFAULT_USER_LOCALE),
-        sa.Column("home_city", sa.String(100), nullable=False, server_default=DEFAULT_USER_CITY),
+        sa.Column(
+            "locale", sa.String(2), nullable=False, server_default=DEFAULT_USER_LOCALE
+        ),
+        sa.Column(
+            "home_city",
+            sa.String(100),
+            nullable=False,
+            server_default=DEFAULT_USER_CITY,
+        ),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -308,7 +317,9 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("daily_feeds")
     op.drop_table("user_event_scores")
-    op.drop_index("ix_user_event_feedback_user_created", table_name="user_event_feedback")
+    op.drop_index(
+        "ix_user_event_feedback_user_created", table_name="user_event_feedback"
+    )
     op.drop_table("user_event_feedback")
     op.drop_index(
         "ix_event_classifications_categories", table_name="event_classifications"

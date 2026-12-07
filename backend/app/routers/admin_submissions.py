@@ -1,6 +1,5 @@
 """Admin submission review queue — list, retract and approve organizer submissions."""
 
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -76,7 +75,10 @@ async def admin_list_submissions(
     first.
     """
     async with AsyncSessionLocal() as db:
-        queue_filter = (Event.needs_review == true(), Event.status != EVENT_STATUS_CANCELLED)
+        queue_filter = (
+            Event.needs_review == true(),
+            Event.status != EVENT_STATUS_CANCELLED,
+        )
         # Exact total on every page (spec #551): the numbered pager derives
         # its last page and past-end clamp from it.
         total = (
@@ -191,7 +193,8 @@ async def admin_approve_submission(
             backlog_ids = (
                 await db.scalars(
                     select(Event.id).where(
-                        Event.submitted_by_organizer_id == event.submitted_by_organizer_id,
+                        Event.submitted_by_organizer_id
+                        == event.submitted_by_organizer_id,
                         Event.status == EVENT_STATUS_CLASSIFIED,
                     )
                 )

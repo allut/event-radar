@@ -22,16 +22,25 @@ async def _classify(event, mock_db, **extra):
         AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
     ):
         return await classify_event(
-            event, mock_db, existing_classification=event.classification, prefetched=True
+            event,
+            mock_db,
+            existing_classification=event.classification,
+            prefetched=True,
         )
 
 
 @pytest.mark.asyncio
-async def test_classification_sets_restriction_without_touching_gate_flags(mock_db, make_event):
+async def test_classification_sets_restriction_without_touching_gate_flags(
+    mock_db, make_event
+):
     event = make_event()
     assert await _classify(event, mock_db, promotion_restriction="gambling") is True
     assert event.promotion_restriction == "gambling"
-    assert (event.is_explicit, event.is_non_event, event.is_out_of_area) == (False, False, False)
+    assert (event.is_explicit, event.is_non_event, event.is_out_of_area) == (
+        False,
+        False,
+        False,
+    )
 
 
 @pytest.mark.asyncio
@@ -53,6 +62,9 @@ async def test_missing_or_bad_answer_keeps_previous_value(mock_db, make_event):
 
 
 def test_prompts_name_every_restriction():
-    for template in (LLM_CLASSIFY_PROMPT_TEMPLATE, LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE):
+    for template in (
+        LLM_CLASSIFY_PROMPT_TEMPLATE,
+        LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE,
+    ):
         for value in PROMOTION_RESTRICTIONS:
             assert f'"{value}"' in template

@@ -60,7 +60,9 @@ def localized_text_values(*maps: dict[str, str] | None) -> list[str]:
     explicit filter can scan EN/RU content too — users in those locales (and
     the digest) are served ``resolve_title()``-style localized text, which the
     Estonian-only ``*_orig`` scan never saw (OWASP audit M-5)."""
-    return [text for m in maps if m for text in m.values() if isinstance(text, str) and text]
+    return [
+        text for m in maps if m for text in m.values() if isinstance(text, str) and text
+    ]
 
 
 def content_flags(
@@ -85,11 +87,19 @@ def content_flags(
     important_info_text = (html_to_text(important_info) or "") if important_info else ""
 
     extra_text = [
-        (html_to_text(t) or "") for t in extra_explicit_texts if t and isinstance(t, str)
+        (html_to_text(t) or "")
+        for t in extra_explicit_texts
+        if t and isinstance(t, str)
     ]
     explicit_input = " ".join(
         t
-        for t in (title_text, description_text, venue_text, important_info_text, *extra_text)
+        for t in (
+            title_text,
+            description_text,
+            venue_text,
+            important_info_text,
+            *extra_text,
+        )
         if t
     )
     explicit_input = re.sub(CONTENT_FILTER_WHITESPACE_COLLAPSE_RE, " ", explicit_input)

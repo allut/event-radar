@@ -1,4 +1,5 @@
 """Tests for app.dedup.rules — rule-based deduplication pre-filter."""
+
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
@@ -171,32 +172,57 @@ class TestIsCandidatePair:
     def test_cross_language_titles_exact_time_venue_default_false(self):
         # Rule-only path (default): completely different scripts score ~0 on
         # token_set_ratio and stay rejected — the flag is off.
-        a = _event(1, "Energia avastuskeskuse sissepääsupilet", _BASE, venue_name="Energia avastuskeskus")
-        b = _event(2, "Входной билет Познавательного центра", _BASE, venue_name="Energia avastuskeskus")
+        a = _event(
+            1,
+            "Energia avastuskeskuse sissepääsupilet",
+            _BASE,
+            venue_name="Energia avastuskeskus",
+        )
+        b = _event(
+            2,
+            "Входной билет Познавательного центра",
+            _BASE,
+            venue_name="Energia avastuskeskus",
+        )
         assert is_candidate_pair(a, b) is False
 
     def test_cross_language_titles_exact_time_venue_bypass_true(self):
         # LLM path: exact starts_at + compatible venue reaches the LLM regardless
         # of title similarity — this is the 142/143/144 language-variant case.
-        a = _event(1, "Energia avastuskeskuse sissepääsupilet", _BASE, venue_name="Energia avastuskeskus")
-        b = _event(2, "Входной билет Познавательного центра", _BASE, venue_name="Energia avastuskeskus")
+        a = _event(
+            1,
+            "Energia avastuskeskuse sissepääsupilet",
+            _BASE,
+            venue_name="Energia avastuskeskus",
+        )
+        b = _event(
+            2,
+            "Входной билет Познавательного центра",
+            _BASE,
+            venue_name="Energia avastuskeskus",
+        )
         assert (
-            is_candidate_pair(a, b, bypass_title_on_exact_time_and_venue=True)
-            is True
+            is_candidate_pair(a, b, bypass_title_on_exact_time_and_venue=True) is True
         )
 
     def test_title_bypass_requires_exact_time_not_just_within_window(self):
         # Even 1 minute apart is enough to fail the *exact* time-equality bypass —
         # deliberately narrower than the 12h candidate window, so it falls through
         # to the ordinary title-ratio gate and is rejected.
-        a = _event(1, "Energia avastuskeskuse sissepääsupilet", _BASE, venue_name="Energia avastuskeskus")
+        a = _event(
+            1,
+            "Energia avastuskeskuse sissepääsupilet",
+            _BASE,
+            venue_name="Energia avastuskeskus",
+        )
         b = _event(
-            2, "Входной билет Познавательного центра",
-            _BASE + timedelta(minutes=1), venue_name="Energia avastuskeskus",
+            2,
+            "Входной билет Познавательного центра",
+            _BASE + timedelta(minutes=1),
+            venue_name="Energia avastuskeskus",
         )
         assert (
-            is_candidate_pair(a, b, bypass_title_on_exact_time_and_venue=True)
-            is False
+            is_candidate_pair(a, b, bypass_title_on_exact_time_and_venue=True) is False
         )
 
     def test_title_bypass_requires_non_null_venue_on_both_sides(self):
@@ -207,14 +233,12 @@ class TestIsCandidatePair:
         a = _event(1, "Unrelated Ticket A", _BASE, venue_name=None)
         b = _event(2, "Completely Different Thing B", _BASE, venue_name="Von Krahli")
         assert (
-            is_candidate_pair(a, b, bypass_title_on_exact_time_and_venue=True)
-            is False
+            is_candidate_pair(a, b, bypass_title_on_exact_time_and_venue=True) is False
         )
         c = _event(3, "Unrelated Ticket A", _BASE, venue_name=None)
         d = _event(4, "Completely Different Thing B", _BASE, venue_name=None)
         assert (
-            is_candidate_pair(c, d, bypass_title_on_exact_time_and_venue=True)
-            is False
+            is_candidate_pair(c, d, bypass_title_on_exact_time_and_venue=True) is False
         )
 
     def test_title_bypass_requires_compatible_venue(self):
@@ -223,8 +247,7 @@ class TestIsCandidatePair:
         a = _event(1, "Ticket A", _BASE, venue_name="Von Krahli")
         b = _event(2, "Совершенно другое", _BASE, venue_name="Fotografiska")
         assert (
-            is_candidate_pair(a, b, bypass_title_on_exact_time_and_venue=True)
-            is False
+            is_candidate_pair(a, b, bypass_title_on_exact_time_and_venue=True) is False
         )
 
     def test_title_bypass_off_by_default_distinct_products_same_slot(self):
@@ -347,7 +370,9 @@ class TestApplySameDayTitleUnions:
         # day, so the deterministic same-day collapse still merges them.
         a = _event(1, "Van Gogh", _BASE.replace(hour=9), venue_name="Vaba Lava")
         b = _event(2, "Van Gogh", _BASE.replace(hour=23), venue_name="Vaba Lava")
-        assert abs((a.starts_at - b.starts_at).total_seconds()) > TIME_WINDOW_HOURS * 3600
+        assert (
+            abs((a.starts_at - b.starts_at).total_seconds()) > TIME_WINDOW_HOURS * 3600
+        )
         parent = _parent_for([a, b])
         apply_same_day_title_unions(parent, [a, b])
         assert same_group(parent, 1, 2)
@@ -391,8 +416,12 @@ class TestApplySameDayTitleUnions:
 
     def test_three_same_day_slots_all_collapse(self):
         slots = [
-            _event(i, "Miiamilla", _BASE.replace(hour=10) + timedelta(hours=i),
-                   venue_name="Miiamilla")
+            _event(
+                i,
+                "Miiamilla",
+                _BASE.replace(hour=10) + timedelta(hours=i),
+                venue_name="Miiamilla",
+            )
             for i in range(1, 4)
         ]
         parent = _parent_for(slots)
@@ -404,10 +433,18 @@ class TestApplySameDayTitleUnions:
         # Two UTC instants on different UTC calendar days (07-01 and 07-02) that
         # both fall on 2026-07-02 in Europe/Tallinn (UTC+3 in July). Bucketing on
         # the Tallinn date unions them; a naive UTC date would not.
-        a = _event(1, "Night Show", datetime(2026, 7, 1, 22, 0, tzinfo=timezone.utc),
-                   venue_name="Club")
-        b = _event(2, "Night Show", datetime(2026, 7, 2, 0, 30, tzinfo=timezone.utc),
-                   venue_name="Club")
+        a = _event(
+            1,
+            "Night Show",
+            datetime(2026, 7, 1, 22, 0, tzinfo=timezone.utc),
+            venue_name="Club",
+        )
+        b = _event(
+            2,
+            "Night Show",
+            datetime(2026, 7, 2, 0, 30, tzinfo=timezone.utc),
+            venue_name="Club",
+        )
         assert a.starts_at.date() != b.starts_at.date()  # differ in UTC
         parent = _parent_for([a, b])
         apply_same_day_title_unions(parent, [a, b])
@@ -511,9 +548,14 @@ class TestBuildClusterAssignments:
         a = _event(1, "Show", _BASE)
         b = _event(2, "Show", _BASE)
         c = _event(
-            3, "Show", _BASE,
-            price_min=10.0, venue_address="Main St 1",
-            lat=59.4, lng=24.7, description_orig="full description",
+            3,
+            "Show",
+            _BASE,
+            price_min=10.0,
+            venue_address="Main St 1",
+            lat=59.4,
+            lng=24.7,
+            description_orig="full description",
         )
         assert self._cluster([a, b, c]) == {1: 3, 2: 3, 3: 3}
 
@@ -540,9 +582,15 @@ class TestBuildClusterAssignments:
         # duplicate (classifier skips non-canonical; publish gate is dedup-unaware).
         published = _event(1, "Show", _BASE, status="published")
         rich_draft = _event(
-            2, "Show", _BASE, status="draft",
-            price_min=10.0, venue_address="Main St 1",
-            lat=59.4, lng=24.7, description_orig="full description",
+            2,
+            "Show",
+            _BASE,
+            status="draft",
+            price_min=10.0,
+            venue_address="Main St 1",
+            lat=59.4,
+            lng=24.7,
+            description_orig="full description",
         )
         assert self._cluster([published, rich_draft]) == {1: 1, 2: 1}
 
@@ -550,8 +598,14 @@ class TestBuildClusterAssignments:
         # published (2) outranks classified (1) even when the classified member has
         # richer data — the published row must remain canonical.
         classified = _event(
-            1, "Show", _BASE, status="classified",
-            price_min=10.0, venue_address="A", lat=59.4, lng=24.7,
+            1,
+            "Show",
+            _BASE,
+            status="classified",
+            price_min=10.0,
+            venue_address="A",
+            lat=59.4,
+            lng=24.7,
             description_orig="rich",
         )
         published = _event(2, "Show", _BASE, status="published")
@@ -565,9 +619,15 @@ class TestBuildClusterAssignments:
         submitted = _event(1, "Show", _BASE, status="published")
         submitted.submitted_by_organizer_id = 7
         scraped = _event(
-            2, "Show", _BASE, status="draft",
-            price_min=10.0, venue_address="Main St 1",
-            lat=59.4, lng=24.7, description_orig="full description",
+            2,
+            "Show",
+            _BASE,
+            status="draft",
+            price_min=10.0,
+            venue_address="Main St 1",
+            lat=59.4,
+            lng=24.7,
+            description_orig="full description",
         )
         scraped.submitted_by_organizer_id = None
         # Published pin wins regardless of source or the richer scraped data.
@@ -580,7 +640,9 @@ class TestBuildClusterAssignments:
 
 
 class TestBuildClusterAssignmentsClaimedTiebreak:
-    def _cluster(self, events: list, claimed_event_ids: frozenset[int]) -> dict[int, int]:
+    def _cluster(
+        self, events: list, claimed_event_ids: frozenset[int]
+    ) -> dict[int, int]:
         from app.dedup.rules import union
 
         parent = _parent_for(events)
@@ -605,11 +667,19 @@ class TestBuildClusterAssignmentsClaimedTiebreak:
         # member still wins over a richer unclaimed one.
         claimed = _event(1, "Show", _BASE)
         richer_unclaimed = _event(
-            2, "Show", _BASE,
-            price_min=10.0, venue_address="Main St 1",
-            lat=59.4, lng=24.7, description_orig="full description",
+            2,
+            "Show",
+            _BASE,
+            price_min=10.0,
+            venue_address="Main St 1",
+            lat=59.4,
+            lng=24.7,
+            description_orig="full description",
         )
-        assert self._cluster([claimed, richer_unclaimed], frozenset({1})) == {1: 1, 2: 1}
+        assert self._cluster([claimed, richer_unclaimed], frozenset({1})) == {
+            1: 1,
+            2: 1,
+        }
 
     def test_published_status_pin_outranks_claimed_draft(self):
         # Status-rank still dominates the claimed tiebreak — an already-
@@ -626,9 +696,14 @@ class TestBuildClusterAssignmentsClaimedTiebreak:
         # an unclaimed cluster would.
         a = _event(1, "Show", _BASE)
         b = _event(
-            2, "Show", _BASE,
-            price_min=10.0, venue_address="Main St 1",
-            lat=59.4, lng=24.7, description_orig="full description",
+            2,
+            "Show",
+            _BASE,
+            price_min=10.0,
+            venue_address="Main St 1",
+            lat=59.4,
+            lng=24.7,
+            description_orig="full description",
         )
         assert self._cluster([a, b], frozenset({1, 2})) == {1: 2, 2: 2}
 

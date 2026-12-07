@@ -9,7 +9,12 @@ from app._generated.shared_constants import (
     PROMOTION_NOT_SHOWING_RESTRICTION_UNASSESSED,
 )
 from app.constants.promotions import PROMOTION_STATUS_UNPAID
-from app.promotions.views import grant_context, list_promotions, paused_reasons, promotion_detail
+from app.promotions.views import (
+    grant_context,
+    list_promotions,
+    paused_reasons,
+    promotion_detail,
+)
 from tests.conftest import count_statements
 from tests.promotions.conftest import NOW, d
 from tests.promotions.test_explore_slot import classified, clear, promote
@@ -40,7 +45,9 @@ async def test_unassessed_restriction_pauses(db, make) -> None:
     ev = await classified(make, org=org)
     await clear(db, ev, None)
     promo = await promote(db, ev, org, start_date=d(1), end_date=d(5))
-    assert (await listed(db))[promo.id]["paused_reason"] == PROMOTION_NOT_SHOWING_RESTRICTION_UNASSESSED
+    assert (await listed(db))[promo.id][
+        "paused_reason"
+    ] == PROMOTION_NOT_SHOWING_RESTRICTION_UNASSESSED
 
 
 @pytest.mark.asyncio
@@ -51,7 +58,9 @@ async def test_unassessed_restriction_pauses(db, make) -> None:
         ({}, "gambling", PROMOTION_NOT_SHOWING_RESTRICTION_FLAGGED),
     ],
 )
-async def test_other_gate_reasons_reach_list_and_detail(db, make, event_kw, restriction, expected) -> None:
+async def test_other_gate_reasons_reach_list_and_detail(
+    db, make, event_kw, restriction, expected
+) -> None:
     org = await make.organizer()
     ev = await classified(make, org=org, **event_kw)
     await clear(db, ev, restriction)
@@ -68,16 +77,27 @@ async def test_grant_context_lists_paused_reason(db, make) -> None:
     await clear(db, ev)
     promo = await promote(db, ev, claimant, start_date=d(1), end_date=d(5))
     ctx = await grant_context(db, ev, NOW)
-    assert {p["id"]: p["paused_reason"] for p in ctx["promotions"]}[promo.id] == PROMOTION_NOT_SHOWING_NOT_OWNED
+    assert {p["id"]: p["paused_reason"] for p in ctx["promotions"]}[
+        promo.id
+    ] == PROMOTION_NOT_SHOWING_NOT_OWNED
 
 
 @pytest.mark.asyncio
 async def test_showing_scheduled_and_unpaid_have_no_reason(db, make) -> None:
     org = await make.organizer()
-    showing = await promote(db, await _owned(db, make, org, 0), org, start_date=d(1), end_date=d(5))
-    scheduled = await promote(db, await _owned(db, make, org, 1), org, start_date=d(3), end_date=d(7))
+    showing = await promote(
+        db, await _owned(db, make, org, 0), org, start_date=d(1), end_date=d(5)
+    )
+    scheduled = await promote(
+        db, await _owned(db, make, org, 1), org, start_date=d(3), end_date=d(7)
+    )
     unpaid = await promote(
-        db, await _owned(db, make, org, 2), org, start_date=d(1), end_date=d(5), status=PROMOTION_STATUS_UNPAID
+        db,
+        await _owned(db, make, org, 2),
+        org,
+        start_date=d(1),
+        end_date=d(5),
+        status=PROMOTION_STATUS_UNPAID,
     )
     rows = await listed(db)
     assert rows[showing.id]["paused_reason"] is None
@@ -92,7 +112,9 @@ async def test_list_reason_is_the_shared_paused_reasons_mapping(db, make) -> Non
     await make.publisher_claim(ev, claimant, dormant=True)
     await clear(db, ev)
     promo = await promote(db, ev, claimant, start_date=d(1), end_date=d(5))
-    assert (await paused_reasons(db, [promo], NOW))[promo.id] == (await listed(db))[promo.id]["paused_reason"]
+    assert (await paused_reasons(db, [promo], NOW))[promo.id] == (await listed(db))[
+        promo.id
+    ]["paused_reason"]
 
 
 @pytest.mark.asyncio
@@ -100,7 +122,9 @@ async def test_list_query_count_is_fixed(db, make) -> None:
     async def count(n: int) -> int:
         org = await make.organizer()
         for i in range(n):
-            await promote(db, await _owned(db, make, org, i), org, start_date=d(1), end_date=d(5))
+            await promote(
+                db, await _owned(db, make, org, i), org, start_date=d(1), end_date=d(5)
+            )
         with count_statements(db) as seen:
             await listed(db)
         return len(seen)

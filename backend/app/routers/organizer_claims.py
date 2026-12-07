@@ -111,7 +111,9 @@ class CreateClaimBody(BaseModel):
     # kind isn't known until create_claim resolves it server-side, so this
     # stays optional here and create_claim itself raises a ClaimError coded
     # CLAIM_ERROR_CODE_JUSTIFICATION_REQUIRED when it's needed and missing.
-    justification: str | None = Field(default=None, max_length=CLAIM_JUSTIFICATION_MAX_CHARS)
+    justification: str | None = Field(
+        default=None, max_length=CLAIM_JUSTIFICATION_MAX_CHARS
+    )
 
 
 class ClaimLinkRequestBody(BaseModel):
@@ -127,7 +129,9 @@ class ClaimLinkVerifyBody(BaseModel):
 def _api_status(status_value: str) -> str:
     """A still-existing row's CLAIM_STATUS_REVOKED always means declined, not
     revoked — see CLAIM_STATUS_DECLINED's docstring in app/constants/claims.py (#447)."""
-    return CLAIM_STATUS_DECLINED if status_value == CLAIM_STATUS_REVOKED else status_value
+    return (
+        CLAIM_STATUS_DECLINED if status_value == CLAIM_STATUS_REVOKED else status_value
+    )
 
 
 def _serialize(claim: Claim) -> dict:
@@ -205,8 +209,13 @@ async def _get_own_claim_or_tombstone(
             .order_by(AdminAction.created_at.desc())
             .limit(1)
         )
-        if admin_action is None or admin_action.result.get("organizer_id") != organizer.id:
-            raise HTTPException(status_code=exc.status_code, detail=exc.http_detail) from exc
+        if (
+            admin_action is None
+            or admin_action.result.get("organizer_id") != organizer.id
+        ):
+            raise HTTPException(
+                status_code=exc.status_code, detail=exc.http_detail
+            ) from exc
         return _revoked_tombstone(claim_id, admin_action)
     return _serialize(claim)
 
@@ -226,7 +235,9 @@ async def create_own_claim(
                 db, client, current_organizer, body.event_id, body.justification
             )
         except ClaimError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=exc.http_detail) from exc
+            raise HTTPException(
+                status_code=exc.status_code, detail=exc.http_detail
+            ) from exc
     if not created:
         # (#448) Re-claiming your own already-pending target returns that
         # existing claim rather than a new row — 200, not 201, since nothing
@@ -247,7 +258,9 @@ async def cancel_own_claim(
     try:
         claim = await cancel_claim(db, current_organizer, claim_id)
     except ClaimError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.http_detail) from exc
+        raise HTTPException(
+            status_code=exc.status_code, detail=exc.http_detail
+        ) from exc
     return _serialize(claim)
 
 
@@ -263,7 +276,9 @@ async def recheck_own_claim(
         try:
             claim = await recheck_claim(db, client, current_organizer, claim_id)
         except ClaimError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=exc.http_detail) from exc
+            raise HTTPException(
+                status_code=exc.status_code, detail=exc.http_detail
+            ) from exc
     return _serialize(claim)
 
 
@@ -423,7 +438,9 @@ async def verify_claim_link(
                     "claim": None,
                     "needs_justification": True,
                 }
-            raise HTTPException(status_code=exc.status_code, detail=exc.http_detail) from exc
+            raise HTTPException(
+                status_code=exc.status_code, detail=exc.http_detail
+            ) from exc
 
     return {
         "organizer": {
@@ -550,7 +567,9 @@ async def get_claim_for_event(
     instead. Same published/canonical bar as the public page
     (public_event_filter) so id-probing can't distinguish a draft/cancelled
     event from a nonexistent one."""
-    event = await db.scalar(select(Event).where(Event.id == event_id, public_event_filter()))
+    event = await db.scalar(
+        select(Event).where(Event.id == event_id, public_event_filter())
+    )
     if event is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_EVENT_NOT_FOUND
@@ -590,14 +609,17 @@ async def _own_publisher_claim_or_404(
     try:
         claim = await own_claim_or_404(db, claim_id, organizer_id)
     except ClaimError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.http_detail) from exc
+        raise HTTPException(
+            status_code=exc.status_code, detail=exc.http_detail
+        ) from exc
     if (
         claim.kind != CLAIM_KIND_PUBLISHER
         or claim.publisher_id is None
         or claim.status != CLAIM_STATUS_APPROVED
     ):
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_CLAIM_EVENTS_NOT_PUBLISHER
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_CLAIM_EVENTS_NOT_PUBLISHER,
         )
     return claim
 

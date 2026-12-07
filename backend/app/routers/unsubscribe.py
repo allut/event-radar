@@ -41,7 +41,9 @@ router = APIRouter(prefix="/email", tags=["unsubscribe"])
 
 
 async def _load_user_from_token(
-    token: str, db: AsyncSession, verify: Callable[[str], int] = verify_unsubscribe_token
+    token: str,
+    db: AsyncSession,
+    verify: Callable[[str], int] = verify_unsubscribe_token,
 ) -> User:
     try:
         user_id = verify(token)

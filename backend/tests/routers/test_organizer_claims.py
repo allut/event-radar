@@ -50,7 +50,9 @@ def _fake_claim(**overrides) -> MagicMock:
 
 class TestCreateOwnClaim:
     @pytest.mark.asyncio
-    async def test_returns_serialized_claim(self, mock_db, make_request, make_organizer):
+    async def test_returns_serialized_claim(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_claims import CreateClaimBody, create_own_claim
 
         organizer = make_organizer(organizer_id=5)
@@ -111,7 +113,9 @@ class TestCreateOwnClaim:
         with patch(
             "app.routers.organizer_claims.create_claim",
             new_callable=AsyncMock,
-            side_effect=ClaimError(http.HTTPStatus.TOO_MANY_REQUESTS, ERROR_DAILY_CLAIM_LIMIT),
+            side_effect=ClaimError(
+                http.HTTPStatus.TOO_MANY_REQUESTS, ERROR_DAILY_CLAIM_LIMIT
+            ),
         ):
             with pytest.raises(HTTPException) as exc:
                 await create_own_claim(
@@ -153,7 +157,9 @@ class TestCreateOwnClaim:
         assert exc.value.detail == ERROR_EVENT_NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_own_submission_maps_to_422(self, mock_db, make_request, make_organizer):
+    async def test_own_submission_maps_to_422(
+        self, mock_db, make_request, make_organizer
+    ):
         """An organizer's own direct submission is rejected via the explicit
         ERROR_CLAIM_OWN_SUBMISSION guard, not the generic not-claimable
         error (#429)."""
@@ -223,7 +229,9 @@ class TestCancelOwnClaim:
         claim = _fake_claim(status="cancelled")
 
         with patch(
-            "app.routers.organizer_claims.cancel_claim", new_callable=AsyncMock, return_value=claim
+            "app.routers.organizer_claims.cancel_claim",
+            new_callable=AsyncMock,
+            return_value=claim,
         ):
             result = await cancel_own_claim(
                 1,
@@ -265,7 +273,9 @@ class TestRecheckOwnClaim:
         claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
 
         with patch(
-            "app.routers.organizer_claims.recheck_claim", new_callable=AsyncMock, return_value=claim
+            "app.routers.organizer_claims.recheck_claim",
+            new_callable=AsyncMock,
+            return_value=claim,
         ):
             result = await recheck_own_claim(
                 1,
@@ -284,7 +294,9 @@ class TestGetClaimForEvent:
     claimant's pending state."""
 
     @pytest.mark.asyncio
-    async def test_404_when_event_not_found(self, mock_db, make_request, make_organizer):
+    async def test_404_when_event_not_found(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_claims import get_claim_for_event
 
         mock_db.scalar = AsyncMock(return_value=None)
@@ -300,7 +312,9 @@ class TestGetClaimForEvent:
         assert exc_info.value.detail == ERROR_EVENT_NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_null_claim_when_no_own_active_claim(self, mock_db, make_request, make_organizer, make_event):
+    async def test_null_claim_when_no_own_active_claim(
+        self, mock_db, make_request, make_organizer, make_event
+    ):
         from app.routers.organizer_claims import get_claim_for_event
 
         mock_db.scalar = AsyncMock(return_value=make_event())
@@ -320,7 +334,9 @@ class TestGetClaimForEvent:
         assert result == {"claim": None}
 
     @pytest.mark.asyncio
-    async def test_returns_serialized_own_claim(self, mock_db, make_request, make_organizer, make_event):
+    async def test_returns_serialized_own_claim(
+        self, mock_db, make_request, make_organizer, make_event
+    ):
         from app.routers.organizer_claims import get_claim_for_event
 
         mock_db.scalar = AsyncMock(return_value=make_event())
@@ -359,7 +375,9 @@ class TestGetClaim:
         )
 
         with patch(
-            "app.routers.organizer_claims.get_own_claim", new_callable=AsyncMock, return_value=claim
+            "app.routers.organizer_claims.get_own_claim",
+            new_callable=AsyncMock,
+            return_value=claim,
         ):
             result = await get_claim(
                 1,
@@ -383,7 +401,9 @@ class TestGetClaim:
         claim = _fake_claim(status=CLAIM_STATUS_APPROVED, dormant=True)
 
         with patch(
-            "app.routers.organizer_claims.get_own_claim", new_callable=AsyncMock, return_value=claim
+            "app.routers.organizer_claims.get_own_claim",
+            new_callable=AsyncMock,
+            return_value=claim,
         ):
             result = await get_claim(
                 1,
@@ -404,10 +424,14 @@ class TestGetClaim:
         from app.routers.organizer_claims import get_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(verification_mechanism=CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW)
+        claim = _fake_claim(
+            verification_mechanism=CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW
+        )
 
         with patch(
-            "app.routers.organizer_claims.get_own_claim", new_callable=AsyncMock, return_value=claim
+            "app.routers.organizer_claims.get_own_claim",
+            new_callable=AsyncMock,
+            return_value=claim,
         ):
             result = await get_claim(
                 1,
@@ -420,7 +444,9 @@ class TestGetClaim:
         assert result["can_recheck"] is False
 
     @pytest.mark.asyncio
-    async def test_404_when_not_the_organizers_own_claim(self, mock_db, make_request, make_organizer):
+    async def test_404_when_not_the_organizers_own_claim(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_claims import get_claim
 
         organizer = make_organizer(organizer_id=5)
@@ -460,7 +486,9 @@ class TestGetClaim:
         claim = _fake_claim(status=CLAIM_STATUS_REVOKED)
 
         with patch(
-            "app.routers.organizer_claims.get_own_claim", new_callable=AsyncMock, return_value=claim
+            "app.routers.organizer_claims.get_own_claim",
+            new_callable=AsyncMock,
+            return_value=claim,
         ):
             result = await get_claim(
                 1,
@@ -483,7 +511,11 @@ class TestGetClaim:
 
         organizer = make_organizer(organizer_id=5)
         admin_action = MagicMock()
-        admin_action.result = {"organizer_id": 5, "kind": CLAIM_KIND_PUBLISHER, "event_id": 42}
+        admin_action.result = {
+            "organizer_id": 5,
+            "kind": CLAIM_KIND_PUBLISHER,
+            "event_id": 42,
+        }
         admin_action.created_at = "2026-09-25T06:00:00+00:00"
         mock_db.scalar.return_value = admin_action
 
@@ -545,18 +577,23 @@ class TestListOwnClaims:
     paged for the Your claims page (spec #551)."""
 
     @staticmethod
-    async def _list_page(mock_db, make_request, organizer, offset, claims, total, pending=0):
+    async def _list_page(
+        mock_db, make_request, organizer, offset, claims, total, pending=0
+    ):
         from app.routers.organizer_claims import list_own_claims
 
         _mock_own_claims_page(mock_db, claims, total, pending)
-        with patch(
-            "app.routers.organizer_claims.bulk_resolve_publisher_events",
-            new_callable=AsyncMock,
-            return_value={},
-        ), patch(
-            "app.routers.organizer_claims.bulk_resolve_series_events",
-            new_callable=AsyncMock,
-            return_value={},
+        with (
+            patch(
+                "app.routers.organizer_claims.bulk_resolve_publisher_events",
+                new_callable=AsyncMock,
+                return_value={},
+            ),
+            patch(
+                "app.routers.organizer_claims.bulk_resolve_series_events",
+                new_callable=AsyncMock,
+                return_value={},
+            ),
         ):
             return await list_own_claims(
                 make_request(method="GET", path="/organizer/claims"),
@@ -582,13 +619,22 @@ class TestListOwnClaims:
 
         keys = ("total", "limit", "offset", "has_more")
         assert {k: first[k] for k in keys} == {
-            "total": 5, "limit": 2, "offset": 0, "has_more": True,
+            "total": 5,
+            "limit": 2,
+            "offset": 0,
+            "has_more": True,
         }
         assert {k: middle[k] for k in keys} == {
-            "total": 5, "limit": 2, "offset": 2, "has_more": True,
+            "total": 5,
+            "limit": 2,
+            "offset": 2,
+            "has_more": True,
         }
         assert {k: last[k] for k in keys} == {
-            "total": 5, "limit": 2, "offset": 4, "has_more": False,
+            "total": 5,
+            "limit": 2,
+            "offset": 4,
+            "has_more": False,
         }
         assert [c["id"] for c in first["claims"]] == [1, 2]
 
@@ -601,7 +647,9 @@ class TestListOwnClaims:
         organizer = make_organizer(organizer_id=5)
         rows = [_fake_claim(id=1, status=CLAIM_STATUS_APPROVED, publisher=None)]
 
-        result = await self._list_page(mock_db, make_request, organizer, 2, rows, 37, pending=3)
+        result = await self._list_page(
+            mock_db, make_request, organizer, 2, rows, 37, pending=3
+        )
 
         assert (result["total"], result["pending_count"]) == (37, 3)
         counts_stmt = mock_db.execute.call_args.args[0]
@@ -610,11 +658,23 @@ class TestListOwnClaims:
         assert f"claims.status = '{CLAIM_STATUS_PENDING}'" in sql
 
     @pytest.mark.asyncio
-    async def test_no_claims_has_zero_counts(self, mock_db, make_request, make_organizer):
+    async def test_no_claims_has_zero_counts(
+        self, mock_db, make_request, make_organizer
+    ):
         organizer = make_organizer(organizer_id=5)
-        result = await self._list_page(mock_db, make_request, organizer, 0, [], None, None)
-        assert (result["total"], result["pending_count"], result["has_more"], result["claims"]) == (
-            0, 0, False, [],
+        result = await self._list_page(
+            mock_db, make_request, organizer, 0, [], None, None
+        )
+        assert (
+            result["total"],
+            result["pending_count"],
+            result["has_more"],
+            result["claims"],
+        ) == (
+            0,
+            0,
+            False,
+            [],
         )
 
     @pytest.mark.asyncio
@@ -642,7 +702,9 @@ class TestListOwnClaims:
         """Your claims pages at 20 (spec #551), replacing the old 200-row cap."""
         from app.routers.organizer_claims import router
 
-        route = next(r for r in router.routes if getattr(r, "name", "") == "list_own_claims")
+        route = next(
+            r for r in router.routes if getattr(r, "name", "") == "list_own_claims"
+        )
         params = {p.name: p for p in route.dependant.query_params}
         assert ORGANIZER_OWN_CLAIMS_PAGE_SIZE == 20
         assert params["limit"].field_info.default == ORGANIZER_OWN_CLAIMS_PAGE_SIZE
@@ -737,7 +799,9 @@ class TestListOwnClaims:
         from app.routers.organizer_claims import list_own_claims
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(kind=CLAIM_KIND_SERIES, publisher_id=None, event_series_key="k")
+        claim = _fake_claim(
+            kind=CLAIM_KIND_SERIES, publisher_id=None, event_series_key="k"
+        )
         claim.publisher = None
 
         _mock_own_claims_page(mock_db, [claim])
@@ -747,15 +811,18 @@ class TestListOwnClaims:
         event.title_orig = "Winter Market"
         event.title_localized = None
 
-        with patch(
-            "app.routers.organizer_claims.bulk_resolve_publisher_events",
-            new_callable=AsyncMock,
-            return_value={},
-        ), patch(
-            "app.routers.organizer_claims.bulk_resolve_series_events",
-            new_callable=AsyncMock,
-            return_value={"k": event},
-        ) as bulk_series:
+        with (
+            patch(
+                "app.routers.organizer_claims.bulk_resolve_publisher_events",
+                new_callable=AsyncMock,
+                return_value={},
+            ),
+            patch(
+                "app.routers.organizer_claims.bulk_resolve_series_events",
+                new_callable=AsyncMock,
+                return_value={"k": event},
+            ) as bulk_series,
+        ):
             result = await list_own_claims(
                 make_request(method="GET", path="/organizer/claims"),
                 current_organizer=organizer,
@@ -809,8 +876,13 @@ class TestListOwnClaims:
 
 class TestRequestClaimLink:
     @pytest.mark.asyncio
-    async def test_always_returns_sent_detail(self, mock_db, make_request, make_organizer):
-        from app.routers.organizer_claims import ClaimLinkRequestBody, request_claim_link
+    async def test_always_returns_sent_detail(
+        self, mock_db, make_request, make_organizer
+    ):
+        from app.routers.organizer_claims import (
+            ClaimLinkRequestBody,
+            request_claim_link,
+        )
 
         organizer = make_organizer(organizer_id=5)
 
@@ -825,7 +897,9 @@ class TestRequestClaimLink:
                 new_callable=AsyncMock,
                 return_value=False,
             ),
-            patch("app.routers.organizer_claims.send_magic_link", new_callable=AsyncMock),
+            patch(
+                "app.routers.organizer_claims.send_magic_link", new_callable=AsyncMock
+            ),
         ):
             result = await request_claim_link(
                 ClaimLinkRequestBody(email="organizer@example.com", event_id=10),
@@ -838,7 +912,9 @@ class TestRequestClaimLink:
 
 class TestVerifyClaimLink:
     @pytest.mark.asyncio
-    async def test_signs_in_and_creates_claim(self, mock_db, make_request, make_organizer):
+    async def test_signs_in_and_creates_claim(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.auth.tokens import generate_organizer_claim_link_token
         from app.routers.organizer_claims import ClaimLinkVerifyBody, verify_claim_link
 
@@ -924,7 +1000,9 @@ class TestVerifyClaimLink:
         assert exc.value.status_code == http.HTTPStatus.BAD_REQUEST
 
     @pytest.mark.asyncio
-    async def test_plain_organizer_sign_in_token_rejected_not_500(self, mock_db, make_request):
+    async def test_plain_organizer_sign_in_token_rejected_not_500(
+        self, mock_db, make_request
+    ):
         """A regular organizer sign-in token shares this salt but carries no
         "eid" claim — must 400, not raise an uncaught KeyError (code-review
         finding)."""
@@ -1072,13 +1150,22 @@ class TestListClaimEvents:
 
         keys = ("total", "limit", "offset", "has_more")
         assert {k: first[k] for k in keys} == {
-            "total": 5, "limit": 2, "offset": 0, "has_more": True,
+            "total": 5,
+            "limit": 2,
+            "offset": 0,
+            "has_more": True,
         }
         assert {k: middle[k] for k in keys} == {
-            "total": 5, "limit": 2, "offset": 2, "has_more": True,
+            "total": 5,
+            "limit": 2,
+            "offset": 2,
+            "has_more": True,
         }
         assert {k: last[k] for k in keys} == {
-            "total": 5, "limit": 2, "offset": 4, "has_more": False,
+            "total": 5,
+            "limit": 2,
+            "offset": 4,
+            "has_more": False,
         }
 
     @pytest.mark.asyncio

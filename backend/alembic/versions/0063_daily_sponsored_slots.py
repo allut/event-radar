@@ -42,19 +42,32 @@ def upgrade() -> None:
             nullable=True,
         ),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
-        sa.UniqueConstraint("user_id", "slot_date", name="uq_daily_sponsored_slots_user_date"),
+        sa.UniqueConstraint(
+            "user_id", "slot_date", name="uq_daily_sponsored_slots_user_date"
+        ),
     )
-    op.create_index("ix_daily_sponsored_slots_slot_date", "daily_sponsored_slots", ["slot_date"])
     op.create_index(
-        "ix_daily_sponsored_slots_promotion_id", "daily_sponsored_slots", ["promotion_id"]
+        "ix_daily_sponsored_slots_slot_date", "daily_sponsored_slots", ["slot_date"]
+    )
+    op.create_index(
+        "ix_daily_sponsored_slots_promotion_id",
+        "daily_sponsored_slots",
+        ["promotion_id"],
     )
     op.add_column("promotions", sa.Column("daily5_reach", sa.Integer(), nullable=True))
 
 
 def downgrade() -> None:
     op.drop_column("promotions", "daily5_reach")
-    op.drop_index("ix_daily_sponsored_slots_promotion_id", table_name="daily_sponsored_slots")
-    op.drop_index("ix_daily_sponsored_slots_slot_date", table_name="daily_sponsored_slots")
+    op.drop_index(
+        "ix_daily_sponsored_slots_promotion_id", table_name="daily_sponsored_slots"
+    )
+    op.drop_index(
+        "ix_daily_sponsored_slots_slot_date", table_name="daily_sponsored_slots"
+    )
     op.drop_table("daily_sponsored_slots")

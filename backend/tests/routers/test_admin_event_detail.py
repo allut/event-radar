@@ -33,7 +33,9 @@ def _fill_event_detail_fields(e: MagicMock) -> MagicMock:
 async def _get(db: AsyncMock, app, make_db_ctx, event_id: int = 42):
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_events.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -87,7 +89,9 @@ async def test_venue_prefers_joined_venue_when_linked(
 ):
     """#177: the inspector must prefer the joined Venue over Event's own
     (write-time-NULL) venue_name/venue_address/lat/lng once venue_id is set."""
-    venue = make_venue(name="Telliskivi Creative City", address="Telliskivi 60a", lat=59.44, lng=24.74)
+    venue = make_venue(
+        name="Telliskivi Creative City", address="Telliskivi 60a", lat=59.44, lng=24.74
+    )
     event = make_event(
         event_id=42,
         venue_id=1,

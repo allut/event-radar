@@ -1,5 +1,3 @@
-
-
 def test_content_flags_scans_extra_texts_and_localized_values():
     from app.ingestion.content_filters import content_flags, localized_text_values
 

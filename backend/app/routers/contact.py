@@ -25,8 +25,12 @@ router = APIRouter(prefix="/contact", tags=["contact"])
 class ContactBody(BaseModel):
     name: str = Field(min_length=CONTACT_FIELD_MIN_LEN, max_length=CONTACT_NAME_MAX_LEN)
     email: EmailStr
-    message: str = Field(min_length=CONTACT_FIELD_MIN_LEN, max_length=CONTACT_MESSAGE_MAX_LEN)
-    website: str = Field("", max_length=CONTACT_HONEYPOT_MAX_LEN)  # honeypot — real users leave this blank
+    message: str = Field(
+        min_length=CONTACT_FIELD_MIN_LEN, max_length=CONTACT_MESSAGE_MAX_LEN
+    )
+    website: str = Field(
+        "", max_length=CONTACT_HONEYPOT_MAX_LEN
+    )  # honeypot — real users leave this blank
 
 
 @router.post("", status_code=status.HTTP_200_OK)

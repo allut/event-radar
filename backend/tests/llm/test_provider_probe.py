@@ -19,7 +19,9 @@ _spec.loader.exec_module(probe_mod)
 GROQ = next(p for p in LLM_PROVIDERS if p["name"] == "groq")
 
 
-def _resp(status: int, body: dict | None = None, text: str = "", headers=None) -> MagicMock:
+def _resp(
+    status: int, body: dict | None = None, text: str = "", headers=None
+) -> MagicMock:
     resp = MagicMock()
     resp.status_code = status
     resp.headers = httpx.Headers(headers or {})
@@ -72,7 +74,10 @@ async def test_success_reports_content_reasoning_and_limits(groq_only):
             }
         ]
     }
-    headers = {"x-ratelimit-remaining-requests": "29", "content-type": "application/json"}
+    headers = {
+        "x-ratelimit-remaining-requests": "29",
+        "content-type": "application/json",
+    }
     result = await probe_mod.probe(GROQ, _client(_resp(200, body, headers=headers)))
     assert result.status == http.HTTPStatus.OK
     assert result.finish_reason == "stop"
@@ -80,7 +85,11 @@ async def test_success_reports_content_reasoning_and_limits(groq_only):
     assert result.reasoning_chars == len("short thought")
     assert result.limits == {"x-ratelimit-remaining-requests": "29"}
     text = probe_mod.format_result(result)
-    assert "groq" in text and "200" in text and "x-ratelimit-remaining-requests: 29" in text
+    assert (
+        "groq" in text
+        and "200" in text
+        and "x-ratelimit-remaining-requests: 29" in text
+    )
 
 
 async def test_error_status_reports_body_excerpt(groq_only):

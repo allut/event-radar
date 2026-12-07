@@ -92,20 +92,27 @@ async def fetch_locale_variants(
                     # ValueError from extract() below is still a real bug.
                     log.warning(
                         "%s: locale fetch blocked by SSRF guard locale=%s url=%s: %s",
-                        source_label, locale, loc_url, exc,
+                        source_label,
+                        locale,
+                        loc_url,
+                        exc,
                     )
                     continue
                 final = urlsplit(str(resp.url))
                 if final.hostname != base_host:
                     log.debug(
                         "%s: locale fetch redirected off-host locale=%s url=%s",
-                        source_label, locale, loc_url,
+                        source_label,
+                        locale,
+                        loc_url,
                     )
                     continue
                 if final.path in ("/", ""):
                     log.debug(
                         "%s: locale page is site root locale=%s url=%s",
-                        source_label, locale, loc_url,
+                        source_label,
+                        locale,
+                        loc_url,
                     )
                     continue
                 title, desc, info = extract(
@@ -114,13 +121,19 @@ async def fetch_locale_variants(
             except (httpx.HTTPStatusError, httpx.RequestError) as exc:
                 log.debug(
                     "%s: locale fetch failed locale=%s url=%s: %s",
-                    source_label, locale, loc_url, exc,
+                    source_label,
+                    locale,
+                    loc_url,
+                    exc,
                 )
                 continue
             except Exception as exc:
                 log.warning(
                     "%s: locale fetch unexpected error locale=%s url=%s: %s",
-                    source_label, locale, loc_url, exc,
+                    source_label,
+                    locale,
+                    loc_url,
+                    exc,
                 )
                 unexpected_errors.append(exc)
                 continue
@@ -201,7 +214,9 @@ def localized_detail_urls(
         # Fallback: language-switcher <a hreflang="…"> anchors
         for tag in soup.find_all("a", hreflang=True):
             lang = attr_str(tag, "hreflang")
-            lang_norm = LOCALIZED_TEXT_HREFLANG_NORMALIZE.get(lang.lower(), lang.lower())
+            lang_norm = LOCALIZED_TEXT_HREFLANG_NORMALIZE.get(
+                lang.lower(), lang.lower()
+            )
             if lang_norm not in target_locales:
                 continue
             href = attr_str(tag, "href")

@@ -50,9 +50,7 @@ async def send_magic_link(
         return
 
     subject = t("email.magic_link.subject", locale)
-    html = build_magic_link_html(
-        verify_url, settings.MAGIC_LINK_TTL_MINUTES, locale
-    )
+    html = build_magic_link_html(verify_url, settings.MAGIC_LINK_TTL_MINUTES, locale)
     text = build_magic_link_text(verify_url, settings.MAGIC_LINK_TTL_MINUTES, locale)
 
     await send_resend_email(
@@ -95,8 +93,12 @@ async def send_google_link_confirmation(
             "reply_to": settings.CONTACT_TO_ADDRESS,
             "to": [to_email],
             "subject": t("email.google_link.subject", locale),
-            "html": build_google_link_confirmation_html(verify_url, ttl, to_email, locale),
-            "text": build_google_link_confirmation_text(verify_url, ttl, to_email, locale),
+            "html": build_google_link_confirmation_html(
+                verify_url, ttl, to_email, locale
+            ),
+            "text": build_google_link_confirmation_text(
+                verify_url, ttl, to_email, locale
+            ),
         },
         log_label="Google-link confirmation",
         log_ref=mask_email(to_email),
@@ -137,4 +139,3 @@ async def notify_identity_linked(email: str, locale: str) -> None:
         await send_identity_linked_notice(email, locale)
     except Exception:
         log.exception("Failed to send identity-linked notice to %s", mask_email(email))
-

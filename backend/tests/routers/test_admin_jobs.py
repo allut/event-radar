@@ -4,6 +4,7 @@ Uses a minimal FastAPI app with the admin router. ADMIN_PASSWORD is left
 unset so APP_ENV=development lets any credentials through (mirrors the
 behaviour tested in test_webhooks.py for RESEND_WEBHOOK_SECRET).
 """
+
 import http
 from unittest.mock import AsyncMock, patch
 
@@ -20,7 +21,9 @@ from tests.routers.conftest import ndjson_lines, patch_admin_settings
 
 
 @pytest.mark.asyncio
-async def test_sync_organizers_calls_job_and_returns_result(admin_app, make_db_ctx, mock_db):
+async def test_sync_organizers_calls_job_and_returns_result(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
     expected = {"added": [], "stale": []}
@@ -51,7 +54,9 @@ async def test_sync_organizers_calls_job_and_returns_result(admin_app, make_db_c
 
 
 @pytest.mark.asyncio
-async def test_sync_organizers_returns_500_on_job_error(admin_app, make_db_ctx, mock_db):
+async def test_sync_organizers_returns_500_on_job_error(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
 
@@ -86,7 +91,9 @@ async def test_sync_organizers_returns_500_on_job_error(admin_app, make_db_ctx, 
 
 
 @pytest.mark.asyncio
-async def test_cleanup_defaults_to_dry_run_and_does_not_commit(admin_app, make_db_ctx, mock_db):
+async def test_cleanup_defaults_to_dry_run_and_does_not_commit(
+    admin_app, make_db_ctx, mock_db
+):
     """Matches every other destructive admin/maintenance tool's dry-run-first convention."""
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
@@ -118,7 +125,9 @@ async def test_cleanup_defaults_to_dry_run_and_does_not_commit(admin_app, make_d
 
 
 @pytest.mark.asyncio
-async def test_cleanup_dry_run_false_actually_deletes_and_commits(admin_app, make_db_ctx, mock_db):
+async def test_cleanup_dry_run_false_actually_deletes_and_commits(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
 
@@ -178,7 +187,9 @@ async def test_cleanup_returns_500_on_job_error(admin_app, make_db_ctx, mock_db)
 
 
 @pytest.mark.asyncio
-async def test_build_feeds_calls_job_and_returns_result(admin_app, make_db_ctx, mock_db):
+async def test_build_feeds_calls_job_and_returns_result(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
     expected = {"built": 3, "empty": 0, "total_users": 3, "candidate_events": 12}
@@ -362,7 +373,13 @@ async def test_geocode_returns_500_on_job_error(admin_app):
 async def test_send_digests_defaults_to_dry_run(admin_app, make_db_ctx, mock_db):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
-    expected = {"sent": 2, "skipped": 0, "errored": 0, "total_opted_in": 2, "dry_run": True}
+    expected = {
+        "sent": 2,
+        "skipped": 0,
+        "errored": 0,
+        "total_opted_in": 2,
+        "dry_run": True,
+    }
 
     with (
         patch_admin_settings() as mock_settings,
@@ -390,7 +407,13 @@ async def test_send_digests_defaults_to_dry_run(admin_app, make_db_ctx, mock_db)
 async def test_send_digests_passes_dry_run_false(admin_app, make_db_ctx, mock_db):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
-    expected = {"sent": 2, "skipped": 0, "errored": 0, "total_opted_in": 2, "dry_run": False}
+    expected = {
+        "sent": 2,
+        "skipped": 0,
+        "errored": 0,
+        "total_opted_in": 2,
+        "dry_run": False,
+    }
 
     with (
         patch_admin_settings() as mock_settings,
@@ -481,26 +504,55 @@ def _all_job_mocks(
         ),
         "app.routers.admin_jobs.send_daily_digests": AsyncMock(
             return_value=digests_result
-            or {"sent": 1, "skipped": 0, "errored": 0, "total_opted_in": 1, "dry_run": True}
+            or {
+                "sent": 1,
+                "skipped": 0,
+                "errored": 0,
+                "total_opted_in": 1,
+                "dry_run": True,
+            }
         ),
     }
 
 
 @pytest.mark.asyncio
-async def test_pipeline_run_calls_all_seven_stages_in_order(admin_app, make_db_ctx, mock_db):
+async def test_pipeline_run_calls_all_seven_stages_in_order(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
     mocks = _all_job_mocks()
     with (
         patch_admin_settings() as mock_settings,
         patch("app.routers.admin_jobs.AsyncSessionLocal", return_value=db_ctx),
-        patch("app.routers.admin_jobs.sync_fienta_organizers", mocks["app.routers.admin_jobs.sync_fienta_organizers"]),
-        patch("app.routers.admin_jobs.ingest_all_enabled", mocks["app.routers.admin_jobs.ingest_all_enabled"]),
-        patch("app.routers.admin_jobs.dedup_pass_drain_now", mocks["app.routers.admin_jobs.dedup_pass_drain_now"]),
-        patch("app.routers.admin_jobs.classify_pending_drain_now", mocks["app.routers.admin_jobs.classify_pending_drain_now"]),
-        patch("app.routers.admin_jobs.publish_pending_job", mocks["app.routers.admin_jobs.publish_pending_job"]),
-        patch("app.routers.admin_jobs.build_daily_feeds", mocks["app.routers.admin_jobs.build_daily_feeds"]),
-        patch("app.routers.admin_jobs.send_daily_digests", mocks["app.routers.admin_jobs.send_daily_digests"]),
+        patch(
+            "app.routers.admin_jobs.sync_fienta_organizers",
+            mocks["app.routers.admin_jobs.sync_fienta_organizers"],
+        ),
+        patch(
+            "app.routers.admin_jobs.ingest_all_enabled",
+            mocks["app.routers.admin_jobs.ingest_all_enabled"],
+        ),
+        patch(
+            "app.routers.admin_jobs.dedup_pass_drain_now",
+            mocks["app.routers.admin_jobs.dedup_pass_drain_now"],
+        ),
+        patch(
+            "app.routers.admin_jobs.classify_pending_drain_now",
+            mocks["app.routers.admin_jobs.classify_pending_drain_now"],
+        ),
+        patch(
+            "app.routers.admin_jobs.publish_pending_job",
+            mocks["app.routers.admin_jobs.publish_pending_job"],
+        ),
+        patch(
+            "app.routers.admin_jobs.build_daily_feeds",
+            mocks["app.routers.admin_jobs.build_daily_feeds"],
+        ),
+        patch(
+            "app.routers.admin_jobs.send_daily_digests",
+            mocks["app.routers.admin_jobs.send_daily_digests"],
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -528,7 +580,9 @@ async def test_pipeline_run_calls_all_seven_stages_in_order(admin_app, make_db_c
 
 
 @pytest.mark.asyncio
-async def test_pipeline_run_defaults_to_dry_run_for_digests(admin_app, make_db_ctx, mock_db):
+async def test_pipeline_run_defaults_to_dry_run_for_digests(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
     mocks = _all_job_mocks()
@@ -536,13 +590,34 @@ async def test_pipeline_run_defaults_to_dry_run_for_digests(admin_app, make_db_c
     with (
         patch_admin_settings() as mock_settings,
         patch("app.routers.admin_jobs.AsyncSessionLocal", return_value=db_ctx),
-        patch("app.routers.admin_jobs.sync_fienta_organizers", mocks["app.routers.admin_jobs.sync_fienta_organizers"]),
-        patch("app.routers.admin_jobs.ingest_all_enabled", mocks["app.routers.admin_jobs.ingest_all_enabled"]),
-        patch("app.routers.admin_jobs.dedup_pass_drain_now", mocks["app.routers.admin_jobs.dedup_pass_drain_now"]),
-        patch("app.routers.admin_jobs.classify_pending_drain_now", mocks["app.routers.admin_jobs.classify_pending_drain_now"]),
-        patch("app.routers.admin_jobs.publish_pending_job", mocks["app.routers.admin_jobs.publish_pending_job"]),
-        patch("app.routers.admin_jobs.build_daily_feeds", mocks["app.routers.admin_jobs.build_daily_feeds"]),
-        patch("app.routers.admin_jobs.send_daily_digests", mocks["app.routers.admin_jobs.send_daily_digests"]),
+        patch(
+            "app.routers.admin_jobs.sync_fienta_organizers",
+            mocks["app.routers.admin_jobs.sync_fienta_organizers"],
+        ),
+        patch(
+            "app.routers.admin_jobs.ingest_all_enabled",
+            mocks["app.routers.admin_jobs.ingest_all_enabled"],
+        ),
+        patch(
+            "app.routers.admin_jobs.dedup_pass_drain_now",
+            mocks["app.routers.admin_jobs.dedup_pass_drain_now"],
+        ),
+        patch(
+            "app.routers.admin_jobs.classify_pending_drain_now",
+            mocks["app.routers.admin_jobs.classify_pending_drain_now"],
+        ),
+        patch(
+            "app.routers.admin_jobs.publish_pending_job",
+            mocks["app.routers.admin_jobs.publish_pending_job"],
+        ),
+        patch(
+            "app.routers.admin_jobs.build_daily_feeds",
+            mocks["app.routers.admin_jobs.build_daily_feeds"],
+        ),
+        patch(
+            "app.routers.admin_jobs.send_daily_digests",
+            mocks["app.routers.admin_jobs.send_daily_digests"],
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -558,7 +633,9 @@ async def test_pipeline_run_defaults_to_dry_run_for_digests(admin_app, make_db_c
 
 
 @pytest.mark.asyncio
-async def test_pipeline_run_passes_dry_run_false_to_digests(admin_app, make_db_ctx, mock_db):
+async def test_pipeline_run_passes_dry_run_false_to_digests(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     db_ctx = make_db_ctx(mock_db)
     mocks = _all_job_mocks()
@@ -566,13 +643,34 @@ async def test_pipeline_run_passes_dry_run_false_to_digests(admin_app, make_db_c
     with (
         patch_admin_settings() as mock_settings,
         patch("app.routers.admin_jobs.AsyncSessionLocal", return_value=db_ctx),
-        patch("app.routers.admin_jobs.sync_fienta_organizers", mocks["app.routers.admin_jobs.sync_fienta_organizers"]),
-        patch("app.routers.admin_jobs.ingest_all_enabled", mocks["app.routers.admin_jobs.ingest_all_enabled"]),
-        patch("app.routers.admin_jobs.dedup_pass_drain_now", mocks["app.routers.admin_jobs.dedup_pass_drain_now"]),
-        patch("app.routers.admin_jobs.classify_pending_drain_now", mocks["app.routers.admin_jobs.classify_pending_drain_now"]),
-        patch("app.routers.admin_jobs.publish_pending_job", mocks["app.routers.admin_jobs.publish_pending_job"]),
-        patch("app.routers.admin_jobs.build_daily_feeds", mocks["app.routers.admin_jobs.build_daily_feeds"]),
-        patch("app.routers.admin_jobs.send_daily_digests", mocks["app.routers.admin_jobs.send_daily_digests"]),
+        patch(
+            "app.routers.admin_jobs.sync_fienta_organizers",
+            mocks["app.routers.admin_jobs.sync_fienta_organizers"],
+        ),
+        patch(
+            "app.routers.admin_jobs.ingest_all_enabled",
+            mocks["app.routers.admin_jobs.ingest_all_enabled"],
+        ),
+        patch(
+            "app.routers.admin_jobs.dedup_pass_drain_now",
+            mocks["app.routers.admin_jobs.dedup_pass_drain_now"],
+        ),
+        patch(
+            "app.routers.admin_jobs.classify_pending_drain_now",
+            mocks["app.routers.admin_jobs.classify_pending_drain_now"],
+        ),
+        patch(
+            "app.routers.admin_jobs.publish_pending_job",
+            mocks["app.routers.admin_jobs.publish_pending_job"],
+        ),
+        patch(
+            "app.routers.admin_jobs.build_daily_feeds",
+            mocks["app.routers.admin_jobs.build_daily_feeds"],
+        ),
+        patch(
+            "app.routers.admin_jobs.send_daily_digests",
+            mocks["app.routers.admin_jobs.send_daily_digests"],
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -607,7 +705,9 @@ async def test_pipeline_run_stops_on_ingest_failure(admin_app, make_db_ctx, mock
         ),
         patch("app.routers.admin_jobs.ingest_all_enabled", mock_ingest),
         patch("app.routers.admin_jobs.dedup_pass_drain_now", mock_dedup),
-        patch("app.routers.admin_jobs.classify_pending_drain_now", new_callable=AsyncMock),
+        patch(
+            "app.routers.admin_jobs.classify_pending_drain_now", new_callable=AsyncMock
+        ),
         patch("app.routers.admin_jobs.publish_pending_job", new_callable=AsyncMock),
         patch("app.routers.admin_jobs.build_daily_feeds", new_callable=AsyncMock),
         patch("app.routers.admin_jobs.send_daily_digests", new_callable=AsyncMock),
@@ -646,7 +746,9 @@ async def test_pipeline_run_stops_on_sync_failure(admin_app, make_db_ctx, mock_d
         ),
         patch("app.routers.admin_jobs.ingest_all_enabled", mock_ingest),
         patch("app.routers.admin_jobs.dedup_pass_drain_now", new_callable=AsyncMock),
-        patch("app.routers.admin_jobs.classify_pending_drain_now", new_callable=AsyncMock),
+        patch(
+            "app.routers.admin_jobs.classify_pending_drain_now", new_callable=AsyncMock
+        ),
         patch("app.routers.admin_jobs.publish_pending_job", new_callable=AsyncMock),
         patch("app.routers.admin_jobs.build_daily_feeds", new_callable=AsyncMock),
         patch("app.routers.admin_jobs.send_daily_digests", new_callable=AsyncMock),

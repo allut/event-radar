@@ -19,7 +19,9 @@ from tests.promotions.conftest import NOW, at_tallinn, d
 async def unpaid(db, make, start=10, end=14, **event_kw):
     org = await make.organizer()
     ev = await make.event(submitted_by=org, **event_kw)
-    promo = await grant_promotion(db, ev, GrantRequest(d(start), d(end), "Acme OÜ", "12345678"), NOW)
+    promo = await grant_promotion(
+        db, ev, GrantRequest(d(start), d(end), "Acme OÜ", "12345678"), NOW
+    )
     return ev, promo
 
 
@@ -43,7 +45,9 @@ async def codes_of(coro) -> list[str]:
 
 @pytest.mark.asyncio
 async def test_mark_paid_sets_paid_and_takes_a_snapshot(db, make) -> None:
-    ev, promo = await unpaid(db, make, image_url="https://img.example/a.jpg", venue_name="Hall A")
+    ev, promo = await unpaid(
+        db, make, image_url="https://img.example/a.jpg", venue_name="Hall A"
+    )
     ev.title_localized = {"et": "Etendus", "en": "Show", "ru": "Шоу"}
     ev.description_orig = "x" * 500
     await db.flush()
@@ -87,7 +91,9 @@ async def test_mark_paid_allowed_until_tallinn_midnight_before_start(db, make) -
 async def test_mark_paid_refused_from_start_date_midnight(db, make) -> None:
     _, promo = await unpaid(db, make, start=10, end=14)
     midnight = at_tallinn(2090, 1, 10, 0, 0, 0)
-    assert await codes_of(mark_paid(db, promo.id, midnight)) == [PROMOTION_ERROR_ALREADY_STARTED]
+    assert await codes_of(mark_paid(db, promo.id, midnight)) == [
+        PROMOTION_ERROR_ALREADY_STARTED
+    ]
     assert promo.status == PROMOTION_STATUS_UNPAID
     assert await snapshots(db, promo) == []
 
@@ -96,7 +102,9 @@ async def test_mark_paid_refused_from_start_date_midnight(db, make) -> None:
 async def test_mark_paid_only_from_unpaid(db, make) -> None:
     _, promo = await unpaid(db, make)
     await mark_paid(db, promo.id, NOW)
-    assert await codes_of(mark_paid(db, promo.id, NOW)) == [PROMOTION_ERROR_INVALID_TRANSITION]
+    assert await codes_of(mark_paid(db, promo.id, NOW)) == [
+        PROMOTION_ERROR_INVALID_TRANSITION
+    ]
 
 
 @pytest.mark.asyncio
@@ -104,7 +112,9 @@ async def test_mark_paid_refused_while_a_card_checkout_is_open(db, make) -> None
     _, promo = await unpaid(db, make)
     promo.stripe_checkout_session_id = "cs_test_open"
     await db.flush()
-    assert await codes_of(mark_paid(db, promo.id, NOW)) == [PROMOTION_ERROR_INVALID_TRANSITION]
+    assert await codes_of(mark_paid(db, promo.id, NOW)) == [
+        PROMOTION_ERROR_INVALID_TRANSITION
+    ]
 
 
 @pytest.mark.asyncio
@@ -114,7 +124,14 @@ async def test_complimentary_grant_takes_a_grant_snapshot(db, make) -> None:
     promo = await grant_promotion(
         db,
         ev,
-        GrantRequest(d(10), d(14), "Acme OÜ", "12345678", is_complimentary=True, complimentary_note="pilot"),
+        GrantRequest(
+            d(10),
+            d(14),
+            "Acme OÜ",
+            "12345678",
+            is_complimentary=True,
+            complimentary_note="pilot",
+        ),
         NOW,
     )
     (snap,) = await snapshots(db, promo)

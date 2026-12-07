@@ -48,7 +48,10 @@ def _venue_compatible(a: str | None, b: str | None) -> bool:
     """Fuzzy venue match on already-lowercased names; unknown is compatible."""
     if a is None or b is None:
         return True
-    return token_set_ratio(a, b, score_cutoff=VENUE_RATIO_THRESHOLD) >= VENUE_RATIO_THRESHOLD
+    return (
+        token_set_ratio(a, b, score_cutoff=VENUE_RATIO_THRESHOLD)
+        >= VENUE_RATIO_THRESHOLD
+    )
 
 
 # event id -> (lowercased title, lowercased venue name or None)

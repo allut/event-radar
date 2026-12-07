@@ -113,9 +113,9 @@ async def flush(db: AsyncSession) -> dict:
         return {"rows": 0}
     grouped: dict[tuple[int, date], dict[str, int]] = {}
     for (promotion_id, day, column), n in taken.items():
-        grouped.setdefault((promotion_id, day), dict.fromkeys(PROMOTION_COUNTER_COLUMNS, 0))[
-            column
-        ] += n
+        grouped.setdefault(
+            (promotion_id, day), dict.fromkeys(PROMOTION_COUNTER_COLUMNS, 0)
+        )[column] += n
     rows = [
         {"promotion_id": promotion_id, "day": day, **cols}
         for (promotion_id, day), cols in grouped.items()

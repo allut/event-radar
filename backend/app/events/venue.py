@@ -12,7 +12,9 @@ def _linked_venue(event: Event) -> Venue | None:
     return event.venue if event.venue_id is not None else None
 
 
-def _pick_locale(locale: str, base: str | None, en: str | None, ru: str | None) -> str | None:
+def _pick_locale(
+    locale: str, base: str | None, en: str | None, ru: str | None
+) -> str | None:
     """Per-locale value with fallback to the base (Estonian) value."""
     if locale == LOCALE_EN:
         return en or base

@@ -16,7 +16,16 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -172,14 +181,19 @@ class SubmitEventBody(BaseModel):
 
 
 # Edits to these re-run the Promotion restriction assessment (#612).
-_RESTRICTION_REASSESS_FIELDS = frozenset(
-    {
-        "title", "title_en", "title_ru",
-        "description", "description_en", "description_ru",
-        "important_info", "important_info_en", "important_info_ru",
-        "venue_name", "venue_id",
-    }
-)
+_RESTRICTION_REASSESS_FIELDS = frozenset({
+    "title",
+    "title_en",
+    "title_ru",
+    "description",
+    "description_en",
+    "description_ru",
+    "important_info",
+    "important_info_en",
+    "important_info_ru",
+    "venue_name",
+    "venue_id",
+})
 
 
 class PatchEventBody(BaseModel):
@@ -528,12 +542,15 @@ async def update_own_event(
         linked_venue = await db.get(Venue, event.venue_id)
     moderated_venue_name = linked_venue.name if linked_venue else event.venue_name
 
-    if apply_moderation_flags(
-        event,
-        moderated_venue_name,
-        linked_venue.name_en if linked_venue else None,
-        linked_venue.name_ru if linked_venue else None,
-    ) and event.status == EVENT_STATUS_PUBLISHED:
+    if (
+        apply_moderation_flags(
+            event,
+            moderated_venue_name,
+            linked_venue.name_en if linked_venue else None,
+            linked_venue.name_ru if linked_venue else None,
+        )
+        and event.status == EVENT_STATUS_PUBLISHED
+    ):
         event.status = EVENT_STATUS_CLASSIFIED
 
     if fields_set & _RESTRICTION_REASSESS_FIELDS:
@@ -557,9 +574,7 @@ async def delete_own_event(
         db, event, EVENT_CANCELLATION_REASON_ORGANIZER_RETRACT, REPORT_AUTO_RESOLVE_NOTE
     )
     await db.commit()
-    await send_report_resolution_emails(
-        db, event, resolved, REPORT_AUTO_RESOLVE_NOTE
-    )
+    await send_report_resolution_emails(db, event, resolved, REPORT_AUTO_RESOLVE_NOTE)
     return {"id": event.id, "status": event.status}
 
 
@@ -672,7 +687,10 @@ def _sniff_image_mime(body: bytes) -> str | None:
         if body.startswith(magic):
             return mime
     fourcc_end = WEBP_FOURCC_OFFSET + len(WEBP_FOURCC)
-    if body[:4] == WEBP_RIFF_MAGIC and body[WEBP_FOURCC_OFFSET:fourcc_end] == WEBP_FOURCC:
+    if (
+        body[:4] == WEBP_RIFF_MAGIC
+        and body[WEBP_FOURCC_OFFSET:fourcc_end] == WEBP_FOURCC
+    ):
         return MIME_IMAGE_WEBP
     return None
 

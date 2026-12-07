@@ -1,6 +1,7 @@
 """Tests for the organizer auth stack — magic-link request/verify/logout-all
 and the get_current_organizer dependency. Mirrors tests/auth/test_auth.py's
 structure and DB-mocking approach for the consumer auth stack."""
+
 import http
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -28,7 +29,11 @@ class TestOAuthStateToken:
     def test_roundtrip(self):
         token = generate_oauth_state_token("s1", "verifier1", track="organizer")
         payload = verify_oauth_state_token(token, track="organizer")
-        assert payload == {"state": "s1", "code_verifier": "verifier1", "track": "organizer"}
+        assert payload == {
+            "state": "s1",
+            "code_verifier": "verifier1",
+            "track": "organizer",
+        }
 
     def test_wrong_track_rejected(self):
         """A state token minted for one track must never verify against the
@@ -161,9 +166,14 @@ class TestRequestOrganizerMagicLink:
 
 class TestVerifyOrganizerMagicLink:
     @pytest.mark.asyncio
-    async def test_valid_token_sets_organizer_session_cookie(self, mock_db, make_request):
+    async def test_valid_token_sets_organizer_session_cookie(
+        self, mock_db, make_request
+    ):
         from fastapi import Response
-        from app.routers.organizer_auth import VerifyTokenBody, verify_organizer_magic_link
+        from app.routers.organizer_auth import (
+            VerifyTokenBody,
+            verify_organizer_magic_link,
+        )
 
         token, _, _ = generate_organizer_magic_token(3)
         mock_db.execute = mock_execute_returning((3, None))
@@ -187,7 +197,9 @@ class TestVerifyOrganizerMagicLink:
         assert result["organizer"]["id"] == 3
 
         set_cookie = response.headers["set-cookie"]
-        assert_hardened_cookie(set_cookie, name="organizer_session", path="/api/organizer")
+        assert_hardened_cookie(
+            set_cookie, name="organizer_session", path="/api/organizer"
+        )
         cookie_value = set_cookie.split("organizer_session=", 1)[1].split(";", 1)[0]
         assert verify_organizer_session_token(cookie_value) == (3, 1)
 
@@ -196,7 +208,10 @@ class TestVerifyOrganizerMagicLink:
         """Single-use: the atomic UPDATE finds no matching row the second time
         (used_at already set), so a token replay is rejected."""
         from fastapi import HTTPException, Response
-        from app.routers.organizer_auth import VerifyTokenBody, verify_organizer_magic_link
+        from app.routers.organizer_auth import (
+            VerifyTokenBody,
+            verify_organizer_magic_link,
+        )
 
         token, _, _ = generate_organizer_magic_token(3)
         mock_db.execute = mock_execute_returning(None)
@@ -213,7 +228,10 @@ class TestVerifyOrganizerMagicLink:
     @pytest.mark.asyncio
     async def test_bad_signature_raises_400(self, mock_db, make_request):
         from fastapi import HTTPException, Response
-        from app.routers.organizer_auth import VerifyTokenBody, verify_organizer_magic_link
+        from app.routers.organizer_auth import (
+            VerifyTokenBody,
+            verify_organizer_magic_link,
+        )
 
         with pytest.raises(HTTPException) as exc_info:
             await verify_organizer_magic_link(
@@ -227,7 +245,9 @@ class TestVerifyOrganizerMagicLink:
 
 class TestGetCurrentOrganizer:
     @pytest.mark.asyncio
-    async def test_valid_session_cookie_returns_organizer(self, mock_db, make_organizer):
+    async def test_valid_session_cookie_returns_organizer(
+        self, mock_db, make_organizer
+    ):
         from app.auth.dependencies import get_current_organizer
 
         organizer = make_organizer(organizer_id=7)
@@ -373,7 +393,9 @@ GOOGLE_IDENTITY_NON_AUTHORITATIVE = {
 
 class TestApplyGoogleLinkingGate:
     @pytest.mark.asyncio
-    async def test_existing_identity_returns_existing_login(self, mock_db, make_organizer):
+    async def test_existing_identity_returns_existing_login(
+        self, mock_db, make_organizer
+    ):
         from app.routers.organizer_auth import _apply_google_linking_gate
 
         identity_row = MagicMock(organizer_id=7)
@@ -390,7 +412,9 @@ class TestApplyGoogleLinkingGate:
         mock_db.add.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_no_identity_no_organizer_authoritative_creates_new_account(self, mock_db):
+    async def test_no_identity_no_organizer_authoritative_creates_new_account(
+        self, mock_db
+    ):
         from app.routers.organizer_auth import _apply_google_linking_gate
 
         mock_db.scalar = AsyncMock(side_effect=[None, None])
@@ -431,7 +455,9 @@ class TestApplyGoogleLinkingGate:
         mock_db.get = AsyncMock(return_value=organizer)
         mock_db.add = MagicMock()
         mock_db.flush = AsyncMock()
-        mock_db.commit = AsyncMock(side_effect=IntegrityError("stmt", {}, Exception("dup")))
+        mock_db.commit = AsyncMock(
+            side_effect=IntegrityError("stmt", {}, Exception("dup"))
+        )
         mock_db.rollback = AsyncMock()
 
         outcome, result_organizer = await _apply_google_linking_gate(
@@ -476,7 +502,8 @@ class TestApplyGoogleLinkingGate:
         mock_db.commit = AsyncMock()
 
         with patch(
-            "app.routers.organizer_auth.send_google_link_confirmation", new_callable=AsyncMock
+            "app.routers.organizer_auth.send_google_link_confirmation",
+            new_callable=AsyncMock,
         ) as mock_send:
             outcome, organizer = await _apply_google_linking_gate(
                 mock_db, GOOGLE_IDENTITY_NON_AUTHORITATIVE
@@ -505,7 +532,8 @@ class TestApplyGoogleLinkingGate:
         mock_db.commit = AsyncMock()
 
         with patch(
-            "app.routers.organizer_auth.send_google_link_confirmation", new_callable=AsyncMock
+            "app.routers.organizer_auth.send_google_link_confirmation",
+            new_callable=AsyncMock,
         ) as mock_send:
             outcome, organizer = await _apply_google_linking_gate(
                 mock_db, GOOGLE_IDENTITY_NON_AUTHORITATIVE
@@ -531,7 +559,9 @@ class TestGoogleSigninStart:
         assert exc_info.value.status_code == http.HTTPStatus.NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_redirects_to_google_and_sets_state_cookie(self, monkeypatch, make_request):
+    async def test_redirects_to_google_and_sets_state_cookie(
+        self, monkeypatch, make_request
+    ):
         from app.config import settings
         from app.routers.organizer_auth import start_organizer_google_signin
 
@@ -581,7 +611,9 @@ class TestGoogleSigninCallback:
         assert exc_info.value.status_code == http.HTTPStatus.NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_google_denied_redirects_with_error(self, monkeypatch, make_request, mock_db):
+    async def test_google_denied_redirects_with_error(
+        self, monkeypatch, make_request, mock_db
+    ):
         self._enable(monkeypatch)
         from app.routers.organizer_auth import organizer_google_callback
 
@@ -698,7 +730,11 @@ class TestGoogleSigninCallback:
             )
         assert response.status_code == http.HTTPStatus.FOUND
         assert "google_error=token_exchange_failed" in response.headers["location"]
-        degraded = [r for r in caplog.records if getattr(r, "event", None) == "google_signin_degraded"]
+        degraded = [
+            r
+            for r in caplog.records
+            if getattr(r, "event", None) == "google_signin_degraded"
+        ]
         assert [r.track for r in degraded] == ["organizer"]
 
     @pytest.mark.asyncio
@@ -711,12 +747,15 @@ class TestGoogleSigninCallback:
         from app.routers.organizer_auth import organizer_google_callback
 
         cookie = generate_oauth_state_token("s1", "v1", track="organizer")
-        with patch(
-            "app.routers.organizer_auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.organizer_auth.verify_google_id_token",
-            side_effect=pyjwt.InvalidTokenError("bad token"),
+        with (
+            patch(
+                "app.routers.organizer_auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.organizer_auth.verify_google_id_token",
+                side_effect=pyjwt.InvalidTokenError("bad token"),
+            ),
         ):
             response = await organizer_google_callback(
                 make_request(path="/organizer/auth/google/callback"),
@@ -738,12 +777,15 @@ class TestGoogleSigninCallback:
         from app.routers.organizer_auth import organizer_google_callback
 
         cookie = generate_oauth_state_token("s1", "v1", track="organizer")
-        with patch(
-            "app.routers.organizer_auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.organizer_auth.verify_google_id_token",
-            side_effect=pyjwt.PyJWKClientError("network"),
+        with (
+            patch(
+                "app.routers.organizer_auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.organizer_auth.verify_google_id_token",
+                side_effect=pyjwt.PyJWKClientError("network"),
+            ),
         ):
             response = await organizer_google_callback(
                 make_request(path="/organizer/auth/google/callback"),
@@ -764,15 +806,19 @@ class TestGoogleSigninCallback:
 
         cookie = generate_oauth_state_token("s1", "v1", track="organizer")
         organizer = make_organizer(organizer_id=7)
-        with patch(
-            "app.routers.organizer_auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.organizer_auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
-        ), patch(
-            "app.routers.organizer_auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("existing_login", organizer)),
+        with (
+            patch(
+                "app.routers.organizer_auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.organizer_auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.organizer_auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("existing_login", organizer)),
+            ),
         ):
             response = await organizer_google_callback(
                 make_request(path="/organizer/auth/google/callback"),
@@ -790,9 +836,7 @@ class TestGoogleSigninCallback:
         )
         cookies = _set_cookie_headers(response)
         assert any("organizer_session=" in c and "HttpOnly" in c for c in cookies)
-        assert any(
-            "organizer_oauth_state=" in c and "Max-Age=0" in c for c in cookies
-        )
+        assert any("organizer_oauth_state=" in c and "Max-Age=0" in c for c in cookies)
 
     @pytest.mark.asyncio
     async def test_confirmation_sent_redirects_to_login_without_session(
@@ -802,15 +846,19 @@ class TestGoogleSigninCallback:
         from app.routers.organizer_auth import organizer_google_callback
 
         cookie = generate_oauth_state_token("s1", "v1", track="organizer")
-        with patch(
-            "app.routers.organizer_auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.organizer_auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_NON_AUTHORITATIVE,
-        ), patch(
-            "app.routers.organizer_auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("confirmation_sent", None)),
+        with (
+            patch(
+                "app.routers.organizer_auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.organizer_auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_NON_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.organizer_auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("confirmation_sent", None)),
+            ),
         ):
             response = await organizer_google_callback(
                 make_request(path="/organizer/auth/google/callback"),
@@ -854,7 +902,10 @@ class TestGoogleLinkHardening:
     ):
         from fastapi import Response
         from app.auth.tokens import generate_google_link_binding_token
-        from app.routers.organizer_auth import VerifyTokenBody, verify_organizer_magic_link
+        from app.routers.organizer_auth import (
+            VerifyTokenBody,
+            verify_organizer_magic_link,
+        )
 
         token, _, _ = generate_organizer_magic_token(3)
         mock_db.execute = mock_execute_returning((3, "sub-42"))
@@ -891,7 +942,10 @@ class TestGoogleLinkHardening:
     ):
         from fastapi import Response
         from app.auth.tokens import generate_google_link_binding_token
-        from app.routers.organizer_auth import VerifyTokenBody, verify_organizer_magic_link
+        from app.routers.organizer_auth import (
+            VerifyTokenBody,
+            verify_organizer_magic_link,
+        )
 
         if binding == "wrong-sub":
             binding = generate_google_link_binding_token("other-sub", "organizer")
@@ -957,15 +1011,19 @@ class TestGoogleLinkHardening:
         cookie = generate_oauth_state_token("s1", "v1", track="organizer")
 
         async def _call(identity, gate_result):
-            with patch(
-                "app.routers.organizer_auth.exchange_code_for_id_token",
-                new=AsyncMock(return_value="raw.id.token"),
-            ), patch(
-                "app.routers.organizer_auth.verify_google_id_token",
-                return_value=identity,
-            ), patch(
-                "app.routers.organizer_auth._apply_google_linking_gate",
-                new=AsyncMock(return_value=gate_result),
+            with (
+                patch(
+                    "app.routers.organizer_auth.exchange_code_for_id_token",
+                    new=AsyncMock(return_value="raw.id.token"),
+                ),
+                patch(
+                    "app.routers.organizer_auth.verify_google_id_token",
+                    return_value=identity,
+                ),
+                patch(
+                    "app.routers.organizer_auth._apply_google_linking_gate",
+                    new=AsyncMock(return_value=gate_result),
+                ),
             ):
                 return await organizer_google_callback(
                     make_request(path="/organizer/auth/google/callback"),
@@ -991,9 +1049,7 @@ class TestGoogleLinkHardening:
         assert google_link_binding_matches(value, sub="sub-2", track="organizer")
         assert not google_link_binding_matches(value, sub="sub-2", track="user")
 
-        unverified = await _call(
-            GOOGLE_IDENTITY_UNVERIFIED, ("unverified_email", None)
-        )
+        unverified = await _call(GOOGLE_IDENTITY_UNVERIFIED, ("unverified_email", None))
         assert "google_error=verification_failed" in unverified.headers["location"]
 
     @pytest.mark.asyncio
@@ -1006,19 +1062,24 @@ class TestGoogleLinkHardening:
         monkeypatch.setattr(settings, "GOOGLE_SIGNIN_ORGANIZER_ENABLED", True)
         monkeypatch.setattr(settings, "FRONTEND_URL", "https://app.example.com")
         cookie = generate_oauth_state_token("s1", "v1", track="organizer")
-        with patch(
-            "app.routers.organizer_auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.organizer_auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
-        ), patch(
-            "app.routers.organizer_auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("auto_linked", _organizer_row())),
-        ), patch(
-            "app.auth.email.send_identity_linked_notice",
-            new_callable=AsyncMock,
-        ) as mock_notice:
+        with (
+            patch(
+                "app.routers.organizer_auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.organizer_auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.organizer_auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("auto_linked", _organizer_row())),
+            ),
+            patch(
+                "app.auth.email.send_identity_linked_notice",
+                new_callable=AsyncMock,
+            ) as mock_notice,
+        ):
             await organizer_google_callback(
                 make_request(path="/organizer/auth/google/callback"),
                 code="c",

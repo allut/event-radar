@@ -26,7 +26,9 @@ from app.models.ingestion import Source
 from app.models.events import EventSource
 
 
-def _source(slug: str, id_: int, kind: str = SOURCE_KIND_API, config: dict | None = None) -> Source:
+def _source(
+    slug: str, id_: int, kind: str = SOURCE_KIND_API, config: dict | None = None
+) -> Source:
     return Source(id=id_, slug=slug, kind=kind, config=config or {}, enabled=True)
 
 
@@ -46,11 +48,15 @@ class TestFientaBackfill:
         #411 fix) resolves a claimable event_sources row's publisher_id — not
         a replay of raw_events.payload history."""
         fienta = _source(SOURCE_SLUG_FIENTA, id_=1, config={"organizer_ids": [42]})
-        claimable = EventSource(event_id=10, source_id=1, external_id="100", publisher_id=None)
+        claimable = EventSource(
+            event_id=10, source_id=1, external_id="100", publisher_id=None
+        )
 
         mock_db.scalars.side_effect = [
             MagicMock(all=MagicMock(return_value=[fienta])),  # sources lookup
-            MagicMock(all=MagicMock(return_value=[claimable])),  # claimable event_sources
+            MagicMock(
+                all=MagicMock(return_value=[claimable])
+            ),  # claimable event_sources
         ]
         mock_db.execute.return_value.all.return_value = [("42", 7)]  # publisher lookup
 
@@ -76,7 +82,9 @@ class TestFientaBackfill:
         """A raw_events organizer_id stamp resolves the row in SQL; the live
         organizer crawl never fires when nothing is left unresolved."""
         fienta = _source(SOURCE_SLUG_FIENTA, id_=1, config={"organizer_ids": [42]})
-        claimable = EventSource(event_id=10, source_id=1, external_id="100", publisher_id=None)
+        claimable = EventSource(
+            event_id=10, source_id=1, external_id="100", publisher_id=None
+        )
         mock_db.scalars.side_effect = [
             MagicMock(all=MagicMock(return_value=[fienta])),
             MagicMock(all=MagicMock(return_value=[claimable])),
@@ -125,7 +133,9 @@ class TestFientaBackfill:
         (e.g. the organizer since removed it) is left publisher_id=None,
         not counted as updated."""
         fienta = _source(SOURCE_SLUG_FIENTA, id_=1, config={"organizer_ids": [42]})
-        claimable = EventSource(event_id=10, source_id=1, external_id="gone", publisher_id=None)
+        claimable = EventSource(
+            event_id=10, source_id=1, external_id="gone", publisher_id=None
+        )
 
         mock_db.scalars.side_effect = [
             MagicMock(all=MagicMock(return_value=[fienta])),
@@ -267,7 +277,9 @@ class TestConstantPublisherBackfill:
     async def test_zero_when_no_seeded_publisher(self, mock_db):
         """seed_publishers() hasn't run yet for this source — skip rather
         than guess a publisher_id."""
-        ech = _source(SOURCE_SLUG_ESTONIA_CONCERT_HALL, id_=3, kind=SOURCE_KIND_HTML_SCRAPE)
+        ech = _source(
+            SOURCE_SLUG_ESTONIA_CONCERT_HALL, id_=3, kind=SOURCE_KIND_HTML_SCRAPE
+        )
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[ech]))
         mock_db.execute.return_value.all.return_value = []  # no seeded Publisher row
 

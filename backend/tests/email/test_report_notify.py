@@ -25,10 +25,16 @@ async def test_no_api_key_logs_and_skips_send(patch_client, monkeypatch, make_ev
 @pytest.mark.asyncio
 async def test_success_posts_expected_content(patch_client, monkeypatch, make_event):
     monkeypatch.setattr(report_notify.settings, "RESEND_API_KEY", "re_key")
-    monkeypatch.setattr(report_notify.settings, "RESEND_FROM_ADDRESS", "noreply@radar.example")
-    monkeypatch.setattr(report_notify.settings, "CONTACT_TO_ADDRESS", "owner@radar.example")
+    monkeypatch.setattr(
+        report_notify.settings, "RESEND_FROM_ADDRESS", "noreply@radar.example"
+    )
+    monkeypatch.setattr(
+        report_notify.settings, "CONTACT_TO_ADDRESS", "owner@radar.example"
+    )
     monkeypatch.setattr(report_notify.settings, "FRONTEND_URL", "https://radar.example")
-    monkeypatch.setattr(report_notify.settings, "BACKEND_URL", "https://api.radar.example")
+    monkeypatch.setattr(
+        report_notify.settings, "BACKEND_URL", "https://api.radar.example"
+    )
 
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)

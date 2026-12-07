@@ -27,8 +27,17 @@ class TestComputePreferredTaxonomy:
 
     def test_union_across_personas_above_threshold(self):
         weights = [
-            (1.0, {"categories": {"music": 0.9, "cinema": 0.2}, "vibes": {"trendy": 0.8}}),
-            (0.4, {"categories": {"theater": 0.6}, "vibes": {"trendy": 0.1, "indie": 0.7}}),
+            (
+                1.0,
+                {"categories": {"music": 0.9, "cinema": 0.2}, "vibes": {"trendy": 0.8}},
+            ),
+            (
+                0.4,
+                {
+                    "categories": {"theater": 0.6},
+                    "vibes": {"trendy": 0.1, "indie": 0.7},
+                },
+            ),
         ]
         categories, vibes = compute_preferred_taxonomy(weights)
         assert categories == ["music", "theater"]
@@ -68,7 +77,12 @@ class TestSerializeEventVenueResolution:
             lng=24.74,
         )
         event = make_event(
-            venue_id=1, venue=venue, venue_name=None, venue_address=None, lat=None, lng=None
+            venue_id=1,
+            venue=venue,
+            venue_name=None,
+            venue_address=None,
+            lat=None,
+            lng=None,
         )
         result = serialize_event(event)
         assert result["venue_name"] == "Telliskivi Creative City"

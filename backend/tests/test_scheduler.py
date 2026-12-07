@@ -92,9 +92,7 @@ def test_full_schedule_wired_when_enabled():
         mock_scheduler = MagicMock()
         mock_cls.return_value = mock_scheduler
         start_scheduler()
-    job_ids = {
-        call.kwargs["id"] for call in mock_scheduler.add_job.call_args_list
-    }
+    job_ids = {call.kwargs["id"] for call in mock_scheduler.add_job.call_args_list}
     assert job_ids == _KNOWN_JOB_IDS
 
 

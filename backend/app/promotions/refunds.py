@@ -20,7 +20,10 @@ def used_through(promotion: Promotion, today: date) -> date:
     """The last window day that counts as used: today while live (the day is
     already running), the day it was ended for an early end, and the day
     before the start while scheduled."""
-    if promotion.status == PROMOTION_STATUS_ENDED_EARLY and promotion.ended_at is not None:
+    if (
+        promotion.status == PROMOTION_STATUS_ENDED_EARLY
+        and promotion.ended_at is not None
+    ):
         ended_day = promotion.ended_at.astimezone(TALLINN_TZ).date()
         return min(max(ended_day, promotion.start_date), promotion.end_date)
     last = min(today, promotion.end_date)
@@ -46,7 +49,8 @@ def refund_prefill(
     paused = sum(
         1
         for day, row in stored.items()
-        if promotion.start_date <= day <= through and row.gate_outcome == PROMOTION_GATE_OUTCOME_PAUSED
+        if promotion.start_date <= day <= through
+        and row.gate_outcome == PROMOTION_GATE_OUTCOME_PAUSED
     )
     days = max(window_days(promotion.start_date, promotion.end_date), 1)
     suggested = int(
@@ -54,7 +58,9 @@ def refund_prefill(
     )
     per_day = int((Decimal(gross) / days).quantize(Decimal(1), ROUND_HALF_UP))
     return {
-        "mode": "stripe" if promotion.invoice_source == PROMOTION_INVOICE_SOURCE_STRIPE else "manual",
+        "mode": "stripe"
+        if promotion.invoice_source == PROMOTION_INVOICE_SOURCE_STRIPE
+        else "manual",
         "unused_days": unused,
         "paused_days": paused,
         "gross_per_day_cents": per_day,

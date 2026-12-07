@@ -43,7 +43,12 @@ def test_grant_sets_flag_version_and_logs(mock_db) -> None:
     assert user.email_ad_consent is True
     assert user.email_ad_consent_version == EMAIL_AD_CONSENT_WORDING_VERSION
     (row,) = _logged(mock_db)
-    assert (row.user_id, row.granted, row.source, row.locale) == (7, True, "settings", "et")
+    assert (row.user_id, row.granted, row.source, row.locale) == (
+        7,
+        True,
+        "settings",
+        "et",
+    )
     assert row.wording_version == EMAIL_AD_CONSENT_WORDING_VERSION
 
 

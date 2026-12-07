@@ -161,9 +161,10 @@ class TestFoldLegacyCategory:
         }
 
     def test_explicit_categories_win(self):
-        assert fold_legacy_category({"category": "music", "categories": ["family"]}) == {
-            "categories": ["family"]
-        }
+        assert fold_legacy_category({
+            "category": "music",
+            "categories": ["family"],
+        }) == {"categories": ["family"]}
 
     def test_null_legacy_dropped(self):
         assert fold_legacy_category({"category": None}) == {}
@@ -227,7 +228,9 @@ class TestOrganizerSharedHelpers:
         )
         assert result == {"et": "et", "en": "<B>X</B>", "ru": "<i>kept</i>"}
 
-    def test_apply_price_edit_fills_default_currency_for_price_only_patch(self, make_event):
+    def test_apply_price_edit_fills_default_currency_for_price_only_patch(
+        self, make_event
+    ):
         from types import SimpleNamespace
 
         from app._generated.shared_constants import DEFAULT_CURRENCY
@@ -265,7 +268,10 @@ class TestOrganizerSharedHelpers:
         event = make_event(title="Nice concert")
         event.is_explicit = False
         event.is_non_event = False
-        with patch("app.routers.utils.organizer_content.content_flags", return_value=(True, False)):
+        with patch(
+            "app.routers.utils.organizer_content.content_flags",
+            return_value=(True, False),
+        ):
             assert apply_moderation_flags(event, "Hall", "extra") is True
 
         assert event.is_explicit is True

@@ -77,7 +77,10 @@ class GateResult:
 
 
 def is_bot_user_agent(user_agent: str | None) -> bool:
-    return bool(user_agent) and PROMOTION_BOT_USER_AGENT_RE.search(user_agent or "") is not None
+    return (
+        bool(user_agent)
+        and PROMOTION_BOT_USER_AGENT_RE.search(user_agent or "") is not None
+    )
 
 
 def gate_closed_reason(user_agent: str | None) -> str | None:
@@ -123,7 +126,9 @@ async def evaluate_gate(
     events = {
         e.id: e
         for e in (
-            await db.scalars(select_events_with_classification().where(Event.id.in_(event_ids)))
+            await db.scalars(
+                select_events_with_classification().where(Event.id.in_(event_ids))
+            )
         ).all()
     }
     flag_rows = (
@@ -278,10 +283,17 @@ async def viewer_excluded_promotions(
             .join(Event, Event.id == UserEventFeedback.event_id)
             .where(
                 UserEventFeedback.user_id.in_(list(user_ids)),
-                UserEventFeedback.signal.in_((SIGNAL_LIKE, SIGNAL_DISLIKE, SIGNAL_BOOKMARK)),
+                UserEventFeedback.signal.in_((
+                    SIGNAL_LIKE,
+                    SIGNAL_DISLIKE,
+                    SIGNAL_BOOKMARK,
+                )),
                 or_(
                     UserEventFeedback.event_id.in_(event_ids),
-                    and_(UserEventFeedback.signal == SIGNAL_DISLIKE, group_col.in_(groups)),
+                    and_(
+                        UserEventFeedback.signal == SIGNAL_DISLIKE,
+                        group_col.in_(groups),
+                    ),
                 ),
             )
         )
@@ -289,7 +301,8 @@ async def viewer_excluded_promotions(
     reports = (
         await db.execute(
             select(EventReport.user_id, EventReport.event_id).where(
-                EventReport.user_id.in_(list(user_ids)), EventReport.event_id.in_(event_ids)
+                EventReport.user_id.in_(list(user_ids)),
+                EventReport.event_id.in_(event_ids),
             )
         )
     ).all()

@@ -46,11 +46,14 @@ def google_signin_degraded_extra(track: str) -> dict[str, str]:
     or JWKS fetch), not on the caller: shared by both sign-in tracks' routers."""
     return {"event": LOG_EVENT_GOOGLE_SIGNIN_DEGRADED, "track": track}
 
+
 # Cached process-wide (module-level singleton) — PyJWKClient's own
 # cache_jwk_set keeps the fetched keys for its lifespan; recreating the
 # client per call would defeat that cache.
 _jwks_client = PyJWKClient(
-    GOOGLE_OAUTH_JWKS_URL, cache_jwk_set=True, lifespan=GOOGLE_JWKS_CACHE_LIFESPAN_SECONDS
+    GOOGLE_OAUTH_JWKS_URL,
+    cache_jwk_set=True,
+    lifespan=GOOGLE_JWKS_CACHE_LIFESPAN_SECONDS,
 )
 
 
@@ -75,7 +78,9 @@ def generate_state() -> str:
     return secrets.token_urlsafe(OAUTH_PKCE_TOKEN_BYTES)
 
 
-def build_authorization_url(*, state: str, code_challenge: str, redirect_uri: str) -> str:
+def build_authorization_url(
+    *, state: str, code_challenge: str, redirect_uri: str
+) -> str:
     params = {
         "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
         "redirect_uri": redirect_uri,

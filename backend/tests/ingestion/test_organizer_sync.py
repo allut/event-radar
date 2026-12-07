@@ -61,14 +61,12 @@ async def test_newly_stale_organizer_records_stale_since(mock_db):
 @pytest.mark.asyncio
 async def test_revived_organizer_clears_stale_since(mock_db):
     since = datetime.now(tz=TALLINN_TZ).isoformat()
-    source = _source(
-        {
-            "organizer_ids": [42],
-            "organizer_names": {"42": "Org"},
-            "stale_since": {"42": since},
-            "stale_organizer_ids": [42],
-        }
-    )
+    source = _source({
+        "organizer_ids": [42],
+        "organizer_names": {"42": "Org"},
+        "stale_since": {"42": since},
+        "stale_organizer_ids": [42],
+    })
     mock_db.scalar.return_value = source
 
     with patch(
@@ -88,14 +86,12 @@ async def test_retirement_after_grace_period(mock_db):
     long_ago = (
         datetime.now(tz=TALLINN_TZ) - timedelta(days=STALE_ORGANIZER_RETIRE_DAYS + 1)
     ).isoformat()
-    source = _source(
-        {
-            "organizer_ids": [42],
-            "organizer_names": {"42": "Long Dead Org"},
-            "stale_since": {"42": long_ago},
-            "stale_organizer_ids": [42],
-        }
-    )
+    source = _source({
+        "organizer_ids": [42],
+        "organizer_names": {"42": "Long Dead Org"},
+        "stale_since": {"42": long_ago},
+        "stale_organizer_ids": [42],
+    })
     mock_db.scalar.return_value = source
 
     with patch(
@@ -115,14 +111,12 @@ async def test_retirement_after_grace_period(mock_db):
 @pytest.mark.asyncio
 async def test_http_error_preserves_prior_stale_since(mock_db):
     since = datetime.now(tz=TALLINN_TZ).isoformat()
-    source = _source(
-        {
-            "organizer_ids": [42],
-            "organizer_names": {"42": "Org"},
-            "stale_since": {"42": since},
-            "stale_organizer_ids": [42],
-        }
-    )
+    source = _source({
+        "organizer_ids": [42],
+        "organizer_names": {"42": "Org"},
+        "stale_since": {"42": since},
+        "stale_organizer_ids": [42],
+    })
     mock_db.scalar.return_value = source
 
     with patch(
@@ -139,13 +133,11 @@ async def test_http_error_preserves_prior_stale_since(mock_db):
 
 @pytest.mark.asyncio
 async def test_discovery_revives_retired_organizer(mock_db):
-    source = _source(
-        {
-            "organizer_ids": [],
-            "organizer_names": {},
-            "retired_organizer_ids": [99],
-        }
-    )
+    source = _source({
+        "organizer_ids": [],
+        "organizer_names": {},
+        "retired_organizer_ids": [99],
+    })
     mock_db.scalar.return_value = source
 
     discovery_events = [{"organizer_id": 99, "organizer_name": "Reborn Org"}] * 5
@@ -293,7 +285,9 @@ async def test_discovery_no_warning_when_all_pages_read(mock_db, caplog):
 
 def _added_publishers(mock_db) -> list[Publisher]:
     return [
-        c.args[0] for c in mock_db.add.call_args_list if isinstance(c.args[0], Publisher)
+        c.args[0]
+        for c in mock_db.add.call_args_list
+        if isinstance(c.args[0], Publisher)
     ]
 
 
@@ -325,14 +319,12 @@ async def test_publisher_mirrored_as_retired(mock_db):
     long_ago = (
         datetime.now(tz=TALLINN_TZ) - timedelta(days=STALE_ORGANIZER_RETIRE_DAYS + 1)
     ).isoformat()
-    source = _source(
-        {
-            "organizer_ids": [42],
-            "organizer_names": {"42": "Long Dead Org"},
-            "stale_since": {"42": long_ago},
-            "stale_organizer_ids": [42],
-        }
-    )
+    source = _source({
+        "organizer_ids": [42],
+        "organizer_names": {"42": "Long Dead Org"},
+        "stale_since": {"42": long_ago},
+        "stale_organizer_ids": [42],
+    })
     source.id = 7
     mock_db.scalar.return_value = source
 
@@ -402,7 +394,9 @@ async def test_write_retried_once_on_invalidated_connection(mock_db):
 
     source = _source({"organizer_ids": [42], "organizer_names": {"42": "Org"}})
     mock_db.scalar.return_value = source
-    dropped = DBAPIError("UPDATE", {}, Exception("server closed"), connection_invalidated=True)
+    dropped = DBAPIError(
+        "UPDATE", {}, Exception("server closed"), connection_invalidated=True
+    )
     mock_db.flush.side_effect = [dropped, None]
 
     with patch(
@@ -439,9 +433,11 @@ async def test_non_connection_db_error_not_retried(mock_db):
 @pytest.mark.asyncio
 async def test_write_preserves_concurrent_config_keys(mock_db):
     first = _source({"organizer_ids": [42], "organizer_names": {"42": "Org"}})
-    fresh = _source(
-        {"organizer_ids": [42], "organizer_names": {"42": "Org"}, "admin_note": "keep"}
-    )
+    fresh = _source({
+        "organizer_ids": [42],
+        "organizer_names": {"42": "Org"},
+        "admin_note": "keep",
+    })
     mock_db.scalar.side_effect = [first, fresh]
 
     with patch(

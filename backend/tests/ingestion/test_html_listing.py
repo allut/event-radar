@@ -1,4 +1,5 @@
 """Tests for HtmlListingAdapter base + Piletilevi/Kumu/EstoniaConcertHall."""
+
 import base64
 import json as json_module
 import logging
@@ -274,9 +275,7 @@ class TestBasePagination:
     @pytest.mark.asyncio
     async def test_ssrf_guard_valueerror_on_listing_is_a_tolerated_page_error(self):
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
-        adapter = _StubAdapter(
-            _make_source(), pages_cards=[[], [card_a]], max_pages=2
-        )
+        adapter = _StubAdapter(_make_source(), pages_cards=[[], [card_a]], max_pages=2)
 
         with patch("app.ingestion.sources.html_base.http_get") as mock_get:
             mock_get.side_effect = [ValueError("SSRF guard"), _mock_response("1")]
@@ -296,8 +295,10 @@ class TestBasePagination:
             max_pages=5,
         )
 
-        with patch("app.ingestion.sources.html_base.HTML_LISTING_MAX_DETAIL_FETCHES", 2), \
-             patch("app.ingestion.sources.html_base.http_get") as mock_get:
+        with (
+            patch("app.ingestion.sources.html_base.HTML_LISTING_MAX_DETAIL_FETCHES", 2),
+            patch("app.ingestion.sources.html_base.http_get") as mock_get,
+        ):
             mock_get.side_effect = [
                 _mock_response("0"),  # listing page 1
                 _mock_response("detail-a"),  # detail for card a
@@ -323,8 +324,10 @@ class TestBasePagination:
             max_pages=2,
         )
 
-        with patch("app.ingestion.sources.html_base.HTML_LISTING_MAX_DETAIL_FETCHES", 2), \
-             patch("app.ingestion.sources.html_base.http_get") as mock_get:
+        with (
+            patch("app.ingestion.sources.html_base.HTML_LISTING_MAX_DETAIL_FETCHES", 2),
+            patch("app.ingestion.sources.html_base.http_get") as mock_get,
+        ):
             mock_get.side_effect = [
                 _mock_response("0"),  # listing page 1 (a, b — both known)
                 _mock_response("1"),  # listing page 2 (c — new)
@@ -385,8 +388,10 @@ class TestBaseListingRequestDispatch:
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
         adapter = _PostStubAdapter(_make_source(), cards=[card_a])
 
-        with patch("app.ingestion.sources.html_base.http_post") as mock_post, \
-             patch("app.ingestion.sources.html_base.http_get") as mock_get:
+        with (
+            patch("app.ingestion.sources.html_base.http_post") as mock_post,
+            patch("app.ingestion.sources.html_base.http_get") as mock_get,
+        ):
             mock_post.return_value = _mock_response("<html></html>")
             results = await adapter.fetch_raw(_known_ids())
 
@@ -415,16 +420,14 @@ class TestBaseNormalize:
 
     def test_happy_path_builds_normalized_event(self):
         adapter = _StubAdapter(_make_source(), pages_cards=[[]])
-        result = adapter.normalize(
-            {
-                "external_id": "x",
-                "title": "X",
-                "venue": "Venue",
-                "description": "Desc",
-                "image_url": "https://example.test/img.jpg",
-                "url": "https://example.test/x",
-            }
-        )
+        result = adapter.normalize({
+            "external_id": "x",
+            "title": "X",
+            "venue": "Venue",
+            "description": "Desc",
+            "image_url": "https://example.test/img.jpg",
+            "url": "https://example.test/x",
+        })
         assert isinstance(result, NormalizedEvent)
         assert result.external_id == "x"
         assert result.venue_name == "Venue"
@@ -435,15 +438,13 @@ class TestBaseNormalize:
 
     def test_venue_address_and_coords_forwarded(self):
         adapter = _StubAdapter(_make_source(), pages_cards=[[]])
-        result = adapter.normalize(
-            {
-                "external_id": "x",
-                "title": "X",
-                "venue_address": "Some Street 1, 10146 Tallinn",
-                "lat": 59.437,
-                "lng": 24.745,
-            }
-        )
+        result = adapter.normalize({
+            "external_id": "x",
+            "title": "X",
+            "venue_address": "Some Street 1, 10146 Tallinn",
+            "lat": 59.437,
+            "lng": 24.745,
+        })
         assert isinstance(result, NormalizedEvent)
         assert result.venue_address == "Some Street 1, 10146 Tallinn"
         assert result.lat == 59.437
@@ -451,15 +452,13 @@ class TestBaseNormalize:
 
     def test_price_fields_forwarded(self):
         adapter = _StubAdapter(_make_source(), pages_cards=[[]])
-        result = adapter.normalize(
-            {
-                "external_id": "x",
-                "title": "X",
-                "price_min": 10.0,
-                "price_max": 30.0,
-                "currency": "EUR",
-            }
-        )
+        result = adapter.normalize({
+            "external_id": "x",
+            "title": "X",
+            "price_min": 10.0,
+            "price_max": 30.0,
+            "currency": "EUR",
+        })
         assert isinstance(result, NormalizedEvent)
         assert result.price_min == 10.0
         assert result.price_max == 30.0
@@ -646,8 +645,13 @@ class TestPiletileviParseCards:
         jazz = cards[0]
         assert jazz["title"] == "Jazz Night"
         assert jazz["venue"] == "Jazz Club, Tallinn"
-        assert jazz["url"] == settings.PILETILEVI_BASE_URL + "/en/tickets/AA1/jazz-night"
-        assert jazz["image_url"] == "https://www.piletilevi.ee/i/height=1009/images/aa1.jpg"
+        assert (
+            jazz["url"] == settings.PILETILEVI_BASE_URL + "/en/tickets/AA1/jazz-night"
+        )
+        assert (
+            jazz["image_url"]
+            == "https://www.piletilevi.ee/i/height=1009/images/aa1.jpg"
+        )
 
     def test_live_card_markup_has_a_venue(self):
         soup = BeautifulSoup(PILETILEVI_LIVE_CARD_HTML, "html.parser")
@@ -656,8 +660,12 @@ class TestPiletileviParseCards:
         assert card["title"] == "HC Panter vs HS Riga/Dinaburga"
 
     def test_page_where_no_card_has_a_venue_logs_warning(self, caplog):
-        dead_selector_html = PILETILEVI_LISTING_HTML.replace("card-description", "renamed")
-        with caplog.at_level(logging.WARNING, logger="app.ingestion.sources.piletilevi"):
+        dead_selector_html = PILETILEVI_LISTING_HTML.replace(
+            "card-description", "renamed"
+        )
+        with caplog.at_level(
+            logging.WARNING, logger="app.ingestion.sources.piletilevi"
+        ):
             cards = _piletilevi_adapter().parse_cards(
                 BeautifulSoup(dead_selector_html, "html.parser")
             )
@@ -670,13 +678,16 @@ class TestPiletileviParseCards:
         [
             # One venue-less card among others is a listing gap, not a dead selector.
             PILETILEVI_LISTING_HTML.replace(
-                '<div class="text-card-venue" data-cy="card-description">Rock Arena, Riga</div>', ""
+                '<div class="text-card-venue" data-cy="card-description">Rock Arena, Riga</div>',
+                "",
             ),
             PILETILEVI_EMPTY_HTML,
         ],
     )
     def test_page_with_some_venue_or_no_cards_does_not_warn(self, html, caplog):
-        with caplog.at_level(logging.WARNING, logger="app.ingestion.sources.piletilevi"):
+        with caplog.at_level(
+            logging.WARNING, logger="app.ingestion.sources.piletilevi"
+        ):
             _piletilevi_adapter().parse_cards(BeautifulSoup(html, "html.parser"))
         assert caplog.records == []
 
@@ -689,7 +700,10 @@ class TestPiletileviParseCards:
         """
         adapter = _piletilevi_adapter()
         cards = adapter.parse_cards(BeautifulSoup(html, "html.parser"))
-        assert cards[0]["image_url"] == settings.PILETILEVI_BASE_URL + "/media/img/event.jpg"
+        assert (
+            cards[0]["image_url"]
+            == settings.PILETILEVI_BASE_URL + "/media/img/event.jpg"
+        )
 
 
 class TestPiletileviNormalize:
@@ -721,7 +735,9 @@ def _serve_piletilevi(detail: str | Exception, requested: list[str] | None = Non
             requested.append(url)
         if "/tickets/all" in url:
             return _mock_response(
-                PILETILEVI_LISTING_HTML if url.endswith("page=1") else PILETILEVI_EMPTY_HTML
+                PILETILEVI_LISTING_HTML
+                if url.endswith("page=1")
+                else PILETILEVI_EMPTY_HTML
             )
         if isinstance(detail, Exception):
             raise detail
@@ -731,7 +747,9 @@ def _serve_piletilevi(detail: str | Exception, requested: list[str] | None = Non
 
 
 def _no_store_session():
-    return patch("app.ingestion.sources.piletilevi.piletilevi_store_login", return_value=None)
+    return patch(
+        "app.ingestion.sources.piletilevi.piletilevi_store_login", return_value=None
+    )
 
 
 class TestPiletileviFetchRaw:
@@ -843,7 +861,9 @@ class TestPiletileviParseDetail:
         ("card_venue", "expected"),
         [("", "Jazz Club"), ("Jazz Club, Tallinn", "Jazz Club, Tallinn")],
     )
-    async def test_jsonld_venue_name_fills_only_a_missing_venue(self, card_venue, expected):
+    async def test_jsonld_venue_name_fills_only_a_missing_venue(
+        self, card_venue, expected
+    ):
         card: dict = {"venue": card_venue}
         soup = BeautifulSoup(PILETILEVI_DETAIL_WITH_LOCATION_HTML, "html.parser")
         await _piletilevi_adapter().parse_detail(MagicMock(), soup, card)
@@ -862,9 +882,7 @@ class TestPiletileviParseDetail:
     @pytest.mark.asyncio
     async def test_important_info_section_present_is_captured(self):
         adapter = _piletilevi_adapter()
-        soup = BeautifulSoup(
-            PILETILEVI_DETAIL_WITH_IMPORTANT_INFO_HTML, "html.parser"
-        )
+        soup = BeautifulSoup(PILETILEVI_DETAIL_WITH_IMPORTANT_INFO_HTML, "html.parser")
         card: dict = {}
         await adapter.parse_detail(MagicMock(), soup, card)
         assert (
@@ -881,7 +899,9 @@ class TestPiletileviParseDetail:
         assert card["important_info"] is None
 
     def test_important_info_et_locale_uses_hinnainfo_heading(self):
-        soup = BeautifulSoup(PILETILEVI_DETAIL_ET_WITH_IMPORTANT_INFO_HTML, "html.parser")
+        soup = BeautifulSoup(
+            PILETILEVI_DETAIL_ET_WITH_IMPORTANT_INFO_HTML, "html.parser"
+        )
         result = _piletilevi_important_info(soup, "et")
         assert result == "Vanusepiir: 18+. Keel: inglise. Kestus: 2 tundi."
 
@@ -909,8 +929,7 @@ class TestPiletileviParseDetail:
         )
         result = _piletilevi_important_info(soup, "ru")
         assert result == (
-            "Возрастное ограничение: 18+. Язык: английский. "
-            "Продолжительность: 2 часа."
+            "Возрастное ограничение: 18+. Язык: английский. Продолжительность: 2 часа."
         )
 
     def test_important_info_ru_locale_absent_returns_none(self):
@@ -932,7 +951,11 @@ class TestPiletileviParseDetail:
 
 
 def _piletilevi_location_html(location: dict) -> str:
-    item = {"@type": "Event", "name": "Some Event", "location": {"@type": "Place", **location}}
+    item = {
+        "@type": "Event",
+        "name": "Some Event",
+        "location": {"@type": "Place", **location},
+    }
     return (
         f'<script type="application/ld+json">{json_module.dumps(item)}</script>'
         '<div class="event__description">About the event.</div>'
@@ -983,7 +1006,9 @@ class TestPiletileviAreaFilter:
     @pytest.mark.parametrize(
         ("venue", "location"),
         [
-            pytest.param("Haabersti jäähall", HAABERSTI_LOCATION, id="no-city-in-venue-text"),
+            pytest.param(
+                "Haabersti jäähall", HAABERSTI_LOCATION, id="no-city-in-venue-text"
+            ),
             pytest.param(
                 "Väravatorn",
                 {
@@ -998,7 +1023,10 @@ class TestPiletileviAreaFilter:
             ),
             pytest.param(
                 "Kellerteater",
-                {"name": "Kellerteater", "address": {"streetAddress": "Uus tn. 37, Tallinn"}},
+                {
+                    "name": "Kellerteater",
+                    "address": {"streetAddress": "Uus tn. 37, Tallinn"},
+                },
                 id="city-only-in-street-address",
             ),
             pytest.param(
@@ -1007,7 +1035,10 @@ class TestPiletileviAreaFilter:
                     "name": "Saku Toomase kirik",
                     "latitude": 59.29947730744974,
                     "longitude": 24.650307898166403,
-                    "address": {"streetAddress": "Küütsu 2", "addressRegion": "Harjumaa"},
+                    "address": {
+                        "streetAddress": "Küütsu 2",
+                        "addressRegion": "Harjumaa",
+                    },
                 },
                 id="suburb-inside-the-tallinn-region",
             ),
@@ -1022,10 +1053,14 @@ class TestPiletileviAreaFilter:
     @pytest.mark.parametrize(
         ("venue", "location"),
         [
-            pytest.param("Vanemuise Kontserdimaja, Tartu", VANEMUISE_LOCATION, id="tartu"),
+            pytest.param(
+                "Vanemuise Kontserdimaja, Tartu", VANEMUISE_LOCATION, id="tartu"
+            ),
             pytest.param("", VANEMUISE_LOCATION, id="no-venue-text"),
             pytest.param(
-                "Tallinn Chamber Orchestra, Tartu", VANEMUISE_LOCATION, id="venue-text-names-tallinn"
+                "Tallinn Chamber Orchestra, Tartu",
+                VANEMUISE_LOCATION,
+                id="venue-text-names-tallinn",
             ),
             pytest.param(
                 "Kuressaare Kultuurikeskus",
@@ -1045,7 +1080,10 @@ class TestPiletileviAreaFilter:
                     "name": "Coyote Fly",
                     "latitude": 56.95873303181346,
                     "longitude": 24.097673320683334,
-                    "address": {"streetAddress": "Eksporta iela 1A", "addressLocality": "Rīga"},
+                    "address": {
+                        "streetAddress": "Eksporta iela 1A",
+                        "addressLocality": "Rīga",
+                    },
                 },
                 id="riga",
             ),
@@ -1063,7 +1101,10 @@ class TestPiletileviAreaFilter:
             ),
             pytest.param(
                 "Wagenküll Lossispaa",
-                {"name": "Wagenküll Lossispaa", "address": {"streetAddress": "Taagepera küla"}},
+                {
+                    "name": "Wagenküll Lossispaa",
+                    "address": {"streetAddress": "Taagepera küla"},
+                },
                 id="no-coords-no-city",
             ),
             pytest.param(
@@ -1096,7 +1137,9 @@ class TestPiletileviLocalizedText:
         assert desc == "A wonderful jazz evening with local musicians."
 
     def test_no_jsonld_and_no_description_selector_returns_none_none(self):
-        soup = BeautifulSoup("<html><body><p>Nothing here</p></body></html>", "html.parser")
+        soup = BeautifulSoup(
+            "<html><body><p>Nothing here</p></body></html>", "html.parser"
+        )
         title, desc = piletilevi_localized_text(soup)
         assert title is None
         assert desc is None
@@ -1134,8 +1177,18 @@ class TestPriceBoundsFromStore:
                         {
                             "id": "9",
                             "ticketTypes": [
-                                {"id": "1", "name": "General admission ticket", "price": 36.9, "fee": 0.0},
-                                {"id": "3735", "name": "SOODUSPILET", "price": 26.9, "fee": 0.0},
+                                {
+                                    "id": "1",
+                                    "name": "General admission ticket",
+                                    "price": 36.9,
+                                    "fee": 0.0,
+                                },
+                                {
+                                    "id": "3735",
+                                    "name": "SOODUSPILET",
+                                    "price": 26.9,
+                                    "fee": 0.0,
+                                },
                             ],
                         }
                     ],
@@ -1162,7 +1215,9 @@ class TestPriceBoundsFromStore:
         assert _price_bounds_from_store(payload) == (20.0, 20.0, True)
 
     def test_genuinely_free_event(self):
-        payload = {"eventSections": [{"priceZones": [{"ticketTypes": [{"price": 0.0}]}]}]}
+        payload = {
+            "eventSections": [{"priceZones": [{"ticketTypes": [{"price": 0.0}]}]}]
+        }
         assert _price_bounds_from_store(payload) == (0.0, 0.0, False)
 
     def test_no_ticket_types_returns_none(self):
@@ -1187,11 +1242,15 @@ class TestPriceBoundsFromStore:
         assert _price_bounds_from_store(payload) == (15.0, 15.0, False)
 
     def test_only_negative_price_returns_none(self):
-        payload = {"eventSections": [{"priceZones": [{"ticketTypes": [{"price": -5.0}]}]}]}
+        payload = {
+            "eventSections": [{"priceZones": [{"ticketTypes": [{"price": -5.0}]}]}]
+        }
         assert _price_bounds_from_store(payload) == (None, None, False)
 
 
-_PILETILEVI_DETAIL_URL = "https://www.piletilevi.ee/en/tickets/EIHT67B2EC/prantsuse-jazz"
+_PILETILEVI_DETAIL_URL = (
+    "https://www.piletilevi.ee/en/tickets/EIHT67B2EC/prantsuse-jazz"
+)
 
 
 class TestPiletileviParseDetailPrice:
@@ -1202,9 +1261,16 @@ class TestPiletileviParseDetailPrice:
         card: dict = {"url": _PILETILEVI_DETAIL_URL}
         payload = {
             "eventSections": [
-                {"priceZones": [{"ticketTypes": [
-                    {"price": 36.9}, {"price": 26.9},
-                ]}]}
+                {
+                    "priceZones": [
+                        {
+                            "ticketTypes": [
+                                {"price": 36.9},
+                                {"price": 26.9},
+                            ]
+                        }
+                    ]
+                }
             ]
         }
         with (
@@ -1252,7 +1318,9 @@ class TestPiletileviParseDetailPrice:
         adapter = _piletilevi_adapter()
         soup = BeautifulSoup(PILETILEVI_DETAIL_HTML, "html.parser")
         card: dict = {"url": _PILETILEVI_DETAIL_URL}
-        payload = {"eventSections": [{"priceZones": [{"ticketTypes": [{"price": 0.0}]}]}]}
+        payload = {
+            "eventSections": [{"priceZones": [{"ticketTypes": [{"price": 0.0}]}]}]
+        }
         with (
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
@@ -1354,14 +1422,18 @@ class TestPiletileviParseDetailPrice:
     async def test_session_cached_across_cards(self):
         adapter = _piletilevi_adapter()
         soup = BeautifulSoup(PILETILEVI_DETAIL_HTML, "html.parser")
-        payload = {"eventSections": [{"priceZones": [{"ticketTypes": [{"price": 5.0}]}]}]}
+        payload = {
+            "eventSections": [{"priceZones": [{"ticketTypes": [{"price": 5.0}]}]}]
+        }
         with (
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
         ):
             mock_get.return_value = _piletilevi_response(payload)
             card1: dict = {"url": _PILETILEVI_DETAIL_URL}
-            card2: dict = {"url": "https://www.piletilevi.ee/en/tickets/OTHERCODE/other"}
+            card2: dict = {
+                "url": "https://www.piletilevi.ee/en/tickets/OTHERCODE/other"
+            }
             await adapter.parse_detail(MagicMock(), soup, card1)
             await adapter.parse_detail(MagicMock(), soup, card2)
 
@@ -1789,8 +1861,10 @@ class TestEstoniaConcertHallFetchRaw:
     @pytest.mark.asyncio
     async def test_single_page_fetch_and_tallinn_filter(self):
         adapter = _concert_hall_adapter()
-        with patch("app.ingestion.sources.html_base.http_post") as mock_post, \
-                patch("app.ingestion.sources.html_base.http_get") as mock_get:
+        with (
+            patch("app.ingestion.sources.html_base.http_post") as mock_post,
+            patch("app.ingestion.sources.html_base.http_get") as mock_get,
+        ):
             mock_post.return_value = _mock_response(CONCERT_HALL_HTML)
             mock_get.return_value = _mock_response("<html></html>")
             raw_items = await adapter.fetch_raw(_known_ids())
@@ -1802,7 +1876,10 @@ class TestEstoniaConcertHallFetchRaw:
         assert mock_post.call_count == 1
         _, url = mock_post.call_args.args
         assert url == f"https://concert.ee{ESTONIA_CONCERT_HALL_AJAX_PATH}"
-        assert mock_post.call_args.kwargs["data"]["action"] == ESTONIA_CONCERT_HALL_AJAX_ACTION
+        assert (
+            mock_post.call_args.kwargs["data"]["action"]
+            == ESTONIA_CONCERT_HALL_AJAX_ACTION
+        )
         assert mock_get.call_count == 1
         assert len(raw_items) == 1
         assert raw_items[0]["title"] == "Tallinn Show"
@@ -1836,10 +1913,21 @@ class TestPiletileviPrice400:
         ("body", "outcome"),
         [
             (
-                {"code": "web_event_sale_has_not_started", "message": "Sale for this event has not started yet"},
+                {
+                    "code": "web_event_sale_has_not_started",
+                    "message": "Sale for this event has not started yet",
+                },
                 "sale_not_started",
             ),
-            ([{"message": "YBO client errors", "errors": [{"message": "This event is SOLD OUT."}]}], "sold_out"),
+            (
+                [
+                    {
+                        "message": "YBO client errors",
+                        "errors": [{"message": "This event is SOLD OUT."}],
+                    }
+                ],
+                "sold_out",
+            ),
         ],
     )
     async def test_business_state_400_logs_info_and_counts(self, body, outcome, caplog):
@@ -1848,7 +1936,10 @@ class TestPiletileviPrice400:
         card: dict = {"url": _PILETILEVI_DETAIL_URL}
         with (
             patch("app.ingestion.sources.piletilevi.http_post"),
-            patch("app.ingestion.sources.piletilevi.http_get", side_effect=_piletilevi_400(body)),
+            patch(
+                "app.ingestion.sources.piletilevi.http_get",
+                side_effect=_piletilevi_400(body),
+            ),
             caplog.at_level("INFO"),
         ):
             await adapter.parse_detail(MagicMock(), soup, card)
@@ -1858,20 +1949,30 @@ class TestPiletileviPrice400:
         assert not [r for r in caplog.records if r.levelname == "WARNING"]
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("body", [{"code": "something_else"}, [{"errors": [{"message": "boom"}]}], "text", None])
+    @pytest.mark.parametrize(
+        "body",
+        [{"code": "something_else"}, [{"errors": [{"message": "boom"}]}], "text", None],
+    )
     async def test_other_400_still_warns(self, body, caplog):
         adapter = _piletilevi_adapter()
         soup = BeautifulSoup(PILETILEVI_DETAIL_HTML, "html.parser")
         card: dict = {"url": _PILETILEVI_DETAIL_URL}
         with (
             patch("app.ingestion.sources.piletilevi.http_post"),
-            patch("app.ingestion.sources.piletilevi.http_get", side_effect=_piletilevi_400(body)),
+            patch(
+                "app.ingestion.sources.piletilevi.http_get",
+                side_effect=_piletilevi_400(body),
+            ),
             caplog.at_level("INFO"),
         ):
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert adapter.price_outcomes == {}
-        assert [r for r in caplog.records if r.levelname == "WARNING" and "price fetch failed" in r.message]
+        assert [
+            r
+            for r in caplog.records
+            if r.levelname == "WARNING" and "price fetch failed" in r.message
+        ]
 
     @pytest.mark.asyncio
     async def test_real_http_get_400_presale_body_is_classified(self, caplog):
@@ -1882,11 +1983,17 @@ class TestPiletileviPrice400:
 
         handler = lambda r: httpx.Response(400, content=chunks())  # noqa: E731
         with caplog.at_level("INFO"):
-            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(handler)
+            ) as client:
                 result = await fetch_store_prices(client, "WAYI3N7U5G", "piletilevi")
 
         assert result == (None, "sale_not_started")
-        assert [r for r in caplog.records if r.levelname == "INFO" and "price unavailable" in r.message]
+        assert [
+            r
+            for r in caplog.records
+            if r.levelname == "INFO" and "price unavailable" in r.message
+        ]
         assert not [r for r in caplog.records if r.levelname == "WARNING"]
 
     @pytest.mark.asyncio
@@ -1894,7 +2001,9 @@ class TestPiletileviPrice400:
         body = json_module.dumps({"code": "mystery_code", "pad": "x" * 1000})
         handler = lambda r: httpx.Response(400, text=body)  # noqa: E731
         with caplog.at_level("INFO"):
-            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(handler)
+            ) as client:
                 result = await fetch_store_prices(client, "WAYI3N7U5G", "piletilevi")
 
         assert result == (None, None)
@@ -1919,9 +2028,7 @@ class TestClassifyStorePrice400:
 
     @pytest.mark.asyncio
     async def test_non_json_400_and_500_still_warn(self, caplog):
-        for exc in (
-            _piletilevi_400(ValueError("no json")),
-        ):
+        for exc in (_piletilevi_400(ValueError("no json")),):
             exc.response.json.side_effect = ValueError("no json")
             adapter = _piletilevi_adapter()
             soup = BeautifulSoup(PILETILEVI_DETAIL_HTML, "html.parser")
@@ -1930,7 +2037,9 @@ class TestClassifyStorePrice400:
                 patch("app.ingestion.sources.piletilevi.http_get", side_effect=exc),
                 caplog.at_level("INFO"),
             ):
-                await adapter.parse_detail(MagicMock(), soup, {"url": _PILETILEVI_DETAIL_URL})
+                await adapter.parse_detail(
+                    MagicMock(), soup, {"url": _PILETILEVI_DETAIL_URL}
+                )
             assert adapter.price_outcomes == {}
         assert [r for r in caplog.records if r.levelname == "WARNING"]
 
@@ -1943,9 +2052,7 @@ def _make_jwt(claims: dict) -> str:
 
 def _auth_response(session_key: str = "testkey"):
     resp = MagicMock(spec=httpx.Response)
-    resp.json.return_value = {
-        "accessToken": _make_jwt({"yellow_session": session_key})
-    }
+    resp.json.return_value = {"accessToken": _make_jwt({"yellow_session": session_key})}
     return resp
 
 
@@ -1983,7 +2090,10 @@ class TestEstoniaConcertHallParseDetail:
             }
         }
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
-            mock_post.side_effect = [_auth_response("testkey"), _piletilevi_response(payload)]
+            mock_post.side_effect = [
+                _auth_response("testkey"),
+                _piletilevi_response(payload),
+            ]
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert card["price_min"] == 10.00
@@ -2003,11 +2113,16 @@ class TestEstoniaConcertHallParseDetail:
         card: dict = {}
         payload = {
             "responseData": {
-                "configuration": {"sections": [{"minPrice": "25.00", "maxPrice": "25.00"}]}
+                "configuration": {
+                    "sections": [{"minPrice": "25.00", "maxPrice": "25.00"}]
+                }
             }
         }
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
-            mock_post.side_effect = [_auth_response("testkey"), _piletilevi_response(payload)]
+            mock_post.side_effect = [
+                _auth_response("testkey"),
+                _piletilevi_response(payload),
+            ]
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert card["price_min"] == 25.00
@@ -2050,7 +2165,9 @@ class TestEstoniaConcertHallParseDetail:
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
             mock_post.side_effect = [
                 _auth_response("testkey"),
-                httpx.HTTPStatusError("error", request=MagicMock(), response=MagicMock()),
+                httpx.HTTPStatusError(
+                    "error", request=MagicMock(), response=MagicMock()
+                ),
             ]
             await adapter.parse_detail(MagicMock(), soup, card)
 
@@ -2064,7 +2181,10 @@ class TestEstoniaConcertHallParseDetail:
         card: dict = {}
         payload = {"responseData": {"configuration": {"sections": []}}}
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
-            mock_post.side_effect = [_auth_response("testkey"), _piletilevi_response(payload)]
+            mock_post.side_effect = [
+                _auth_response("testkey"),
+                _piletilevi_response(payload),
+            ]
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert "price_min" not in card
@@ -2074,7 +2194,13 @@ class TestEstoniaConcertHallParseDetail:
     async def test_session_key_cached_across_cards(self):
         adapter = _concert_hall_adapter()
         soup = BeautifulSoup(_CONCERT_HALL_DETAIL_WITH_PID_HTML, "html.parser")
-        payload = {"responseData": {"configuration": {"sections": [{"minPrice": "5.00", "maxPrice": "5.00"}]}}}
+        payload = {
+            "responseData": {
+                "configuration": {
+                    "sections": [{"minPrice": "5.00", "maxPrice": "5.00"}]
+                }
+            }
+        }
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
             mock_post.side_effect = [
                 _auth_response("testkey"),

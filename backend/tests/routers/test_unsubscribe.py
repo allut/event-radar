@@ -1,4 +1,5 @@
 """Tests for GET/POST /email/unsubscribe and /email/resubscribe (app/routers/unsubscribe.py)."""
+
 import pytest
 
 from app.auth.tokens import generate_unsubscribe_token

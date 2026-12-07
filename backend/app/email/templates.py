@@ -115,9 +115,7 @@ EVENT_BLOCK = (
     "</table>"
 )
 
-EVENT_IMAGE = (
-    '<a href="{event_href}"><img src="{image_url}" alt="{title}" width="600" style="{s_img}"></a>'
-)
+EVENT_IMAGE = '<a href="{event_href}"><img src="{image_url}" alt="{title}" width="600" style="{s_img}"></a>'
 
 EVENT_IMAGE_BAND = (
     '<a href="{event_href}" style="text-decoration:none;"><table role="presentation" width="100%" '
@@ -158,9 +156,7 @@ DIGEST_SPONSORED_BLOCK = (
     "</table>"
 )
 
-CONTACT_HTML_BODY = (
-    "<p><strong>From:</strong> {name} ({email})</p><p>{message}</p>"
-)
+CONTACT_HTML_BODY = "<p><strong>From:</strong> {name} ({email})</p><p>{message}</p>"
 CONTACT_TEXT_BODY = "From: {name} ({email})\n\n{message}"
 CONTACT_SUBJECT = "Contact form — {name}"
 EMAIL_LINE_BREAK = "<br>"
@@ -194,7 +190,9 @@ REPORT_NOTIFY_REVIEW_LINE = "<p><a href='{href}'>Review in the admin console</a>
 
 
 # Admin notice: a scheduled or live Promotion's event became restricted (#612).
-PROMOTION_RESTRICTION_NOTIFY_SUBJECT = "Promotion paused: {restriction} restriction — {title}"
+PROMOTION_RESTRICTION_NOTIFY_SUBJECT = (
+    "Promotion paused: {restriction} restriction — {title}"
+)
 PROMOTION_RESTRICTION_NOTIFY_HTML = (
     "<p>The event <strong>{title}</strong> was newly flagged with the Promotion "
     "restriction <strong>{restriction}</strong>. Its Promotion #{promotion_id} "
@@ -221,7 +219,5 @@ PROMOTION_REQUEST_NOTIFY_TEXT = (
 # Admin notices for card payments (#618, #619): one generic shape, the headline
 # says what happened. Sent to the contact address with a deep link.
 PROMOTION_PAYMENT_NOTIFY_SUBJECT = "[Event Radar] {headline}"
-PROMOTION_PAYMENT_NOTIFY_HTML = (
-    "<p><strong>{headline}</strong></p><p>{detail}</p><p><a href='{href}'>Open in the admin console</a></p>"
-)
+PROMOTION_PAYMENT_NOTIFY_HTML = "<p><strong>{headline}</strong></p><p>{detail}</p><p><a href='{href}'>Open in the admin console</a></p>"
 PROMOTION_PAYMENT_NOTIFY_TEXT = "{headline}\n\n{detail}\n\nOpen: {href}\n"

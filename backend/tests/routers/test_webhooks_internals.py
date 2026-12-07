@@ -19,9 +19,7 @@ def test_timestamp_within_tolerance_non_numeric_is_false():
 
 
 def test_verify_svix_signature_rejects_bad_prefix():
-    assert (
-        _verify_svix_signature("nope_key", "id", "123", b"body", "v1,sig") is False
-    )
+    assert _verify_svix_signature("nope_key", "id", "123", b"body", "v1,sig") is False
 
 
 def test_verify_svix_signature_rejects_undecodable_key():

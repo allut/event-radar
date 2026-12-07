@@ -1,4 +1,5 @@
 """Tests for POST /onboarding/persona."""
+
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -27,7 +28,9 @@ class TestSetPersona:
         from app.routers.onboarding import set_persona, PersonaBody
 
         culture_buff = _make_persona("culture_buff", 1)
-        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[culture_buff]))
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=[culture_buff])
+        )
 
         result = await set_persona(
             body=PersonaBody(persona_slugs=["culture_buff"]),
@@ -77,7 +80,9 @@ class TestSetPersona:
         )
 
         result = await set_persona(
-            body=PersonaBody(persona_slugs=["culture_buff", "nightlife", "family_organizer"]),
+            body=PersonaBody(
+                persona_slugs=["culture_buff", "nightlife", "family_organizer"]
+            ),
             request=make_request(method="POST", path="/onboarding/persona"),
             background_tasks=BackgroundTasks(),
             current_user=make_user(),
@@ -98,7 +103,12 @@ class TestSetPersona:
         with pytest.raises(HTTPException) as exc_info:
             await set_persona(
                 body=PersonaBody(
-                    persona_slugs=["culture_buff", "nightlife", "family_organizer", "foodie"]
+                    persona_slugs=[
+                        "culture_buff",
+                        "nightlife",
+                        "family_organizer",
+                        "foodie",
+                    ]
                 ),
                 request=make_request(method="POST", path="/onboarding/persona"),
                 background_tasks=BackgroundTasks(),
@@ -164,7 +174,9 @@ class TestSetPersona:
         from app.routers.onboarding import set_persona, PersonaBody
 
         culture_buff = _make_persona("culture_buff", 1)
-        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[culture_buff]))
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=[culture_buff])
+        )
         user = make_user(user_id=42)
         background_tasks = BackgroundTasks()
 
@@ -202,7 +214,9 @@ class TestSetPersona:
         from app.routers.onboarding import set_persona, PersonaBody
 
         culture_buff = _make_persona("culture_buff", 1)
-        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[culture_buff]))
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=[culture_buff])
+        )
         user = make_user(user_id=7)
         background_tasks = BackgroundTasks()
 
@@ -248,7 +262,9 @@ class TestSetPersona:
         from app.routers.onboarding import set_persona, PersonaBody
 
         culture_buff = _make_persona("culture_buff", 1)
-        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[culture_buff]))
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=[culture_buff])
+        )
         background_tasks = BackgroundTasks()
 
         with (
@@ -279,7 +295,9 @@ class TestSetPersona:
 class TestSetPersonaDigestOptIn:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("choice", [True, False])
-    async def test_explicit_choice_is_stored(self, mock_db, make_user, make_request, choice):
+    async def test_explicit_choice_is_stored(
+        self, mock_db, make_user, make_request, choice
+    ):
         from app.routers.onboarding import set_persona, PersonaBody
 
         mock_db.scalars.return_value = MagicMock(
@@ -288,7 +306,9 @@ class TestSetPersonaDigestOptIn:
         user = make_user(opt_in=not choice)
 
         await set_persona(
-            body=PersonaBody(persona_slugs=["culture_buff"], email_digest_opt_in=choice),
+            body=PersonaBody(
+                persona_slugs=["culture_buff"], email_digest_opt_in=choice
+            ),
             request=make_request(method="POST", path="/onboarding/persona"),
             background_tasks=BackgroundTasks(),
             current_user=user,
@@ -298,7 +318,9 @@ class TestSetPersonaDigestOptIn:
         assert user.email_digest_opt_in is choice
 
     @pytest.mark.asyncio
-    async def test_omitted_choice_leaves_flag_untouched(self, mock_db, make_user, make_request):
+    async def test_omitted_choice_leaves_flag_untouched(
+        self, mock_db, make_user, make_request
+    ):
         from app.routers.onboarding import set_persona, PersonaBody
 
         mock_db.scalars.return_value = MagicMock(

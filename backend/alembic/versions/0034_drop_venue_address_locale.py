@@ -21,5 +21,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.add_column("venues", sa.Column("address_en", sa.String(length=500), nullable=True))
-    op.add_column("venues", sa.Column("address_ru", sa.String(length=500), nullable=True))
+    op.add_column(
+        "venues", sa.Column("address_en", sa.String(length=500), nullable=True)
+    )
+    op.add_column(
+        "venues", sa.Column("address_ru", sa.String(length=500), nullable=True)
+    )

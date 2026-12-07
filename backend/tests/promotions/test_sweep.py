@@ -33,7 +33,9 @@ LIVE = at_tallinn(2090, 1, 11, 12)
 
 async def audit_rows(db, promotion_id):
     return (
-        await db.scalars(select(AdminAction).where(AdminAction.target == str(promotion_id)))
+        await db.scalars(
+            select(AdminAction).where(AdminAction.target == str(promotion_id))
+        )
     ).all()
 
 
@@ -63,7 +65,9 @@ async def test_void_sweep_leaves_paid_alone(db, make, sent) -> None:
 @pytest.mark.parametrize(
     "reason", ["organizer_retract", "admin_retract", "report_takedown", "source_gone"]
 )
-async def test_cancellation_ends_paid_with_carried_reason(db, make, sent, reason) -> None:
+async def test_cancellation_ends_paid_with_carried_reason(
+    db, make, sent, reason
+) -> None:
     org = await make.organizer()
     ev, promo = await make_promo(db, make, 10, 14, paid=True, org=org)
     ev.status = "cancelled"
@@ -169,6 +173,8 @@ async def test_ended_emails_share_one_client(db, make, monkeypatch) -> None:
 
 
 async def make_promo_for(db, ev, org):
-    promo = await grant_promotion(db, ev, GrantRequest(d(10), d(14), "Acme OÜ", "12345678"), NOW)
+    promo = await grant_promotion(
+        db, ev, GrantRequest(d(10), d(14), "Acme OÜ", "12345678"), NOW
+    )
     await mark_paid(db, promo.id, NOW)
     return ev, promo

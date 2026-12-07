@@ -11,7 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.constants.log_events import LOG_EVENT_EMAIL_SEND_FAILED, LOG_EVENT_WEBHOOK_REJECTED
+from app.constants.log_events import (
+    LOG_EVENT_EMAIL_SEND_FAILED,
+    LOG_EVENT_WEBHOOK_REJECTED,
+)
 from app.constants.promotions import (
     ERROR_STRIPE_SIGNATURE_INVALID,
     ERROR_STRIPE_WEBHOOK_NOT_CONFIGURED,
@@ -38,17 +41,21 @@ async def stripe_webhook(
     if not settings.STRIPE_WEBHOOK_SECRET:
         log.error("stripe webhook: STRIPE_WEBHOOK_SECRET is not set")
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_STRIPE_WEBHOOK_NOT_CONFIGURED
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=ERROR_STRIPE_WEBHOOK_NOT_CONFIGURED,
         )
     try:
-        event = gateway.construct_event(body, request.headers.get(STRIPE_WEBHOOK_SIGNATURE_HEADER))
+        event = gateway.construct_event(
+            body, request.headers.get(STRIPE_WEBHOOK_SIGNATURE_HEADER)
+        )
     except InvalidWebhookSignature:
         log.warning(
             "stripe webhook: invalid or missing signature",
             extra={"event": LOG_EVENT_WEBHOOK_REJECTED},
         )
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_STRIPE_SIGNATURE_INVALID
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=ERROR_STRIPE_SIGNATURE_INVALID,
         ) from None
 
     async with AsyncSessionLocal() as db:

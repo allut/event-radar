@@ -1,4 +1,5 @@
 """Tests for GET /users/me and PATCH /users/me (settings) endpoints."""
+
 import http
 from unittest.mock import MagicMock
 
@@ -196,7 +197,9 @@ class TestPatchSettings:
         assert "theme_preference" not in result
 
     @pytest.mark.asyncio
-    async def test_response_never_serializes_theme(self, mock_db, make_user, make_request):
+    async def test_response_never_serializes_theme(
+        self, mock_db, make_user, make_request
+    ):
         from app.routers.settings import get_settings
 
         _attach_empty_personas(mock_db)
@@ -251,7 +254,9 @@ class TestUnlinkOwnIdentity:
         assert verify_session_token(cookie_value) == (5, 2)
 
     @pytest.mark.asyncio
-    async def test_no_linked_identity_raises_404(self, mock_db, make_request, make_user):
+    async def test_no_linked_identity_raises_404(
+        self, mock_db, make_request, make_user
+    ):
         from fastapi import HTTPException, Response
 
         from app.routers.settings import unlink_own_identity

@@ -86,7 +86,10 @@ class TestBuildClassifyPromptImportantInfo:
         event = make_event()
         event.important_info = "Age limit: 18+. Language: English."
         prompt = _build_classify_prompt(event)
-        assert _extract_tag(prompt, "important_info") == "Age limit: 18+. Language: English."
+        assert (
+            _extract_tag(prompt, "important_info")
+            == "Age limit: 18+. Language: English."
+        )
 
     def test_important_info_truncated_at_max_chars(self, make_event):
         event = make_event()
@@ -167,9 +170,21 @@ class TestParseClassificationWhyGo:
             "language": "en",
         }
         result = _parse_classification(raw)
-        assert result["why_go_localized"]["en"] == ["Great DJs", "Late night", "Cool crowd"]
-        assert result["why_go_localized"]["et"] == ["Parimad DJd", "Hiline öö", "Lahe rahvas"]
-        assert result["why_go_localized"]["ru"] == ["Лучшие диджеи", "Поздней ночью", "Крутая публика"]
+        assert result["why_go_localized"]["en"] == [
+            "Great DJs",
+            "Late night",
+            "Cool crowd",
+        ]
+        assert result["why_go_localized"]["et"] == [
+            "Parimad DJd",
+            "Hiline öö",
+            "Lahe rahvas",
+        ]
+        assert result["why_go_localized"]["ru"] == [
+            "Лучшие диджеи",
+            "Поздней ночью",
+            "Крутая публика",
+        ]
         assert result["why_go_bullets"] == ["Great DJs", "Late night", "Cool crowd"]
 
     def test_list_format_backward_compat(self):
@@ -226,7 +241,13 @@ class TestParseClassificationWhyGo:
         assert result["why_go_localized"] is None
 
 
-_BASE_RAW = {"categories": [], "vibes": [], "why_go": [], "quality": None, "language": "en"}
+_BASE_RAW = {
+    "categories": [],
+    "vibes": [],
+    "why_go": [],
+    "quality": None,
+    "language": "en",
+}
 
 
 class TestParseClassificationPrice:
@@ -282,7 +303,10 @@ class TestClassifyEventPrice:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -291,7 +315,9 @@ class TestClassifyEventPrice:
         assert event.currency == "EUR"
 
     @pytest.mark.asyncio
-    async def test_invented_price_not_backed_by_text_is_nulled(self, mock_db, make_event):
+    async def test_invented_price_not_backed_by_text_is_nulled(
+        self, mock_db, make_event
+    ):
         """Regression: the classify prompt's own JSON example amounts (10/20)
         must not leak into the answer for an event with no stated price at all —
         an LLM price with no literal match in price_hint/description is nulled."""
@@ -304,7 +330,10 @@ class TestClassifyEventPrice:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -312,17 +341,28 @@ class TestClassifyEventPrice:
         assert event.price_max is None
 
     @pytest.mark.asyncio
-    async def test_has_free_tier_accepted_when_backed_by_text(self, mock_db, make_event):
+    async def test_has_free_tier_accepted_when_backed_by_text(
+        self, mock_db, make_event
+    ):
         event = make_event()
         event.price_hint = None
         event.description_orig = "Adult ticket €14. Members enter free."
-        raw = {**_BASE_RAW, "price_min": 14, "price_max": 14, "currency": "EUR", "has_free_tier": True}
+        raw = {
+            **_BASE_RAW,
+            "price_min": 14,
+            "price_max": 14,
+            "currency": "EUR",
+            "has_free_tier": True,
+        }
         with patch(
             "app.llm.classifier.llm_json_or_none",
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -330,20 +370,31 @@ class TestClassifyEventPrice:
         assert event.has_free_tier is True
 
     @pytest.mark.asyncio
-    async def test_has_free_tier_rejected_without_free_keyword(self, mock_db, make_event):
+    async def test_has_free_tier_rejected_without_free_keyword(
+        self, mock_db, make_event
+    ):
         """has_free_tier must not survive when the source text has no free
         mention at all — an unenforced LLM claim would otherwise surface a
         'free options available' hint with nothing behind it."""
         event = make_event()
         event.price_hint = None
         event.description_orig = "Adult ticket €14."
-        raw = {**_BASE_RAW, "price_min": 14, "price_max": 14, "currency": "EUR", "has_free_tier": True}
+        raw = {
+            **_BASE_RAW,
+            "price_min": 14,
+            "price_max": 14,
+            "currency": "EUR",
+            "has_free_tier": True,
+        }
         with patch(
             "app.llm.classifier.llm_json_or_none",
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -351,19 +402,30 @@ class TestClassifyEventPrice:
         assert event.has_free_tier is False
 
     @pytest.mark.asyncio
-    async def test_has_free_tier_rejected_when_price_min_nulled(self, mock_db, make_event):
+    async def test_has_free_tier_rejected_when_price_min_nulled(
+        self, mock_db, make_event
+    ):
         """has_free_tier=True alongside an invented (unbacked) price_min must
         not survive once that price_min is nulled by validation."""
         event = make_event()
         event.price_hint = None
         event.description_orig = "Members enter free. No further price stated."
-        raw = {**_BASE_RAW, "price_min": 14, "price_max": 14, "currency": "EUR", "has_free_tier": True}
+        raw = {
+            **_BASE_RAW,
+            "price_min": 14,
+            "price_max": 14,
+            "currency": "EUR",
+            "has_free_tier": True,
+        }
         with patch(
             "app.llm.classifier.llm_json_or_none",
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -371,7 +433,9 @@ class TestClassifyEventPrice:
         assert event.has_free_tier is False
 
     @pytest.mark.asyncio
-    async def test_reclassify_without_price_does_not_clobber_existing(self, mock_db, make_event):
+    async def test_reclassify_without_price_does_not_clobber_existing(
+        self, mock_db, make_event
+    ):
         event = make_event()
         event.price_min = 10.0
         event.price_max = 20.0
@@ -382,7 +446,10 @@ class TestClassifyEventPrice:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -404,7 +471,10 @@ class TestClassifyEventPrice:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -429,7 +499,10 @@ class TestClassifyEventPrice:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -453,7 +526,10 @@ class TestClassifyEventPrice:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -462,7 +538,9 @@ class TestClassifyEventPrice:
         assert event.currency == "EUR"
 
     @pytest.mark.asyncio
-    async def test_price_hint_net_skipped_for_non_eur_currency(self, mock_db, make_event):
+    async def test_price_hint_net_skipped_for_non_eur_currency(
+        self, mock_db, make_event
+    ):
         """A correctly-detected non-EUR price must not be polluted by an
         incidental €/EUR-looking amount elsewhere in price_hint."""
         event = make_event()
@@ -473,7 +551,10 @@ class TestClassifyEventPrice:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -495,7 +576,10 @@ class TestClassifyEventPrice:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -531,7 +615,10 @@ class TestClassifyEventExplicit:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -549,7 +636,10 @@ class TestClassifyEventExplicit:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -566,7 +656,10 @@ class TestClassifyEventExplicit:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -600,7 +693,10 @@ class TestClassifyEventNonEvent:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -618,7 +714,10 @@ class TestClassifyEventNonEvent:
             AsyncMock(return_value=({}, "groq/openai/gpt-oss-120b")),
         ) as mock_llm:
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -639,7 +738,10 @@ class TestClassifyEventNonEvent:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -673,7 +775,10 @@ class TestClassifyEventOutOfArea:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -688,7 +793,10 @@ class TestClassifyEventOutOfArea:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -703,7 +811,10 @@ class TestClassifyEventOutOfArea:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -721,7 +832,10 @@ class TestClassifyEventSkipsLLMWhenAlreadyExplicit:
             AsyncMock(return_value=({}, "groq/openai/gpt-oss-120b")),
         ) as mock_llm:
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -734,7 +848,9 @@ class TestClassifyEventSkipsLLMWhenAlreadyExplicit:
 
 class TestClassifyPendingIncludesExplicitRepresentatives:
     @pytest.mark.asyncio
-    async def test_dedup_root_flagged_explicit_still_classified(self, mock_db, make_event):
+    async def test_dedup_root_flagged_explicit_still_classified(
+        self, mock_db, make_event
+    ):
         """A flagged dedup-group representative must still be picked up by
         classify_pending and advanced to `classified` — otherwise the whole
         cluster is permanently stuck in draft (it can never become root)."""
@@ -765,7 +881,9 @@ class TestClassifyPendingIncludesExplicitRepresentatives:
 
 class TestClassifyPendingConcurrentFanoutIsolation:
     @pytest.mark.asyncio
-    async def test_one_event_raising_does_not_abort_the_batch(self, mock_db, make_event):
+    async def test_one_event_raising_does_not_abort_the_batch(
+        self, mock_db, make_event
+    ):
         """classify_pending fans classify_event out concurrently via
         asyncio.gather(..., return_exceptions=True) — one event's coroutine
         raising an unexpected (non-LLMError) exception must not prevent its
@@ -895,7 +1013,10 @@ class TestClassifyPendingHoldsNoRowLockOverTheNetwork:
 
         with (
             patch("app.llm.classifier.llm_json_or_none", AsyncMock(side_effect=_llm)),
-            patch("app.llm.classifier.notify_newly_restricted", AsyncMock(side_effect=_notify)),
+            patch(
+                "app.llm.classifier.notify_newly_restricted",
+                AsyncMock(side_effect=_notify),
+            ),
         ):
             await classify_pending(mock_db)
 
@@ -907,7 +1028,9 @@ class TestClassifyPendingHoldsNoRowLockOverTheNetwork:
 
 class TestClassifyEventMalformedParse:
     @pytest.mark.asyncio
-    async def test_nested_list_categories_dropped_not_crashed(self, mock_db, make_event):
+    async def test_nested_list_categories_dropped_not_crashed(
+        self, mock_db, make_event
+    ):
         """Layer-1 fix: a 200 response with a nested-list category (groq
         malformed-shape bug) drops the bad entry and classifies normally —
         does not raise."""
@@ -918,7 +1041,10 @@ class TestClassifyEventMalformedParse:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -944,7 +1070,10 @@ class TestClassifyEventMalformedParse:
             ),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is False
@@ -972,7 +1101,9 @@ class TestClassifyPromptVenueResolution:
 
         event = make_event(venue_name=None)
 
-        assert LLM_CLASSIFY_VENUE_FALLBACK in _build_classify_prompt(event, price_context="")
+        assert LLM_CLASSIFY_VENUE_FALLBACK in _build_classify_prompt(
+            event, price_context=""
+        )
 
 
 class TestClassifyEventOrganizerCategoriesKept:
@@ -991,7 +1122,10 @@ class TestClassifyEventOrganizerCategoriesKept:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             ok = await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert ok is True
@@ -999,7 +1133,9 @@ class TestClassifyEventOrganizerCategoriesKept:
         assert event.classification.vibes == ["casual"]
 
     @pytest.mark.asyncio
-    async def test_ingested_event_categories_still_overwritten(self, mock_db, make_event):
+    async def test_ingested_event_categories_still_overwritten(
+        self, mock_db, make_event
+    ):
         event = make_event()
         raw = {**_BASE_RAW, "categories": ["theater"]}
         with patch(
@@ -1007,7 +1143,10 @@ class TestClassifyEventOrganizerCategoriesKept:
             AsyncMock(return_value=(raw, "groq/openai/gpt-oss-120b")),
         ):
             await classify_event(
-                event, mock_db, existing_classification=event.classification, prefetched=True
+                event,
+                mock_db,
+                existing_classification=event.classification,
+                prefetched=True,
             )
 
         assert event.classification.categories == ["theater"]
@@ -1024,9 +1163,11 @@ class TestParseClassificationNumericGuards:
     def test_infinite_price_dropped(self):
         from app.llm.classifier import _parse_classification
 
-        parsed = _parse_classification(
-            {**_BASE_RAW, "price_min": float("inf"), "price_max": 1e12}
-        )
+        parsed = _parse_classification({
+            **_BASE_RAW,
+            "price_min": float("inf"),
+            "price_max": 1e12,
+        })
         assert parsed["price_min"] is None and parsed["price_max"] is None
 
 
@@ -1034,9 +1175,12 @@ class TestStrictBoolParsing:
     def test_stringified_false_is_not_truthy(self):
         from app.llm.classifier import _parse_classification
 
-        parsed = _parse_classification(
-            {**_BASE_RAW, "explicit": "false", "non_event": "true", "has_free_tier": "false"}
-        )
+        parsed = _parse_classification({
+            **_BASE_RAW,
+            "explicit": "false",
+            "non_event": "true",
+            "has_free_tier": "false",
+        })
         assert parsed["explicit"] is False
         assert parsed["non_event"] is True
         assert parsed["has_free_tier"] is False
@@ -1044,9 +1188,11 @@ class TestStrictBoolParsing:
     def test_malformed_values_take_fail_safe_side(self):
         from app.llm.classifier import _parse_classification
 
-        parsed = _parse_classification(
-            {**_BASE_RAW, "explicit": "maybe", "in_target_city": "perhaps"}
-        )
+        parsed = _parse_classification({
+            **_BASE_RAW,
+            "explicit": "maybe",
+            "in_target_city": "perhaps",
+        })
         assert parsed["explicit"] is True
         assert parsed["in_target_city"] is False
 
@@ -1055,16 +1201,14 @@ class TestWhyGoBulletScrub:
     def test_urls_emails_stripped_explicit_dropped_and_capped(self):
         from app.llm.classifier import _parse_classification
 
-        parsed = _parse_classification(
-            {
-                **_BASE_RAW,
-                "why_go": [
-                    "Great show https://evil.example/x and mail me@evil.example",
-                    "xxx porn night",
-                    "A" * 500,
-                ],
-            }
-        )
+        parsed = _parse_classification({
+            **_BASE_RAW,
+            "why_go": [
+                "Great show https://evil.example/x and mail me@evil.example",
+                "xxx porn night",
+                "A" * 500,
+            ],
+        })
         bullets = parsed["why_go_bullets"]
         assert bullets[0] == "Great show  and mail"
         assert all("evil" not in b and "xxx" not in b for b in bullets)

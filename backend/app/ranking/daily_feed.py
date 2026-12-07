@@ -54,6 +54,7 @@ from app.ranking.score import (
 )
 from app.ranking.selection import select_with_backfill
 
+
 @dataclass
 class _SharedFeedContext:
     """Candidate events + derived series keys — identical for every page of
@@ -277,7 +278,9 @@ async def _load_feed_build_context(
     if not users:
         return None
 
-    personas_by_user: dict[int, list[tuple[float, dict]]] = {uid: [] for uid in user_ids}
+    personas_by_user: dict[int, list[tuple[float, dict]]] = {
+        uid: [] for uid in user_ids
+    }
     up_rows = (
         await db.scalars(
             select(UserPersona)
@@ -488,7 +491,9 @@ async def build_daily_feeds(db: AsyncSession) -> dict:
             "candidate_events": 0,
         }
 
-    event_rows, candidate_series_key, event_factors = await _load_candidate_events(db, now)
+    event_rows, candidate_series_key, event_factors = await _load_candidate_events(
+        db, now
+    )
     shared = _SharedFeedContext(
         event_rows=event_rows,
         candidate_series_key=candidate_series_key,
@@ -510,20 +515,20 @@ async def build_daily_feeds(db: AsyncSession) -> dict:
             # hold the single process's event loop for seconds.
             await asyncio.sleep(0)
             event_ids = _build_one_user_feed(user, build_ctx, now)
-            daily_feed_rows.append(
-                {
-                    "user_id": user.id,
-                    "feed_date": today,
-                    "event_ids": event_ids,
-                    "built_at": now,
-                }
-            )
+            daily_feed_rows.append({
+                "user_id": user.id,
+                "feed_date": today,
+                "event_ids": event_ids,
+                "built_at": now,
+            })
             if event_ids:
                 built += 1
             else:
                 empty += 1
         await _persist_daily_feeds(db, daily_feed_rows)
-        await daily5.assign(db, {row["user_id"]: row["event_ids"] for row in daily_feed_rows})
+        await daily5.assign(
+            db, {row["user_id"]: row["event_ids"] for row in daily_feed_rows}
+        )
         await db.commit()
         total_users += len(build_ctx.users)
 
@@ -557,7 +562,15 @@ async def build_daily_feed_for_user(db: AsyncSession, user_id: int) -> dict:
     event_ids = _build_one_user_feed(user, build_ctx, now)
 
     await _persist_daily_feeds(
-        db, [{"user_id": user.id, "feed_date": today, "event_ids": event_ids, "built_at": now}]
+        db,
+        [
+            {
+                "user_id": user.id,
+                "feed_date": today,
+                "event_ids": event_ids,
+                "built_at": now,
+            }
+        ],
     )
     await db.commit()
     return {

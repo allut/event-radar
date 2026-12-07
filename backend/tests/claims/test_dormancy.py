@@ -15,10 +15,18 @@ from app.events.queries import event_series_key, serialize_event_series_key
 from tests.conftest import build_event
 
 
-
-def _claim(claim_id: int, *, publisher_id=None, event_series_key=None, status=CLAIM_STATUS_APPROVED):
+def _claim(
+    claim_id: int,
+    *,
+    publisher_id=None,
+    event_series_key=None,
+    status=CLAIM_STATUS_APPROVED,
+):
     return SimpleNamespace(
-        id=claim_id, publisher_id=publisher_id, event_series_key=event_series_key, status=status
+        id=claim_id,
+        publisher_id=publisher_id,
+        event_series_key=event_series_key,
+        status=status,
     )
 
 
@@ -88,7 +96,9 @@ class TestApplyClaimDormancy:
 
 
 class TestLoadClaimsForEvents:
-    def _mock_db(self, publisher_rows: list[tuple[int, int]], claims: list) -> MagicMock:
+    def _mock_db(
+        self, publisher_rows: list[tuple[int, int]], claims: list
+    ) -> MagicMock:
         db = MagicMock()
         exec_result = MagicMock()
         exec_result.all = MagicMock(return_value=publisher_rows)
@@ -116,7 +126,8 @@ class TestLoadClaimsForEvents:
         # Big-O audit M4: every IN list is split at SQL_IN_CHUNK_SIZE so
         # a large window can't exceed Postgres's bind-parameter cap.
         events = [
-            build_event(event_id=i, title=f"Show {i}", venue_name=None) for i in range(1, 6)
+            build_event(event_id=i, title=f"Show {i}", venue_name=None)
+            for i in range(1, 6)
         ]
         db = self._mock_db(publisher_rows=[], claims=[])
 
@@ -161,7 +172,9 @@ class TestLoadClaimsForEvents:
         # granted against) — re-matching must still succeed purely from its
         # own source-provided title/venue.
         original_grant_event_id = 1
-        new_occurrence = build_event(event_id=99999, title="Jazz Night", venue_name="Club X")
+        new_occurrence = build_event(
+            event_id=99999, title="Jazz Night", venue_name="Club X"
+        )
         key = serialize_event_series_key(event_series_key("Jazz Night", "Club X"))
         claim = _claim(9, event_series_key=key)
         db = self._mock_db(publisher_rows=[], claims=[claim])
@@ -198,9 +211,10 @@ class TestLoadClaimsForEvents:
         event = build_event(event_id=501, title="Jazz Night", venue_name="Club X")
         publisher_claim = _claim(9, publisher_id=55)
         stray_series_claim = _claim(
-            10, event_series_key=serialize_event_series_key(
+            10,
+            event_series_key=serialize_event_series_key(
                 event_series_key("Jazz Night", "Club X")
-            )
+            ),
         )
         db = self._mock_db(
             publisher_rows=[(501, 55)], claims=[publisher_claim, stray_series_claim]

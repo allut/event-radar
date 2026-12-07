@@ -37,7 +37,12 @@ BUMPED_FILES = (
 )
 # The generator reads all of shared/ and rewrites every _generated/ file, so an
 # uncommitted edit there would leak into the bump commit.
-BUMP_PATHS = (*BUMPED_FILES, "shared", "backend/app/_generated", "frontend/src/_generated")
+BUMP_PATHS = (
+    *BUMPED_FILES,
+    "shared",
+    "backend/app/_generated",
+    "frontend/src/_generated",
+)
 BRANCH = "master"
 REMOTE = "origin"
 PARTS = ("patch", "minor", "major")
@@ -56,7 +61,9 @@ def _git(*args: str) -> str:
 
 
 def _current_version() -> str:
-    return str(json.loads((REPO / PACKAGE_JSON).read_text(encoding="utf-8")).get("version"))
+    return str(
+        json.loads((REPO / PACKAGE_JSON).read_text(encoding="utf-8")).get("version")
+    )
 
 
 def _next_version(version: str, part: str) -> str:
@@ -84,7 +91,9 @@ def _check_tree(tag: str) -> int:
     _git("fetch", "--quiet", "--tags", REMOTE, BRANCH)
     behind = _git("rev-list", "--count", f"{BRANCH}..{REMOTE}/{BRANCH}")
     if behind != "0":
-        raise Refused(f"{BRANCH} is {behind} commit(s) behind {REMOTE}/{BRANCH}; pull first")
+        raise Refused(
+            f"{BRANCH} is {behind} commit(s) behind {REMOTE}/{BRANCH}; pull first"
+        )
     if _git("tag", "--list", tag):
         raise Refused(f"tag {tag} already exists")
     return int(_git("rev-list", "--count", f"{REMOTE}/{BRANCH}..{BRANCH}"))
@@ -101,10 +110,20 @@ def _run(*cmd: str, cwd: Path = REPO) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Bump the app version, commit, tag and push it.")
+    parser = argparse.ArgumentParser(
+        description="Bump the app version, commit, tag and push it."
+    )
     parser.add_argument("part", nargs="?", choices=PARTS, default="patch")
-    parser.add_argument("--dry-run", action="store_true", help="run the checks and print the versions; change no file")
-    parser.add_argument("--no-push", action="store_true", help="commit and tag, but leave the push to you")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="run the checks and print the versions; change no file",
+    )
+    parser.add_argument(
+        "--no-push",
+        action="store_true",
+        help="commit and tag, but leave the push to you",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -118,7 +137,9 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"{old} -> {new}")
     if ahead:
-        print(f"{BRANCH} is {ahead} commit(s) ahead of {REMOTE}/{BRANCH}; they are pushed with the bump")
+        print(
+            f"{BRANCH} is {ahead} commit(s) ahead of {REMOTE}/{BRANCH}; they are pushed with the bump"
+        )
     if args.dry_run:
         return 0
 
@@ -128,8 +149,11 @@ def main(argv: list[str] | None = None) -> int:
         _run("git", "add", "--", *BUMPED_FILES)
         _run("git", "commit", "--quiet", "-m", f"Update app version to {new}")
     except RuntimeError as exc:
-        print(f"error: {exc}; the bump is left staged. Fix and commit it, or drop it with:\n"
-              f"  git restore --staged --worktree -- {' '.join(BUMPED_FILES)}", file=sys.stderr)
+        print(
+            f"error: {exc}; the bump is left staged. Fix and commit it, or drop it with:\n"
+            f"  git restore --staged --worktree -- {' '.join(BUMPED_FILES)}",
+            file=sys.stderr,
+        )
         return 1
     try:
         _run("git", "tag", tag)
@@ -144,10 +168,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         _run("git", "push", "--atomic", REMOTE, BRANCH, tag)
     except RuntimeError:
-        print(f"error: push failed; {tag} is committed and tagged locally, nothing reached {REMOTE}.\n"
-              f"If {REMOTE}/{BRANCH} moved, re-tag after the rebase:\n"
-              f"  git tag -d {tag} && git pull --rebase && git tag {tag}\n"
-              f"Then: git push --atomic {REMOTE} {BRANCH} {tag}", file=sys.stderr)
+        print(
+            f"error: push failed; {tag} is committed and tagged locally, nothing reached {REMOTE}.\n"
+            f"If {REMOTE}/{BRANCH} moved, re-tag after the rebase:\n"
+            f"  git tag -d {tag} && git pull --rebase && git tag {tag}\n"
+            f"Then: git push --atomic {REMOTE} {BRANCH} {tag}",
+            file=sys.stderr,
+        )
         return 1
     print(f"pushed {BRANCH} and {tag} to {REMOTE}")
     return 0

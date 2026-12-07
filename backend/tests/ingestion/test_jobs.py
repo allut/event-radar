@@ -83,7 +83,9 @@ async def test_ingest_source_error_commits_and_reraises(mock_db, monkeypatch):
     adapter = MagicMock()
     adapter.run = AsyncMock(side_effect=RuntimeError("boom"))
     monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
-    monkeypatch.setattr(jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)})
+    monkeypatch.setattr(
+        jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)}
+    )
 
     with pytest.raises(RuntimeError, match="boom"):
         await jobs.ingest_source("fienta")
@@ -93,14 +95,18 @@ async def test_ingest_source_error_commits_and_reraises(mock_db, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_ingest_source_error_commit_fails_falls_back_to_rollback(mock_db, monkeypatch):
+async def test_ingest_source_error_commit_fails_falls_back_to_rollback(
+    mock_db, monkeypatch
+):
     mock_db.scalar.return_value = _make_source(slug="fienta")
     mock_db.commit.side_effect = RuntimeError("commit-failed")
 
     adapter = MagicMock()
     adapter.run = AsyncMock(side_effect=RuntimeError("boom"))
     monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
-    monkeypatch.setattr(jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)})
+    monkeypatch.setattr(
+        jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)}
+    )
 
     with pytest.raises(RuntimeError, match="boom"):
         await jobs.ingest_source("fienta")
@@ -231,7 +237,10 @@ _RETRIED_JOBS = [
     ("classify_pending_job", "app.llm.classifier.classify_pending"),
     ("publish_pending_job", "app.publish.publish_pending"),
     ("geocode_pending_job", "app.ingestion.geocode.geocode_pending"),
-    ("backfill_publisher_ids_job", "app.ingestion.publisher_backfill.backfill_publisher_ids"),
+    (
+        "backfill_publisher_ids_job",
+        "app.ingestion.publisher_backfill.backfill_publisher_ids",
+    ),
 ]
 
 

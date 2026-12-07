@@ -73,7 +73,9 @@ class TestGateClause6:
         return result.reason
 
     @pytest.mark.asyncio
-    async def test_clearance_covering_the_restriction_lets_it_show(self, db, make) -> None:
+    async def test_clearance_covering_the_restriction_lets_it_show(
+        self, db, make
+    ) -> None:
         assert await self.reason(db, make, "gambling", "gambling") is None
 
     @pytest.mark.asyncio
@@ -92,15 +94,17 @@ class TestGateClause6:
         assert (await evaluate_gate(db, [promo], LIVE_NOW))[0].reason is None
         ev.promotion_restriction = "alcohol"
         await db.flush()
-        assert (
-            await evaluate_gate(db, [promo], LIVE_NOW)
-        )[0].reason == PROMOTION_NOT_SHOWING_RESTRICTION_FLAGGED
+        assert (await evaluate_gate(db, [promo], LIVE_NOW))[
+            0
+        ].reason == PROMOTION_NOT_SHOWING_RESTRICTION_FLAGGED
 
 
 class TestGrantClearance:
     @pytest.mark.asyncio
     async def test_restricted_event_needs_checkbox_and_note(self, db, make) -> None:
-        ev = await make.event(submitted_by=await make.organizer(), promotion_restriction="alcohol")
+        ev = await make.event(
+            submitted_by=await make.organizer(), promotion_restriction="alcohol"
+        )
         assert await refused_codes(db, ev, req()) == [
             PROMOTION_ERROR_CLEARANCE_REQUIRED,
             PROMOTION_ERROR_CLEARANCE_NOTE_REQUIRED,
@@ -108,17 +112,22 @@ class TestGrantClearance:
         assert await refused_codes(
             db, ev, req(restriction_clearance_confirmed=True)
         ) == [PROMOTION_ERROR_CLEARANCE_NOTE_REQUIRED]
-        assert await refused_codes(
-            db, ev, req(restriction_clearance_note="ok")
-        ) == [PROMOTION_ERROR_CLEARANCE_REQUIRED]
+        assert await refused_codes(db, ev, req(restriction_clearance_note="ok")) == [
+            PROMOTION_ERROR_CLEARANCE_REQUIRED
+        ]
 
     @pytest.mark.asyncio
     async def test_clearance_is_recorded_on_the_promotion(self, db, make) -> None:
-        ev = await make.event(submitted_by=await make.organizer(), promotion_restriction="alcohol")
+        ev = await make.event(
+            submitted_by=await make.organizer(), promotion_restriction="alcohol"
+        )
         promo = await grant_promotion(
             db,
             ev,
-            req(restriction_clearance_confirmed=True, restriction_clearance_note=" tasting only "),
+            req(
+                restriction_clearance_confirmed=True,
+                restriction_clearance_note=" tasting only ",
+            ),
             NOW,
         )
         assert promo.restriction_cleared == "alcohol"
@@ -146,18 +155,28 @@ class TestGrantClearance:
 
     @pytest.mark.asyncio
     async def test_api_refuses_without_clearance(self, client, db, make) -> None:
-        ev = await make.event(submitted_by=await make.organizer(), promotion_restriction="weapons")
-        resp = await client.post(f"/admin/events/{ev.id}/promotions", json=self.API_BODY)
+        ev = await make.event(
+            submitted_by=await make.organizer(), promotion_restriction="weapons"
+        )
+        resp = await client.post(
+            f"/admin/events/{ev.id}/promotions", json=self.API_BODY
+        )
         assert resp.status_code == 422
         assert resp.json()["detail"]["code"] == PROMOTION_ERROR_CLEARANCE_REQUIRED
 
     @pytest.mark.asyncio
     async def test_api_records_clearance(self, client, db, make) -> None:
-        ev = await make.event(submitted_by=await make.organizer(), promotion_restriction="weapons")
+        ev = await make.event(
+            submitted_by=await make.organizer(), promotion_restriction="weapons"
+        )
         body = self.API_BODY
         resp = await client.post(
             f"/admin/events/{ev.id}/promotions",
-            json={**body, "restriction_clearance_confirmed": True, "restriction_clearance_note": "ok"},
+            json={
+                **body,
+                "restriction_clearance_confirmed": True,
+                "restriction_clearance_note": "ok",
+            },
         )
         assert resp.status_code == 201
         assert resp.json()["restriction_clearance"]["restriction"] == "weapons"
@@ -179,7 +198,9 @@ class TestClearNewlyFlagged:
 
         promo, ev = await self.flagged_live(db, make)
         Clock.now = LIVE_NOW
-        resp = await client.post(f"/admin/promotions/{promo.id}/clear-restriction", json={"note": "licensed"})
+        resp = await client.post(
+            f"/admin/promotions/{promo.id}/clear-restriction", json={"note": "licensed"}
+        )
         assert resp.status_code == 200, resp.text
         assert resp.json()["restriction_clearance"]["restriction"] == "gambling"
         await db.refresh(promo)
@@ -191,7 +212,9 @@ class TestClearNewlyFlagged:
 
         promo, ev = await self.flagged_live(db, make)
         Clock.now = LIVE_NOW
-        resp = await client.post(f"/admin/promotions/{promo.id}/clear-restriction", json={"note": "  "})
+        resp = await client.post(
+            f"/admin/promotions/{promo.id}/clear-restriction", json={"note": "  "}
+        )
         assert resp.json()["detail"]["code"] == PROMOTION_ERROR_CLEARANCE_NOTE_REQUIRED
 
     @pytest.mark.asyncio
@@ -202,11 +225,15 @@ class TestClearNewlyFlagged:
         Clock.now = LIVE_NOW
         ev.promotion_restriction = "none"
         await db.flush()
-        resp = await client.post(f"/admin/promotions/{promo.id}/clear-restriction", json={"note": "x"})
+        resp = await client.post(
+            f"/admin/promotions/{promo.id}/clear-restriction", json={"note": "x"}
+        )
         assert resp.json()["detail"]["code"] == PROMOTION_ERROR_CLEARANCE_NOT_NEEDED
 
     @pytest.mark.asyncio
-    async def test_notice_goes_out_for_newly_flagged_uncleared_only(self, db, make) -> None:
+    async def test_notice_goes_out_for_newly_flagged_uncleared_only(
+        self, db, make
+    ) -> None:
         org = await make.organizer()
         newly = await classified(make, org=org)
         newly.promotion_restriction = "tobacco"
@@ -218,7 +245,8 @@ class TestClearNewlyFlagged:
         await promote(db, cleared, org, restriction_cleared="tobacco")
         await promote(db, unchanged, org)
         with patch(
-            "app.promotions.restriction.send_restriction_flagged_notice", new=AsyncMock()
+            "app.promotions.restriction.send_restriction_flagged_notice",
+            new=AsyncMock(),
         ) as send:
             notified = await notify_newly_restricted(
                 db, [(newly, "none"), (cleared, None), (unchanged, "tobacco")], LIVE_NOW
@@ -227,7 +255,9 @@ class TestClearNewlyFlagged:
         assert send.await_count == 1
 
     @pytest.mark.asyncio
-    async def test_notices_share_one_client_and_survive_a_failure(self, db, make) -> None:
+    async def test_notices_share_one_client_and_survive_a_failure(
+        self, db, make
+    ) -> None:
         org = await make.organizer()
         events = [await classified(make, i, org=org) for i in range(3)]
         promos = []
@@ -249,7 +279,9 @@ class TestClearNewlyFlagged:
 
         with (
             patch("app.promotions.restriction.resend_http_client", new=one_client),
-            patch("app.promotions.restriction.send_restriction_flagged_notice", new=send),
+            patch(
+                "app.promotions.restriction.send_restriction_flagged_notice", new=send
+            ),
         ):
             notified = await notify_newly_restricted(
                 db, [(ev, "none") for ev in events], LIVE_NOW
@@ -267,10 +299,18 @@ class TestClearNewlyFlagged:
         ev = await classified(make, org=org)
         ev.promotion_restriction = "political"
         promo = await promote(db, ev, org)
-        monkeypatch.setattr(promotion_admin.settings, "CONTACT_TO_ADDRESS", "owner@radar.example")
-        monkeypatch.setattr(promotion_admin.settings, "FRONTEND_URL", "https://radar.example")
-        with patch.object(promotion_admin, "send_resend_email", new=AsyncMock()) as send:
-            await promotion_admin.send_restriction_flagged_notice(promo, ev, "political")
+        monkeypatch.setattr(
+            promotion_admin.settings, "CONTACT_TO_ADDRESS", "owner@radar.example"
+        )
+        monkeypatch.setattr(
+            promotion_admin.settings, "FRONTEND_URL", "https://radar.example"
+        )
+        with patch.object(
+            promotion_admin, "send_resend_email", new=AsyncMock()
+        ) as send:
+            await promotion_admin.send_restriction_flagged_notice(
+                promo, ev, "political"
+            )
         payload = send.await_args.args[0]
         assert payload["to"] == ["owner@radar.example"]
         assert f"https://radar.example/admin/promotions/{promo.id}" in payload["text"]
@@ -305,7 +345,9 @@ def groq_only(post: AsyncMock) -> Iterator[None]:
 
 class TestAssessAgainstRealTable:
     @pytest.mark.asyncio
-    async def test_llm_call_row_persists_and_second_assess_hits_cache(self, db, make) -> None:
+    async def test_llm_call_row_persists_and_second_assess_hits_cache(
+        self, db, make
+    ) -> None:
         from sqlalchemy import func, select
 
         from app.models.llm import LlmCall
@@ -322,7 +364,9 @@ class TestAssessAgainstRealTable:
             await db.flush()
         assert ev.promotion_restriction == "alcohol"
         assert post.await_count == 1
-        rows = await db.scalar(select(func.count()).select_from(LlmCall).where(LlmCall.event_id == ev.id))
+        rows = await db.scalar(
+            select(func.count()).select_from(LlmCall).where(LlmCall.event_id == ev.id)
+        )
         assert rows == 1
 
 
@@ -333,7 +377,9 @@ class TestBackfill:
         owned = await make.event(submitted_by=org)
         unowned = await make.event()
         done = await make.event(submitted_by=org, promotion_restriction="none")
-        answers = AsyncMock(return_value=({"promotion_restriction": "gambling"}, "groq/x"))
+        answers = AsyncMock(
+            return_value=({"promotion_restriction": "gambling"}, "groq/x")
+        )
         with patch("app.promotions.restriction.llm_json_or_none", answers):
             first = await backfill_restrictions(db, NOW)
             second = await backfill_restrictions(db, NOW)
@@ -345,7 +391,9 @@ class TestBackfill:
         assert answers.await_count == first["assessed"]  # idempotent: no re-assess
 
     @pytest.mark.asyncio
-    async def test_fresh_page_wider_than_the_fan_out_is_fully_assessed(self, db, make) -> None:
+    async def test_fresh_page_wider_than_the_fan_out_is_fully_assessed(
+        self, db, make
+    ) -> None:
         """The backfill script's shape: a fresh session (venues not loaded) and
         more events than LLM_BATCH_FANOUT_CONCURRENCY, through the real
         `llm_json`. Every event is assessed, its linked venue reaches the prompt,
@@ -374,7 +422,9 @@ class TestBackfill:
     @pytest.mark.asyncio
     async def test_llm_outage_leaves_event_unassessed(self, db, make) -> None:
         owned = await make.event(submitted_by=await make.organizer())
-        with patch("app.promotions.restriction.llm_json_or_none", AsyncMock(return_value=None)):
+        with patch(
+            "app.promotions.restriction.llm_json_or_none", AsyncMock(return_value=None)
+        ):
             await backfill_restrictions(db, NOW)
         assert owned.promotion_restriction is None
 
@@ -392,7 +442,9 @@ async def report_client(db) -> AsyncIterator[AsyncClient]:
 
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_current_user] = lambda: user
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c
 
 
@@ -420,7 +472,9 @@ class TestPromotedReports:
             )
         await db.flush()
         Clock.now = LIVE_NOW
-        rows = (await client.get("/admin/reports", params={"limit": 500})).json()["events"]
+        rows = (await client.get("/admin/reports", params={"limit": 500})).json()[
+            "events"
+        ]
         ids = [r["event_id"] for r in rows]
         assert ids.index(promoted.id) < ids.index(plain.id)  # beats illegal-first
         by_id = {r["event_id"]: r for r in rows}
@@ -428,12 +482,16 @@ class TestPromotedReports:
         assert by_id[plain.id]["is_promoted"] is False
 
     @pytest.mark.asyncio
-    async def test_notify_subject_gains_promoted_marker(self, report_client, db, make, monkeypatch) -> None:
+    async def test_notify_subject_gains_promoted_marker(
+        self, report_client, db, make, monkeypatch
+    ) -> None:
         org = await make.organizer()
         ev = await classified(make, org=org)
         await promote(db, ev, org)
         monkeypatch.setattr(reports_router, "now_tallinn", lambda: LIVE_NOW)
-        with patch.object(reports_router, "send_report_notification", new=AsyncMock()) as send:
+        with patch.object(
+            reports_router, "send_report_notification", new=AsyncMock()
+        ) as send:
             resp = await report_client.post(
                 "/reports", json={"event_id": ev.id, "reason": "spam_or_scam"}
             )
@@ -441,14 +499,18 @@ class TestPromotedReports:
         assert send.await_args.kwargs["is_promoted"] is True
 
     @pytest.mark.asyncio
-    async def test_report_never_pauses_a_promotion(self, report_client, db, make, monkeypatch) -> None:
+    async def test_report_never_pauses_a_promotion(
+        self, report_client, db, make, monkeypatch
+    ) -> None:
         org = await make.organizer()
         ev = await classified(make, org=org)
         ev.promotion_restriction = "none"
         promo = await promote(db, ev, org)
         monkeypatch.setattr(reports_router, "now_tallinn", lambda: LIVE_NOW)
         with patch.object(reports_router, "send_report_notification", new=AsyncMock()):
-            await report_client.post("/reports", json={"event_id": ev.id, "reason": "spam_or_scam"})
+            await report_client.post(
+                "/reports", json={"event_id": ev.id, "reason": "spam_or_scam"}
+            )
         await db.refresh(promo)
         assert promo.status == PROMOTION_STATUS_PAID
         [result] = await evaluate_gate(db, [promo], LIVE_NOW)

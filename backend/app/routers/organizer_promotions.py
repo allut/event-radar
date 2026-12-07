@@ -40,7 +40,12 @@ from app.promotions.organizer_view import (
     serialize_request,
 )
 from app.promotions.owners import resolve_owner_ids
-from app.promotions.requests import RequestInput, RequestNotFound, create_request, withdraw_request
+from app.promotions.requests import (
+    RequestInput,
+    RequestNotFound,
+    create_request,
+    withdraw_request,
+)
 from app.promotions.views import validation_payload
 from app.promotions.windows import now_tallinn
 from app.events.localize import resolve_title
@@ -87,7 +92,9 @@ class PromotionRequestBody(BaseModel):
         return value
 
 
-async def _own_event_or_404(db: AsyncSession, event_id: int, organizer: Organizer) -> Event:
+async def _own_event_or_404(
+    db: AsyncSession, event_id: int, organizer: Organizer
+) -> Event:
     """The event, only when this Organizer currently owns it (submitter or an
     approved, non-dormant claim); 404 otherwise, whatever the reason."""
     event = await db.get(Event, event_id)
@@ -181,7 +188,9 @@ async def create_promotion_request(
     except PromotionRefused as refused:
         await db.rollback()
         raise promotion_refusal(refused) from None
-    payload = serialize_request(promotion_request, resolve_title(event, current_organizer.locale))
+    payload = serialize_request(
+        promotion_request, resolve_title(event, current_organizer.locale)
+    )
     await db.commit()
     try:
         await send_request_notice(promotion_request, event, current_organizer)
@@ -211,14 +220,17 @@ async def withdraw_promotion_request(
         )
     except RequestNotFound:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_PROMOTION_REQUEST_NOT_FOUND
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_PROMOTION_REQUEST_NOT_FOUND,
         ) from None
     except PromotionRefused as refused:
         await db.rollback()
         raise promotion_refusal(refused) from None
     event = await db.get(Event, promotion_request.event_id)
     assert event is not None
-    payload = serialize_request(promotion_request, resolve_title(event, current_organizer.locale))
+    payload = serialize_request(
+        promotion_request, resolve_title(event, current_organizer.locale)
+    )
     await db.commit()
     return payload
 

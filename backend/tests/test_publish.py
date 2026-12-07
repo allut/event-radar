@@ -85,7 +85,9 @@ async def test_reject_breakdown_statement_bounds_to_recent_window(mock_db):
     match = re.search(r"events\.starts_at >= '([^']+)'", compiled)
     assert match is not None
     cutoff = datetime.fromisoformat(match.group(1))
-    expected = datetime.now(TALLINN_TZ) - timedelta(days=PUBLISH_DIAGNOSTICS_WINDOW_DAYS)
+    expected = datetime.now(TALLINN_TZ) - timedelta(
+        days=PUBLISH_DIAGNOSTICS_WINDOW_DAYS
+    )
     assert abs((cutoff - expected).total_seconds()) < 5
 
 

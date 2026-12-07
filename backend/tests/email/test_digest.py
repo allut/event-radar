@@ -1,4 +1,5 @@
 """Tests for email/digest.py — HTML builder and date formatter."""
+
 import re
 from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -20,6 +21,7 @@ from app.promotions.digest_slot import DigestSlot
 # ---------------------------------------------------------------------------
 # _format_feed_date
 # ---------------------------------------------------------------------------
+
 
 class TestFormatFeedDate:
     def test_en_format(self):
@@ -55,6 +57,7 @@ class TestFormatFeedDate:
 # _format_event_time
 # ---------------------------------------------------------------------------
 
+
 class TestFormatEventTime:
     def test_includes_hhmm(self):
         starts_at = datetime(2026, 5, 20, 17, 0, tzinfo=timezone.utc)  # 20:00 EET
@@ -62,7 +65,9 @@ class TestFormatEventTime:
         assert "20:00" in result
 
     def test_includes_day_name_en(self):
-        starts_at = datetime(2026, 5, 20, 0, 0, tzinfo=timezone.utc)  # May 20 UTC = May 20 EET
+        starts_at = datetime(
+            2026, 5, 20, 0, 0, tzinfo=timezone.utc
+        )  # May 20 UTC = May 20 EET
         result = _format_event_time(starts_at, "en")
         assert "Wednesday" in result
 
@@ -76,6 +81,7 @@ class TestFormatEventTime:
 # build_digest_html
 # ---------------------------------------------------------------------------
 
+
 class TestDigestRunScopedCaches:
     def test_block_cache_renders_each_event_locale_once(self, make_event):
         event = make_event()
@@ -85,11 +91,17 @@ class TestDigestRunScopedCaches:
         ) as build:
             for _ in range(3):
                 build_digest_html(
-                    [event], date(2026, 5, 20), "en", "https://eventradar.ee",
+                    [event],
+                    date(2026, 5, 20),
+                    "en",
+                    "https://eventradar.ee",
                     block_cache=cache,
                 )
             build_digest_html(
-                [event], date(2026, 5, 20), "et", "https://eventradar.ee",
+                [event],
+                date(2026, 5, 20),
+                "et",
+                "https://eventradar.ee",
                 block_cache=cache,
             )
         assert build.call_count == 2  # one per (event, locale)
@@ -112,15 +124,14 @@ class TestDigestRunScopedCaches:
         mock_db.scalars.side_effect = [feeds, fresh_rows]
         cache = {1: cached}
 
-        _, event_map = await _load_digest_data(
-            mock_db, date(2026, 5, 20), [10], cache
-        )
+        _, event_map = await _load_digest_data(mock_db, date(2026, 5, 20), [10], cache)
 
         assert event_map == {1: cached, 2: fresh}
         compiled = str(
-            mock_db.scalars.call_args_list[1].args[0].compile(
-                compile_kwargs={"literal_binds": True}
-            )
+            mock_db.scalars
+            .call_args_list[1]
+            .args[0]
+            .compile(compile_kwargs={"literal_binds": True})
         )
         assert "events.id IN (2)" in compiled  # only the missing id is queried
 
@@ -128,17 +139,25 @@ class TestDigestRunScopedCaches:
 class TestBuildDigestHtml:
     def test_returns_html_string(self, make_event):
         events = [make_event()]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert html.startswith("<!DOCTYPE html>")
 
     def test_contains_event_title(self, make_event):
         events = [make_event(title="Jazz Night in Tallinn")]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "Jazz Night in Tallinn" in html
 
     def test_contains_why_go_bullets(self, make_event):
-        events = [make_event(why_go=["Great music", "Central venue", "Affordable price"])]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        events = [
+            make_event(why_go=["Great music", "Central venue", "Affordable price"])
+        ]
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "Great music" in html
         assert "Central venue" in html
 
@@ -149,36 +168,48 @@ class TestBuildDigestHtml:
         event = make_event(title="Jazz Night in Tallinn")
         event.claim_status = "claimed"
         event.listed_by = "Tallinn Jazz Club"
-        html = build_digest_html([event], date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            [event], date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "Tallinn Jazz Club" not in html
         assert "Listed by" not in html
 
     def test_at_most_3_bullets(self, make_event):
         bullets = ["A", "B", "C", "D", "E"]
         events = [make_event(why_go=bullets)]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         # Only first 3 should appear
         assert "&#9670;</span>A</p>" in html
         assert "&#9670;</span>D</p>" not in html
 
     def test_free_event_en(self, make_event):
         events = [make_event(price_min=0.0)]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "Free" in html
 
     def test_free_event_et(self, make_event):
         events = [make_event(price_min=0.0)]
-        html = build_digest_html(events, date(2026, 5, 20), "et", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "et", "https://eventradar.ee"
+        )
         assert "Tasuta" in html
 
     def test_free_event_ru(self, make_event):
         events = [make_event(price_min=0.0)]
-        html = build_digest_html(events, date(2026, 5, 20), "ru", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "ru", "https://eventradar.ee"
+        )
         assert "Бесплатно" in html
 
     def test_paid_event_shows_price(self, make_event):
         events = [make_event(price_min=12.0)]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "12" in html
 
     def test_et_subject_label(self):
@@ -199,7 +230,9 @@ class TestBuildDigestHtml:
 
     def test_frontend_url_used_in_event_link(self, make_event):
         events = [make_event(event_id=42)]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "https://eventradar.ee/en/events/42" in html
 
     @pytest.mark.parametrize(
@@ -208,7 +241,9 @@ class TestBuildDigestHtml:
     def test_links_carry_locale_prefix(self, make_event, locale, prefix):
         # #499 — every frontend link opens the recipient's locale; ET is bare.
         events = [make_event(event_id=42)]
-        html = build_digest_html(events, date(2026, 5, 20), locale, "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), locale, "https://eventradar.ee"
+        )
         assert f'href="https://eventradar.ee{prefix}/events/42"' in html
         assert f'href="https://eventradar.ee{prefix or "/"}"' in html
         assert f'href="https://eventradar.ee{prefix}/settings"' in html
@@ -224,7 +259,10 @@ class TestBuildDigestHtml:
 
     def test_explicit_unsubscribe_url_overrides_default(self):
         html = build_digest_html(
-            [], date(2026, 5, 20), "en", "https://eventradar.ee",
+            [],
+            date(2026, 5, 20),
+            "en",
+            "https://eventradar.ee",
             "https://eventradar.ee/unsubscribe?token=abc123",
         )
         assert "https://eventradar.ee/unsubscribe?token=abc123" in html
@@ -232,21 +270,29 @@ class TestBuildDigestHtml:
 
     def test_multiple_events_all_rendered(self, make_event):
         events = [make_event(event_id=i, title=f"Event {i}") for i in range(1, 6)]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         for i in range(1, 6):
             assert f"Event {i}" in html
 
     def test_venue_in_meta(self, make_event):
         events = [make_event(venue_name="Kultuurikatel")]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "Kultuurikatel" in html
 
     def test_venue_prefers_joined_venue_when_linked(self, make_event, make_venue):
         """#177: the digest must prefer the joined Venue over Event's own
         (write-time-NULL) venue_name once venue_id is set."""
-        venue = make_venue(name="Telliskivi Creative City", name_en="Telliskivi Loomelinnak")
+        venue = make_venue(
+            name="Telliskivi Creative City", name_en="Telliskivi Loomelinnak"
+        )
         events = [make_event(venue_id=1, venue=venue, venue_name=None)]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "Telliskivi Loomelinnak" in html
 
     def test_no_events_et_locale(self):
@@ -258,41 +304,61 @@ class TestBuildDigestHtml:
         assert "Сегодня нет событий" in html
 
     def test_why_go_localized_used_when_present(self, make_event):
-        events = [make_event(
-            why_go=["EN fallback"],
-            why_go_localized={"et": ["ET bullet 1", "ET bullet 2", "ET bullet 3"], "en": ["EN bullet"]},
-        )]
-        html = build_digest_html(events, date(2026, 5, 20), "et", "https://eventradar.ee")
+        events = [
+            make_event(
+                why_go=["EN fallback"],
+                why_go_localized={
+                    "et": ["ET bullet 1", "ET bullet 2", "ET bullet 3"],
+                    "en": ["EN bullet"],
+                },
+            )
+        ]
+        html = build_digest_html(
+            events, date(2026, 5, 20), "et", "https://eventradar.ee"
+        )
         assert "ET bullet 1" in html
         assert "EN fallback" not in html
 
     def test_why_go_localized_falls_back_to_en(self, make_event):
-        events = [make_event(
-            why_go=["raw fallback"],
-            why_go_localized={"en": ["EN bullet 1", "EN bullet 2", "EN bullet 3"]},
-        )]
-        html = build_digest_html(events, date(2026, 5, 20), "et", "https://eventradar.ee")
+        events = [
+            make_event(
+                why_go=["raw fallback"],
+                why_go_localized={"en": ["EN bullet 1", "EN bullet 2", "EN bullet 3"]},
+            )
+        ]
+        html = build_digest_html(
+            events, date(2026, 5, 20), "et", "https://eventradar.ee"
+        )
         assert "EN bullet 1" in html
         assert "raw fallback" not in html
 
     def test_why_go_localized_falls_back_to_bullets(self, make_event):
-        events = [make_event(
-            why_go=["bullets fallback"],
-            why_go_localized={},
-        )]
-        html = build_digest_html(events, date(2026, 5, 20), "et", "https://eventradar.ee")
+        events = [
+            make_event(
+                why_go=["bullets fallback"],
+                why_go_localized={},
+            )
+        ]
+        html = build_digest_html(
+            events, date(2026, 5, 20), "et", "https://eventradar.ee"
+        )
         assert "bullets fallback" in html
 
     def test_event_image_rendered_when_present(self, make_event):
         events = [make_event(image_url="https://www.piletilevi.ee/photo.jpg")]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert '<img src="https://www.piletilevi.ee/photo.jpg"' in html
 
     def test_own_cloudinary_image_rendered(self, make_event, monkeypatch):
         monkeypatch.setattr(settings, "CLOUDINARY_CLOUD_NAME", "er")
         url = "https://res.cloudinary.com/er/image/upload/v1/a.jpg"
         html = build_digest_html(
-            [make_event(image_url=url)], date(2026, 5, 20), "en", "https://eventradar.ee"
+            [make_event(image_url=url)],
+            date(2026, 5, 20),
+            "en",
+            "https://eventradar.ee",
         )
         assert f'<img src="{url}"' in html
 
@@ -309,45 +375,61 @@ class TestBuildDigestHtml:
             "https://notpiletilevi.ee/x.jpg",
         ],
     )
-    def test_untrusted_image_host_falls_back_to_band(self, make_event, monkeypatch, url):
+    def test_untrusted_image_host_falls_back_to_band(
+        self, make_event, monkeypatch, url
+    ):
         monkeypatch.setattr(settings, "CLOUDINARY_CLOUD_NAME", "er")
         html = build_digest_html(
-            [make_event(image_url=url)], date(2026, 5, 20), "en", "https://eventradar.ee"
+            [make_event(image_url=url)],
+            date(2026, 5, 20),
+            "en",
+            "https://eventradar.ee",
         )
         assert html.count("<img") == 1  # only the header brand mark
         assert "&#9670;" in html
 
     def test_branded_band_rendered_when_no_image(self, make_event):
         events = [make_event(image_url=None)]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "&#9670;" in html
         assert "MUSIC" in html  # default classification category from make_event
         assert html.count("<img") == 1  # only the header brand mark, no event image
 
     def test_header_carries_inline_brand_mark(self, make_event):
-        html = build_digest_html([make_event()], date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            [make_event()], date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert '<img src="cid:event-radar-mark"' in html
 
     def test_feed_button_links_to_frontend_root(self, make_event):
-        html = build_digest_html([make_event()], date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            [make_event()], date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert 'href="https://eventradar.ee/en"' in html
         assert "Open your feed" in html
 
     def test_tickets_link_present_when_event_url_set(self, make_event):
         events = [make_event()]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert 'href="https://example.com"' in html
         assert "Get tickets" in html
 
     def test_price_pill_rendered_for_paid_event(self, make_event):
         events = [make_event(price_min=12.0)]
-        html = build_digest_html(events, date(2026, 5, 20), "en", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "en", "https://eventradar.ee"
+        )
         assert "From €12" in html
 
 
 # ---------------------------------------------------------------------------
 # digest.subject_template
 # ---------------------------------------------------------------------------
+
 
 class TestDigestEmailSubjects:
     def test_all_locales_present(self):
@@ -359,13 +441,22 @@ class TestDigestEmailSubjects:
             assert "{date}" in TRANSLATIONS[locale]["digest.subject_template"]
 
     def test_en_subject_format(self):
-        assert ti("digest.subject_template", "en", date="Wednesday, May 20") == "Your Daily 5 — Wednesday, May 20"
+        assert (
+            ti("digest.subject_template", "en", date="Wednesday, May 20")
+            == "Your Daily 5 — Wednesday, May 20"
+        )
 
     def test_et_subject_format(self):
-        assert ti("digest.subject_template", "et", date="kolmapäev, 20. mai") == "Sinu Päeva 5 — kolmapäev, 20. mai"
+        assert (
+            ti("digest.subject_template", "et", date="kolmapäev, 20. mai")
+            == "Sinu Päeva 5 — kolmapäev, 20. mai"
+        )
 
     def test_ru_subject_format(self):
-        assert ti("digest.subject_template", "ru", date="среда, 20 мая") == "Ваша Пятёрка дня — среда, 20 мая"
+        assert (
+            ti("digest.subject_template", "ru", date="среда, 20 мая")
+            == "Ваша Пятёрка дня — среда, 20 мая"
+        )
 
 
 class TestDigestI18nConstants:
@@ -393,18 +484,25 @@ class TestDigestI18nConstants:
 
     def test_paid_event_et_locale(self, make_event):
         events = [make_event(price_min=15.0)]
-        html = build_digest_html(events, date(2026, 5, 20), "et", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "et", "https://eventradar.ee"
+        )
         assert "Alates" in html
 
     def test_t_falls_back_to_en_for_unknown_locale(self):
-        assert t("digest.subject_label", "xx") == TRANSLATIONS["en"]["digest.subject_label"]
+        assert (
+            t("digest.subject_label", "xx")
+            == TRANSLATIONS["en"]["digest.subject_label"]
+        )
 
     def test_t_returns_key_for_unknown_key(self):
         assert t("nonexistent.key", "en") == "nonexistent.key"
 
     def test_paid_event_ru_locale(self, make_event):
         events = [make_event(price_min=15.0)]
-        html = build_digest_html(events, date(2026, 5, 20), "ru", "https://eventradar.ee")
+        html = build_digest_html(
+            events, date(2026, 5, 20), "ru", "https://eventradar.ee"
+        )
         assert "От" in html
 
     def test_unsubscribe_et_locale(self):
@@ -468,7 +566,9 @@ class TestSendDailyDigestsDryRun:
         db = _make_db_with_user_and_feed(mock_db)
         with (
             patch("app.email.digest.datetime") as mock_dt,
-            patch("app.email.digest.send_digest_email", new_callable=AsyncMock) as mock_send,
+            patch(
+                "app.email.digest.send_digest_email", new_callable=AsyncMock
+            ) as mock_send,
         ):
             mock_dt.now.return_value.date.return_value = date(2026, 6, 9)
             result = await send_daily_digests(db, dry_run=True)
@@ -513,7 +613,9 @@ class TestSendDailyDigestsDryRun:
         db = _make_db_with_user_and_feed(mock_db)
         with (
             patch("app.email.digest.datetime") as mock_dt,
-            patch("app.email.digest.send_digest_email", new_callable=AsyncMock) as mock_send,
+            patch(
+                "app.email.digest.send_digest_email", new_callable=AsyncMock
+            ) as mock_send,
         ):
             mock_dt.now.return_value.date.return_value = date(2026, 6, 9)
             result = await send_daily_digests(db, dry_run=False)
@@ -553,7 +655,11 @@ class TestSendDailyDigestsDryRun:
 
         db = mock_db
         db.scalars = AsyncMock(
-            side_effect=[_sync_result([user.id]), _sync_result([user]), _sync_result([feed])]
+            side_effect=[
+                _sync_result([user.id]),
+                _sync_result([user]),
+                _sync_result([feed]),
+            ]
         )
 
         with patch("app.email.digest.datetime") as mock_dt:
@@ -593,6 +699,4 @@ class TestThemeClassHooksPresent:
         combined = digest_html + magic_link_html + report_html
 
         for cls in _THEME_CLASS_RULES:
-            assert re.search(
-                rf'class="[^"]*\b{re.escape(cls)}\b[^"]*"', combined
-            ), cls
+            assert re.search(rf'class="[^"]*\b{re.escape(cls)}\b[^"]*"', combined), cls

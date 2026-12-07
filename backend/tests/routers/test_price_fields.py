@@ -41,15 +41,23 @@ def test_price_fields_found() -> None:
 
 
 @pytest.mark.parametrize(
-    "bad", [PRICE_MAX_VALUE, 1e12, math.inf, math.nan, -1], ids=["max", "1e12", "inf", "nan", "negative"]
+    "bad",
+    [PRICE_MAX_VALUE, 1e12, math.inf, math.nan, -1],
+    ids=["max", "1e12", "inf", "nan", "negative"],
 )
-@pytest.mark.parametrize("label,adapter", PRICE_FIELDS, ids=[label for label, _ in PRICE_FIELDS])
-def test_price_field_rejects_out_of_range(label: str, adapter: TypeAdapter, bad: float) -> None:
+@pytest.mark.parametrize(
+    "label,adapter", PRICE_FIELDS, ids=[label for label, _ in PRICE_FIELDS]
+)
+def test_price_field_rejects_out_of_range(
+    label: str, adapter: TypeAdapter, bad: float
+) -> None:
     with pytest.raises(ValidationError):
         adapter.validate_python(bad)
 
 
-@pytest.mark.parametrize("label,adapter", PRICE_FIELDS, ids=[label for label, _ in PRICE_FIELDS])
+@pytest.mark.parametrize(
+    "label,adapter", PRICE_FIELDS, ids=[label for label, _ in PRICE_FIELDS]
+)
 def test_price_field_accepts_real_prices(label: str, adapter: TypeAdapter) -> None:
     assert adapter.validate_python(0) == 0
     assert adapter.validate_python(PRICE_MAX_VALUE - 0.01) == PRICE_MAX_VALUE - 0.01

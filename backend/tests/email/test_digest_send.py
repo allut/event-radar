@@ -40,7 +40,11 @@ async def test_success_calls_http_post(monkeypatch, make_event):
     monkeypatch.setattr(digest, "http_post", post)
 
     await send_digest_email(
-        "u@example.com", "en", [make_event(why_go=["a", "b", "c"])], date(2026, 7, 21), 7
+        "u@example.com",
+        "en",
+        [make_event(why_go=["a", "b", "c"])],
+        date(2026, 7, 21),
+        7,
     )
 
     post.assert_awaited_once()
@@ -90,7 +94,9 @@ async def test_unsubscribe_link_carries_locale_prefix(
     post = AsyncMock()
     monkeypatch.setattr(digest, "http_post", post)
 
-    await send_digest_email("u@example.com", locale, [make_event()], date(2026, 7, 21), 7)
+    await send_digest_email(
+        "u@example.com", locale, [make_event()], date(2026, 7, 21), 7
+    )
 
     body = post.call_args.kwargs["json_body"]
     assert f'href="https://app.radar.example{prefix}/unsubscribe?token=' in body["html"]

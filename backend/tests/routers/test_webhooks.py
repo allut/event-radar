@@ -2,6 +2,7 @@
 
 Tests the webhook endpoint in isolation — DB and background task are mocked.
 """
+
 import base64
 import hashlib
 import hmac
@@ -61,13 +62,19 @@ def _email_payload(
 
 
 def _svix_headers(
-    body: bytes, *, secret: str = TEST_SECRET, svix_id: str = "msg_test", timestamp: str | None = None
+    body: bytes,
+    *,
+    secret: str = TEST_SECRET,
+    svix_id: str = "msg_test",
+    timestamp: str | None = None,
 ) -> dict:
     """Build valid svix-id/svix-timestamp/svix-signature headers for body."""
     ts = timestamp or str(int(time.time()))
     key = base64.b64decode(secret[len("whsec_") :])
     signed_content = f"{svix_id}.{ts}.".encode() + body
-    sig = base64.b64encode(hmac.new(key, signed_content, hashlib.sha256).digest()).decode()
+    sig = base64.b64encode(
+        hmac.new(key, signed_content, hashlib.sha256).digest()
+    ).decode()
     return {
         SVIX_ID_HEADER: svix_id,
         SVIX_TIMESTAMP_HEADER: ts,
@@ -92,16 +99,24 @@ async def test_inbound_mail_accepted_with_valid_body(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
-    with patch("app.routers.webhooks.settings") as mock_settings, \
-         patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj), \
-         patch("app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS", frozenset({"example.com"})), \
-         patch("app.routers.webhooks._run_extraction"):
+    with (
+        patch("app.routers.webhooks.settings") as mock_settings,
+        patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj),
+        patch(
+            "app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS",
+            frozenset({"example.com"}),
+        ),
+        patch("app.routers.webhooks._run_extraction"),
+    ):
         mock_settings.RESEND_WEBHOOK_SECRET = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
                 json=_email_payload(),
@@ -123,13 +138,16 @@ async def test_inbound_mail_fails_closed_in_production_when_secret_unset(mock_db
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
     with patch("app.routers.webhooks.settings") as mock_settings:
         mock_settings.RESEND_WEBHOOK_SECRET = ""
         mock_settings.APP_ENV = "production"
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
                 json=_email_payload(),
@@ -146,12 +164,15 @@ async def test_inbound_mail_rejects_missing_signature_headers(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
     with patch("app.routers.webhooks.settings") as mock_settings:
         mock_settings.RESEND_WEBHOOK_SECRET = TEST_SECRET
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
                 json=_email_payload(),
@@ -173,6 +194,7 @@ async def test_inbound_mail_rejects_tampered_body(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
     tampered_payload = {**payload, "from": "attacker@evil.example"}
@@ -180,7 +202,9 @@ async def test_inbound_mail_rejects_tampered_body(mock_db):
     with patch("app.routers.webhooks.settings") as mock_settings:
         mock_settings.RESEND_WEBHOOK_SECRET = TEST_SECRET
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
                 content=json.dumps(tampered_payload).encode(),
@@ -203,12 +227,15 @@ async def test_inbound_mail_rejects_stale_timestamp(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
     with patch("app.routers.webhooks.settings") as mock_settings:
         mock_settings.RESEND_WEBHOOK_SECRET = TEST_SECRET
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
                 content=body,
@@ -231,12 +258,15 @@ async def test_inbound_mail_rejects_wrong_secret(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
     with patch("app.routers.webhooks.settings") as mock_settings:
         mock_settings.RESEND_WEBHOOK_SECRET = TEST_SECRET
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
                 content=body,
@@ -262,14 +292,19 @@ async def test_inbound_mail_accepts_valid_signature(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
-    with patch("app.routers.webhooks.settings") as mock_settings, \
-         patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj), \
-         patch("app.routers.webhooks._run_extraction"):
+    with (
+        patch("app.routers.webhooks.settings") as mock_settings,
+        patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj),
+        patch("app.routers.webhooks._run_extraction"),
+    ):
         mock_settings.RESEND_WEBHOOK_SECRET = TEST_SECRET
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
                 content=body,
@@ -298,15 +333,23 @@ async def test_inbound_mail_rejects_replayed_svix_id(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
-    with patch("app.routers.webhooks.settings") as mock_settings, \
-         patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj), \
-         patch("app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS", frozenset({"example.com"})), \
-         patch("app.routers.webhooks._run_extraction"):
+    with (
+        patch("app.routers.webhooks.settings") as mock_settings,
+        patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj),
+        patch(
+            "app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS",
+            frozenset({"example.com"}),
+        ),
+        patch("app.routers.webhooks._run_extraction"),
+    ):
         mock_settings.RESEND_WEBHOOK_SECRET = TEST_SECRET
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             first = await client.post(
                 "/webhooks/inbound-mail",
                 content=body,
@@ -333,13 +376,16 @@ async def test_inbound_mail_rejects_non_json_body(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
     with patch("app.routers.webhooks.settings") as mock_settings:
         mock_settings.RESEND_WEBHOOK_SECRET = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
                 content=b"this is not json",
@@ -369,17 +415,25 @@ async def test_inbound_mail_to_field_as_list_is_joined(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
-    with patch("app.routers.webhooks.settings") as mock_settings, \
-         patch("app.routers.webhooks.RawInboundEmail", side_effect=capture_email), \
-         patch("app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS", frozenset({"example.com"})), \
-         patch("app.routers.webhooks._run_extraction"):
+    with (
+        patch("app.routers.webhooks.settings") as mock_settings,
+        patch("app.routers.webhooks.RawInboundEmail", side_effect=capture_email),
+        patch(
+            "app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS",
+            frozenset({"example.com"}),
+        ),
+        patch("app.routers.webhooks._run_extraction"),
+    ):
         mock_settings.RESEND_WEBHOOK_SECRET = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
 
         payload = _email_payload(to=["a@example.com", "b@example.com"])
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post("/webhooks/inbound-mail", json=payload)
 
     assert resp.status_code == http.HTTPStatus.OK
@@ -404,7 +458,12 @@ async def test_inbound_mail_no_text_and_no_subject_skips_extraction(mock_db):
         "query_string": b"",
         "headers": [(b"content-type", b"application/json")],
     }
-    body = json.dumps({"from": "x@x.example", "to": "", "subject": "", "text": ""}).encode()
+    body = json.dumps({
+        "from": "x@x.example",
+        "to": "",
+        "subject": "",
+        "text": "",
+    }).encode()
 
     async def receive():
         return {"type": "http.request", "body": body, "more_body": False}
@@ -412,9 +471,14 @@ async def test_inbound_mail_no_text_and_no_subject_skips_extraction(mock_db):
     request = Request(scope, receive)
     bg = BackgroundTasks()
 
-    with patch("app.routers.webhooks.settings") as s, \
-         patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj), \
-         patch("app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS", frozenset({"x.com"})):
+    with (
+        patch("app.routers.webhooks.settings") as s,
+        patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj),
+        patch(
+            "app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS",
+            frozenset({"x.com"}),
+        ),
+    ):
         s.RESEND_WEBHOOK_SECRET = ""
         s.APP_ENV = APP_ENV_DEVELOPMENT
         result = await inbound_mail(
@@ -454,9 +518,14 @@ async def test_inbound_mail_with_text_body_queues_extraction(mock_db):
     request = Request(scope, receive)
     bg = BackgroundTasks()
 
-    with patch("app.routers.webhooks.settings") as s, \
-         patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj), \
-         patch("app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS", frozenset({"example.com"})):
+    with (
+        patch("app.routers.webhooks.settings") as s,
+        patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj),
+        patch(
+            "app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS",
+            frozenset({"example.com"}),
+        ),
+    ):
         s.RESEND_WEBHOOK_SECRET = ""
         s.APP_ENV = APP_ENV_DEVELOPMENT
         result = await inbound_mail(
@@ -490,7 +559,9 @@ async def test_inbound_mail_sender_not_allowlisted_skips_extraction(mock_db):
         "query_string": b"",
         "headers": [(b"content-type", b"application/json")],
     }
-    body = _json.dumps(_email_payload(from_addr="newsletter@untrusted.example")).encode()
+    body = _json.dumps(
+        _email_payload(from_addr="newsletter@untrusted.example")
+    ).encode()
 
     async def receive():
         return {"type": "http.request", "body": body, "more_body": False}
@@ -498,9 +569,14 @@ async def test_inbound_mail_sender_not_allowlisted_skips_extraction(mock_db):
     request = Request(scope, receive)
     bg = BackgroundTasks()
 
-    with patch("app.routers.webhooks.settings") as s, \
-         patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj), \
-         patch("app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS", frozenset({"example.com"})):
+    with (
+        patch("app.routers.webhooks.settings") as s,
+        patch("app.routers.webhooks.RawInboundEmail", return_value=email_obj),
+        patch(
+            "app.routers.webhooks.NEWSLETTER_SENDER_ALLOWED_DOMAINS",
+            frozenset({"example.com"}),
+        ),
+    ):
         s.RESEND_WEBHOOK_SECRET = ""
         s.APP_ENV = APP_ENV_DEVELOPMENT
         result = await inbound_mail(

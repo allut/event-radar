@@ -70,7 +70,9 @@ def _bucket_ip(raw: str) -> str:
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped is not None:
             return str(ip.ipv4_mapped)
-        network = ipaddress.ip_network(f"{ip}/{RATE_LIMIT_IPV6_PREFIX_LEN}", strict=False)
+        network = ipaddress.ip_network(
+            f"{ip}/{RATE_LIMIT_IPV6_PREFIX_LEN}", strict=False
+        )
         return str(network.network_address) + f"/{RATE_LIMIT_IPV6_PREFIX_LEN}"
     return str(ip)
 

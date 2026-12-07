@@ -98,7 +98,12 @@ async def withdraw_promotion(
         refund = refund_for_unused(current, unused)
         if refund > 0:
             await record_refund(
-                db, promotion_id, refund, PROMOTION_WITHDRAWN_REFUND_NOTE, now, gateway=gateway
+                db,
+                promotion_id,
+                refund,
+                PROMOTION_WITHDRAWN_REFUND_NOTE,
+                now,
+                gateway=gateway,
             )
     promotion = await end_early(
         db,
@@ -111,7 +116,9 @@ async def withdraw_promotion(
         unused = unused_days(promotion, today)
         refund = refund_for_unused(promotion, unused)
         if refund > 0:
-            await record_refund(db, promotion.id, refund, PROMOTION_WITHDRAWN_REFUND_NOTE, now)
+            await record_refund(
+                db, promotion.id, refund, PROMOTION_WITHDRAWN_REFUND_NOTE, now
+            )
     return WithdrawResult(promotion, unused, refund)
 
 
@@ -127,18 +134,32 @@ async def withdraw_all(
     ids = (
         await db.scalars(
             select(Promotion.id)
-            .where(Promotion.status == PROMOTION_STATUS_PAID, Promotion.end_date >= today)
+            .where(
+                Promotion.status == PROMOTION_STATUS_PAID, Promotion.end_date >= today
+            )
             .order_by(Promotion.id)
         )
     ).all()
     result = WithdrawAllResult()
     for promotion_id in ids:
         try:
-            result.withdrawn.append(await withdraw_promotion(db, promotion_id, now, gateway))
+            result.withdrawn.append(
+                await withdraw_promotion(db, promotion_id, now, gateway)
+            )
         except PromotionRefused as refused:
-            result.skipped.append({"id": promotion_id, "code": refused.violations[0].code})
+            result.skipped.append({
+                "id": promotion_id,
+                "code": refused.violations[0].code,
+            })
         except PaymentProviderError:
-            log.error("Withdraw refund refused by Stripe (promotion_id=%s)", promotion_id, exc_info=True)
-            result.skipped.append({"id": promotion_id, "code": PROMOTION_ERROR_REFUND_PROVIDER})
+            log.error(
+                "Withdraw refund refused by Stripe (promotion_id=%s)",
+                promotion_id,
+                exc_info=True,
+            )
+            result.skipped.append({
+                "id": promotion_id,
+                "code": PROMOTION_ERROR_REFUND_PROVIDER,
+            })
         await db.commit()  # one Promotion per transaction; also frees the locks
     return result

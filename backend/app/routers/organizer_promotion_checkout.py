@@ -142,7 +142,9 @@ async def start_promotion_checkout(
         terms_accepted=body.terms_accepted,
     )
     try:
-        started = await start_checkout(db, gateway, registry, organizer, data, now_tallinn())
+        started = await start_checkout(
+            db, gateway, registry, organizer, data, now_tallinn()
+        )
     except RegistryRefused as refused:
         raise _registry_refusal(refused) from None
     except CheckoutRefused as refused:
@@ -150,10 +152,15 @@ async def start_promotion_checkout(
             status_code=_CHECKOUT_REFUSAL_STATUS.get(
                 refused.code, status.HTTP_422_UNPROCESSABLE_CONTENT
             ),
-            detail={"code": refused.code, "message": PROMOTION_CHECKOUT_ERROR_MESSAGES[refused.code]},
+            detail={
+                "code": refused.code,
+                "message": PROMOTION_CHECKOUT_ERROR_MESSAGES[refused.code],
+            },
         ) from None
     except PromotionRefused as refused:
-        conflict = any(v.code in PROMOTION_CONFLICT_ERROR_CODES for v in refused.violations)
+        conflict = any(
+            v.code in PROMOTION_CONFLICT_ERROR_CODES for v in refused.violations
+        )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT
             if conflict

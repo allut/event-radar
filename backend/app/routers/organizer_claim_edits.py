@@ -161,11 +161,16 @@ async def _own_granted_claim_or_404(db: AsyncSession, claim_id: int, organizer_i
     try:
         claim = await own_claim_or_404(db, claim_id, organizer_id)
     except ClaimError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.http_detail) from exc
+        raise HTTPException(
+            status_code=exc.status_code, detail=exc.http_detail
+        ) from exc
     if claim.status != CLAIM_STATUS_APPROVED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail={"message": ERROR_CLAIM_NOT_GRANTED, "code": CLAIM_ERROR_CODE_NOT_GRANTED},
+            detail={
+                "message": ERROR_CLAIM_NOT_GRANTED,
+                "code": CLAIM_ERROR_CODE_NOT_GRANTED,
+            },
         )
     # #422: a dormant claim lost a dedup collision to another claimed
     # duplicate — its pins stop applying, so editing must lock too (a save
@@ -179,7 +184,9 @@ async def _own_granted_claim_or_404(db: AsyncSession, claim_id: int, organizer_i
     return claim
 
 
-async def _claim_event_or_404(db: AsyncSession, claim, event_id: int | None = None) -> Event:
+async def _claim_event_or_404(
+    db: AsyncSession, claim, event_id: int | None = None
+) -> Event:
     event = await claim_event_for_id(db, claim, event_id)
     if event is None:
         raise HTTPException(
@@ -256,7 +263,9 @@ async def get_claim_event_by_id(
 
 
 async def _claims_edited_today(db: AsyncSession, organizer_id: int) -> int:
-    day_start = datetime.now(TALLINN_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    day_start = datetime.now(TALLINN_TZ).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
     return (
         await db.scalar(
             select(func.count())
@@ -291,7 +300,8 @@ async def _save_claim_event(
     cap = scaled_claim_edit_cap(covered)
     if await _claims_edited_today(db, current_organizer.id) >= cap:
         raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=ERROR_DAILY_CLAIM_EDIT_LIMIT
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=ERROR_DAILY_CLAIM_EDIT_LIMIT,
         )
     # Counts this attempt regardless of outcome (ClaimEditAttempt docstring)
     # — committed now, in its own transaction, before any event mutation.
@@ -304,7 +314,9 @@ async def _save_claim_event(
 
     event = await _claim_event_or_404(db, claim, event_id)
     if event.status == EVENT_STATUS_CANCELLED:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ERROR_EVENT_CANCELLED)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=ERROR_EVENT_CANCELLED
+        )
 
     fields_set = body.model_fields_set
     pinned = set(event.pinned_fields)
@@ -363,7 +375,8 @@ async def _save_claim_event(
             safe_url = safe_render_url(body.url)
             if not safe_url:
                 raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_EVENT_URL_SCHEME
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=ERROR_EVENT_URL_SCHEME,
                 )
             candidate_host = urlparse(safe_url).hostname
             if (
@@ -372,7 +385,8 @@ async def _save_claim_event(
                 or not host_matches_domain(candidate_host, allowed_domain)
             ):
                 raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_CLAIM_EDIT_URL_DOMAIN
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=ERROR_CLAIM_EDIT_URL_DOMAIN,
                 )
             event.url = safe_url
         else:
@@ -416,7 +430,9 @@ async def _save_claim_event(
     # Re-assess the Promotion restriction on this edit (#612), best-effort.
     await reassess_after_edit(db, event, now_tallinn())
     await publish_pending(db, event_ids=[saved_event_id], diagnostics=False)
-    final_status = await db.scalar(select(Event.status).where(Event.id == saved_event_id))
+    final_status = await db.scalar(
+        select(Event.status).where(Event.id == saved_event_id)
+    )
     await db.commit()
 
     reloaded = await db.scalar(

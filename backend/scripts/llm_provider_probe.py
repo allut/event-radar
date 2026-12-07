@@ -54,7 +54,9 @@ def _limit_headers(headers: httpx.Headers) -> dict[str, str]:
     }
 
 
-async def probe(provider: dict[str, Any], client: httpx.AsyncClient) -> ProbeResult | None:
+async def probe(
+    provider: dict[str, Any], client: httpx.AsyncClient
+) -> ProbeResult | None:
     """One call to ``provider``; None when its key or base URL is unset.
 
     Sent once, outside http_post's retries: a retry would hide the first answer,
@@ -77,7 +79,9 @@ async def probe(provider: dict[str, Any], client: httpx.AsyncClient) -> ProbeRes
         choice = resp.json()["choices"][0]
         message = choice["message"]
     except (ValueError, KeyError, IndexError, TypeError) as exc:
-        result.error = f"unexpected shape ({exc!r}): {resp.text[:LLM_PROBE_BODY_EXCERPT_CHARS]}"
+        result.error = (
+            f"unexpected shape ({exc!r}): {resp.text[:LLM_PROBE_BODY_EXCERPT_CHARS]}"
+        )
         return result
     result.finish_reason = choice.get("finish_reason")
     result.content = message.get("content")
@@ -92,7 +96,9 @@ def format_result(result: ProbeResult) -> str:
     if result.error is not None:
         lines.append(f"  error: {result.error}")
     else:
-        lines.append(f"  finish_reason={result.finish_reason} reasoning_chars={result.reasoning_chars}")
+        lines.append(
+            f"  finish_reason={result.finish_reason} reasoning_chars={result.reasoning_chars}"
+        )
         lines.append(f"  content: {result.content!r}")
     lines.extend(f"  {k}: {v}" for k, v in sorted(result.limits.items()))
     return "\n".join(lines)

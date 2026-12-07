@@ -10,7 +10,9 @@ from app.integrations.payments import CheckoutSessionRequest, StripeGateway
 @pytest.mark.asyncio
 async def test_checkout_session_leaves_payment_methods_to_the_dashboard() -> None:
     create = AsyncMock(
-        return_value=SimpleNamespace(id="cs_1", url="https://stripe.test/cs_1", expires_at=1_800_000_000)
+        return_value=SimpleNamespace(
+            id="cs_1", url="https://stripe.test/cs_1", expires_at=1_800_000_000
+        )
     )
     client = MagicMock()
     client.v1.checkout.sessions.create_async = create

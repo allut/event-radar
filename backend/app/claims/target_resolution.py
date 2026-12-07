@@ -156,7 +156,9 @@ async def _resolve_institutional_publisher(
     constant Publisher (`external_id IS NULL`) — independent of whatever
     `es.publisher_id` currently holds."""
     publisher = await db.scalar(
-        select(Publisher).where(Publisher.source_id == source.id, Publisher.external_id.is_(None))
+        select(Publisher).where(
+            Publisher.source_id == source.id, Publisher.external_id.is_(None)
+        )
     )
     if publisher is None:
         return None
@@ -186,7 +188,9 @@ async def _resolve_piletilevi_target(
             html = response.text
             identity = resolve_promoter_identity(html, event.url)
         except (httpx.HTTPError, ValueError) as exc:
-            log.warning("claim target resolution: piletilevi event fetch failed: %s", exc)
+            log.warning(
+                "claim target resolution: piletilevi event fetch failed: %s", exc
+            )
             identity = None
 
     if identity is None:
@@ -219,7 +223,9 @@ async def resolve_claim_target_live(
     if slug == SOURCE_SLUG_FIENTA:
         publisher = await _resolve_fienta_publisher(db, source, es)
         if publisher is None:
-            raise ClaimTargetError(f"no resolvable Fienta publisher for event_source={es.id}")
+            raise ClaimTargetError(
+                f"no resolvable Fienta publisher for event_source={es.id}"
+            )
         return ClaimTarget(CLAIM_KIND_PUBLISHER, publisher.id, None)
 
     if slug in (SOURCE_SLUG_KUMU, SOURCE_SLUG_ESTONIA_CONCERT_HALL):

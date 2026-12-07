@@ -1,4 +1,5 @@
 """Tests for organizer event submission CRUD (routers/organizer_events.py)."""
+
 import http
 from datetime import datetime, timedelta, timezone
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
@@ -170,7 +171,9 @@ class TestSubmitEvent:
 
         mock_insert.assert_awaited_once()
         mock_classify.assert_awaited_once_with(fake_event, mock_db)
-        mock_publish.assert_awaited_once_with(mock_db, event_ids=[10], diagnostics=False)
+        mock_publish.assert_awaited_once_with(
+            mock_db, event_ids=[10], diagnostics=False
+        )
         assert fake_event.submitted_by_organizer_id == 5
         assert fake_event.needs_review is True
         mock_db.commit.assert_awaited_once()
@@ -337,9 +340,7 @@ class TestSubmitEvent:
                 organizer,
                 mock_db,
             )
-        mock_apply_category.assert_awaited_once_with(
-            mock_db, fake_event.id, picked
-        )
+        mock_apply_category.assert_awaited_once_with(mock_db, fake_event.id, picked)
 
     @pytest.mark.asyncio
     async def test_tiptap_html_narrowed_to_organizer_allowlist(
@@ -360,7 +361,7 @@ class TestSubmitEvent:
 
         rich_html = (
             '<p>Great <strong>show</strong> <span style="color:red">tonight</span></p>'
-            '<h2>Not allowed</h2><i>italic</i>'
+            "<h2>Not allowed</h2><i>italic</i>"
         )
 
         with (
@@ -725,7 +726,9 @@ class TestUpdateOwnEvent:
 
         organizer = make_organizer(organizer_id=5)
         event = _fake_event(
-            submitted_by_organizer_id=5, status=EVENT_STATUS_PUBLISHED, needs_review=False
+            submitted_by_organizer_id=5,
+            status=EVENT_STATUS_PUBLISHED,
+            needs_review=False,
         )
         mock_db.scalar.return_value = event
         mock_db.commit = AsyncMock()
@@ -795,7 +798,9 @@ class TestUpdateOwnEvent:
 
         organizer = make_organizer(organizer_id=5)
         event = _fake_event(
-            submitted_by_organizer_id=5, status=EVENT_STATUS_PUBLISHED, is_explicit=False
+            submitted_by_organizer_id=5,
+            status=EVENT_STATUS_PUBLISHED,
+            is_explicit=False,
         )
         mock_db.scalar.return_value = event
         mock_db.commit = AsyncMock()
@@ -1209,7 +1214,9 @@ class TestUploadEventImage:
         mock_db.commit.assert_awaited()
 
     @pytest.mark.asyncio
-    async def test_upload_failure_returns_502(self, mock_db, make_request, make_organizer):
+    async def test_upload_failure_returns_502(
+        self, mock_db, make_request, make_organizer
+    ):
         import httpx
         from fastapi import HTTPException
         from app.routers.organizer_events import upload_event_image
@@ -1396,7 +1403,10 @@ class TestListOwnEvents:
 
         assert result["events"][0]["status"] == EVENT_STATUS_CLASSIFIED
         assert result["events"][0]["needs_review"] is True
-        assert result["events"][0]["title_localized"] == {"et": "Pealkiri", "en": "Title"}
+        assert result["events"][0]["title_localized"] == {
+            "et": "Pealkiri",
+            "en": "Title",
+        }
         assert result["events"][0]["description_localized"] == {"et": "Kirjeldus"}
         assert result["events"][0]["important_info_localized"] is None
 
@@ -1481,17 +1491,28 @@ class TestListOwnEvents:
         last = await self._list_page(mock_db, make_request, organizer, 4, rows[:1], 5)
 
         assert {k: first[k] for k in ("total", "limit", "offset", "has_more")} == {
-            "total": 5, "limit": 2, "offset": 0, "has_more": True,
+            "total": 5,
+            "limit": 2,
+            "offset": 0,
+            "has_more": True,
         }
         assert {k: middle[k] for k in ("total", "limit", "offset", "has_more")} == {
-            "total": 5, "limit": 2, "offset": 2, "has_more": True,
+            "total": 5,
+            "limit": 2,
+            "offset": 2,
+            "has_more": True,
         }
         assert {k: last[k] for k in ("total", "limit", "offset", "has_more")} == {
-            "total": 5, "limit": 2, "offset": 4, "has_more": False,
+            "total": 5,
+            "limit": 2,
+            "offset": 4,
+            "has_more": False,
         }
 
     @pytest.mark.asyncio
-    async def test_empty_list_has_zero_total(self, mock_db, make_request, make_organizer):
+    async def test_empty_list_has_zero_total(
+        self, mock_db, make_request, make_organizer
+    ):
         organizer = make_organizer(organizer_id=5)
         result = await self._list_page(mock_db, make_request, organizer, 0, [], None)
         assert (result["total"], result["has_more"], result["events"]) == (0, False, [])
@@ -1757,9 +1778,7 @@ class TestSubmitEventBodyValidation:
         from app.routers.organizer_events import SubmitEventBody
 
         body = SubmitEventBody(
-            **self._base_kwargs(
-                important_info="x" * ORGANIZER_IMPORTANT_INFO_MAX_LEN
-            )
+            **self._base_kwargs(important_info="x" * ORGANIZER_IMPORTANT_INFO_MAX_LEN)
         )
         assert len(body.important_info) == ORGANIZER_IMPORTANT_INFO_MAX_LEN
 
@@ -1786,9 +1805,7 @@ class TestPatchEventBodyValidation:
 
         starts_at = datetime(2026, 6, 1, tzinfo=timezone.utc)
         with pytest.raises(ValidationError):
-            PatchEventBody(
-                starts_at=starts_at, ends_at=starts_at - timedelta(hours=1)
-            )
+            PatchEventBody(starts_at=starts_at, ends_at=starts_at - timedelta(hours=1))
 
     def test_only_ends_at_present_is_not_cross_checked(self):
         """A patch touching only ends_at can't be validated against the
@@ -1827,6 +1844,4 @@ class TestPatchEventBodyValidation:
         from app.routers.organizer_events import PatchEventBody
 
         with pytest.raises(ValidationError):
-            PatchEventBody(
-                important_info="x" * (ORGANIZER_IMPORTANT_INFO_MAX_LEN + 1)
-            )
+            PatchEventBody(important_info="x" * (ORGANIZER_IMPORTANT_INFO_MAX_LEN + 1))

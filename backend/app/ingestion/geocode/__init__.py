@@ -259,7 +259,9 @@ async def _run_nominatim_pass(
 
             if query not in cache:
                 try:
-                    cache[query] = await lookup_address(client, query, original=raw_address)
+                    cache[query] = await lookup_address(
+                        client, query, original=raw_address
+                    )
                 except (httpx.HTTPStatusError, httpx.RequestError) as exc:
                     log.warning("geocode failed address=%s: %s", raw_address, exc)
                     cache[query] = None
@@ -274,7 +276,9 @@ async def _run_nominatim_pass(
                 await db.commit()
                 last_commit = time.monotonic()
     if counts["out_of_area"]:
-        log.info("marked %d event(s) out of area from their address", counts["out_of_area"])
+        log.info(
+            "marked %d event(s) out of area from their address", counts["out_of_area"]
+        )
     return counts
 
 

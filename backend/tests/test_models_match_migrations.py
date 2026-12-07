@@ -17,7 +17,10 @@ async def test_models_match_migrated_schema(engine) -> None:
     result = subprocess.run(
         ["alembic", "check"],
         cwd=BACKEND,
-        env={**os.environ, "DATABASE_URL": engine.url.render_as_string(hide_password=False)},
+        env={
+            **os.environ,
+            "DATABASE_URL": engine.url.render_as_string(hide_password=False),
+        },
         capture_output=True,
         text=True,
     )

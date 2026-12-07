@@ -102,8 +102,7 @@ async def cleanup_stale_data(db: AsyncSession, *, dry_run: bool = False) -> dict
     summary["daily_feeds"] = await _count_or_delete(
         db,
         DailyFeed,
-        DailyFeed.feed_date
-        < (now - timedelta(days=DAILY_FEEDS_RETENTION_DAYS)).date(),
+        DailyFeed.feed_date < (now - timedelta(days=DAILY_FEEDS_RETENTION_DAYS)).date(),
         dry_run=dry_run,
     )
     # The Daily 5 Sponsored-slot store (#607) is pruned on the same retention.
@@ -153,8 +152,14 @@ async def cleanup_stale_data(db: AsyncSession, *, dry_run: bool = False) -> dict
         )
     )
     no_organizer_work = and_(
-        ~exists(select(Event.id).where(Event.submitted_by_organizer_id == Organizer.id)),
-        ~exists(select(OrganizerIdentity.id).where(OrganizerIdentity.organizer_id == Organizer.id)),
+        ~exists(
+            select(Event.id).where(Event.submitted_by_organizer_id == Organizer.id)
+        ),
+        ~exists(
+            select(OrganizerIdentity.id).where(
+                OrganizerIdentity.organizer_id == Organizer.id
+            )
+        ),
         ~exists(select(Claim.id).where(Claim.organizer_id == Organizer.id)),
         ~exists(select(Venue.id).where(Venue.organizer_id == Organizer.id)),
     )

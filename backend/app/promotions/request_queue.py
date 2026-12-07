@@ -40,7 +40,11 @@ async def list_requests(
     grant as requested would be refused right now (null when it would not), and
     `promotion_restriction` (null = unassessed, `none` = clear, else the tag)."""
     where = [PromotionRequest.status == status]
-    total = (await db.scalar(select(func.count()).select_from(PromotionRequest).where(*where))) or 0
+    total = (
+        await db.scalar(
+            select(func.count()).select_from(PromotionRequest).where(*where)
+        )
+    ) or 0
     pending = status == PROMOTION_REQUEST_STATUS_PENDING
     order = (
         (PromotionRequest.created_at, PromotionRequest.id)
@@ -81,31 +85,31 @@ async def list_requests(
     for request, event, organizer in rows:
         reason = reasons.get(request.id)
         days = (request.end_date - request.start_date).days + 1
-        items.append(
-            {
-                "id": request.id,
-                "event_id": event.id,
-                "event_title": event.title_orig,
-                "organizer_id": organizer.id,
-                "organizer_name": organizer.name,
-                "organizer_email": organizer.email,
-                "status": request.status,
-                "start_date": request.start_date.isoformat(),
-                "end_date": request.end_date.isoformat(),
-                "days": days,
-                "price": price_breakdown(
-                    days * PROMOTION_DAY_PRICE_CENTS, PROMOTION_VAT_RATE_PERCENT
-                ),
-                "advertiser_legal_name": request.advertiser_legal_name,
-                "advertiser_registry_code": request.advertiser_registry_code,
-                "billing_email": request.billing_email,
-                "note": request.note,
-                "decline_reason": request.decline_reason,
-                "terms_version": request.terms_version,
-                "promotion_restriction": event.promotion_restriction,
-                "not_eligible_reason": reason,
-                "created_at": request.created_at.isoformat(),
-                "resolved_at": request.resolved_at.isoformat() if request.resolved_at else None,
-            }
-        )
+        items.append({
+            "id": request.id,
+            "event_id": event.id,
+            "event_title": event.title_orig,
+            "organizer_id": organizer.id,
+            "organizer_name": organizer.name,
+            "organizer_email": organizer.email,
+            "status": request.status,
+            "start_date": request.start_date.isoformat(),
+            "end_date": request.end_date.isoformat(),
+            "days": days,
+            "price": price_breakdown(
+                days * PROMOTION_DAY_PRICE_CENTS, PROMOTION_VAT_RATE_PERCENT
+            ),
+            "advertiser_legal_name": request.advertiser_legal_name,
+            "advertiser_registry_code": request.advertiser_registry_code,
+            "billing_email": request.billing_email,
+            "note": request.note,
+            "decline_reason": request.decline_reason,
+            "terms_version": request.terms_version,
+            "promotion_restriction": event.promotion_restriction,
+            "not_eligible_reason": reason,
+            "created_at": request.created_at.isoformat(),
+            "resolved_at": request.resolved_at.isoformat()
+            if request.resolved_at
+            else None,
+        })
     return items, total

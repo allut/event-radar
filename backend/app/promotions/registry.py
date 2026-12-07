@@ -13,9 +13,14 @@ _REMAINDER_RETRY = 10
 
 def registry_code_check_digit(first_seven: str) -> int:
     digits = [int(c) for c in first_seven]
-    remainder = sum(w * d for w, d in zip(_FIRST_PASS_WEIGHTS, digits, strict=True)) % _MODULUS
+    remainder = (
+        sum(w * d for w, d in zip(_FIRST_PASS_WEIGHTS, digits, strict=True)) % _MODULUS
+    )
     if remainder == _REMAINDER_RETRY:
-        remainder = sum(w * d for w, d in zip(_SECOND_PASS_WEIGHTS, digits, strict=True)) % _MODULUS
+        remainder = (
+            sum(w * d for w, d in zip(_SECOND_PASS_WEIGHTS, digits, strict=True))
+            % _MODULUS
+        )
         if remainder == _REMAINDER_RETRY:
             return 0
     return remainder

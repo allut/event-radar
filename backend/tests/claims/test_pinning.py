@@ -68,12 +68,16 @@ class TestPriceMismatch:
         event = make_event(price_min=10.0)
         event.currency = "EUR"
         event.has_free_tier = False
-        fresh = FreshPrice(price_min=10.0, price_max=None, currency="EUR", has_free_tier=False)
+        fresh = FreshPrice(
+            price_min=10.0, price_max=None, currency="EUR", has_free_tier=False
+        )
         assert price_mismatch(event, fresh) is None
 
     def test_differing_price_min_is_a_mismatch(self, make_event):
         event = make_event(price_min=10.0)
-        fresh = FreshPrice(price_min=15.0, price_max=None, currency=None, has_free_tier=False)
+        fresh = FreshPrice(
+            price_min=15.0, price_max=None, currency=None, has_free_tier=False
+        )
         result = price_mismatch(event, fresh)
         assert result == {
             "price_min": 15.0,
@@ -84,13 +88,17 @@ class TestPriceMismatch:
 
     def test_within_tolerance_is_no_mismatch(self, make_event):
         event = make_event(price_min=10.0)
-        fresh = FreshPrice(price_min=10.001, price_max=None, currency=None, has_free_tier=False)
+        fresh = FreshPrice(
+            price_min=10.001, price_max=None, currency=None, has_free_tier=False
+        )
         assert price_mismatch(event, fresh) is None
 
     def test_newly_free_is_a_mismatch(self, make_event):
         event = make_event()
         event.has_free_tier = False
-        fresh = FreshPrice(price_min=None, price_max=None, currency=None, has_free_tier=True)
+        fresh = FreshPrice(
+            price_min=None, price_max=None, currency=None, has_free_tier=True
+        )
         assert price_mismatch(event, fresh) is not None
 
 
@@ -130,7 +138,11 @@ class TestFetchFreshPrice:
         response.text = "<html></html>"
         client = AsyncMock()
         with (
-            patch("app.claims.pinning.http_get_stored_url", new_callable=AsyncMock, return_value=response),
+            patch(
+                "app.claims.pinning.http_get_stored_url",
+                new_callable=AsyncMock,
+                return_value=response,
+            ),
             patch("app.claims.pinning.parse_jsonld_event_items", return_value=[]),
             patch(
                 "app.claims.pinning.offers_from_jsonld_items",
@@ -146,7 +158,11 @@ class TestFetchFreshPrice:
         response.text = "<html></html>"
         client = AsyncMock()
         with (
-            patch("app.claims.pinning.http_get_stored_url", new_callable=AsyncMock, return_value=response),
+            patch(
+                "app.claims.pinning.http_get_stored_url",
+                new_callable=AsyncMock,
+                return_value=response,
+            ),
             patch("app.claims.pinning.parse_jsonld_event_items", return_value=[{}]),
             patch(
                 "app.claims.pinning.offers_from_jsonld_items",
@@ -157,7 +173,9 @@ class TestFetchFreshPrice:
         assert fresh == FreshPrice(12.0, 18.0, "EUR", False)
 
     @pytest.mark.asyncio
-    async def test_kumu_falls_back_to_selector_price_when_no_jsonld_offers(self, make_event):
+    async def test_kumu_falls_back_to_selector_price_when_no_jsonld_offers(
+        self, make_event
+    ):
         """KUMU pages (#424) carry no Event/offers JSON-LD — falls back to
         the same selector-based price hint refetch.py uses."""
         event = make_event()
@@ -170,7 +188,11 @@ class TestFetchFreshPrice:
         )
         client = AsyncMock()
         with (
-            patch("app.claims.pinning.http_get_stored_url", new_callable=AsyncMock, return_value=response),
+            patch(
+                "app.claims.pinning.http_get_stored_url",
+                new_callable=AsyncMock,
+                return_value=response,
+            ),
             patch("app.claims.pinning.parse_jsonld_event_items", return_value=[]),
             patch(
                 "app.claims.pinning.offers_from_jsonld_items",
@@ -183,7 +205,9 @@ class TestFetchFreshPrice:
 
 class TestRepresentativeEventForClaim:
     @pytest.mark.asyncio
-    async def test_publisher_claim_uses_representative_event_source(self, mock_db, make_event):
+    async def test_publisher_claim_uses_representative_event_source(
+        self, mock_db, make_event
+    ):
         claim = MagicMock(kind=CLAIM_KIND_PUBLISHER, publisher_id=7)
         es = MagicMock(event_id=42)
         event = make_event(event_id=42)
@@ -209,7 +233,9 @@ class TestRepresentativeEventForClaim:
 
     @pytest.mark.asyncio
     async def test_series_claim_looks_up_by_indexed_key(self, mock_db, make_event):
-        matching = make_event(event_id=1, title="Balti Jaama Turg", venue_name="Kultuurikatel")
+        matching = make_event(
+            event_id=1, title="Balti Jaama Turg", venue_name="Kultuurikatel"
+        )
         matching.series_key = "balti jaama turg\x1fkultuurikatel"
         claim = MagicMock(kind=CLAIM_KIND_SERIES, event_series_key=matching.series_key)
 
@@ -243,13 +269,20 @@ class TestBulkResolveSeriesEventsRealDb:
                 starts_at=EVENT_START + timedelta(days=days),
                 ends_at=None,
             )
-            for title, days in [("Daily Tour", 3), ("Daily Tour", 1), ("Daily Tour", 2), ("Quiz Night", 5)]
+            for title, days in [
+                ("Daily Tour", 3),
+                ("Daily Tour", 1),
+                ("Daily Tour", 2),
+                ("Quiz Night", 5),
+            ]
         ]
         tour, quiz = events[1], events[3]
         db.expunge_all()
 
         with count_statements(db) as statements:
-            resolved = await bulk_resolve_series_events(db, {tour.series_key, quiz.series_key})
+            resolved = await bulk_resolve_series_events(
+                db, {tour.series_key, quiz.series_key}
+            )
 
         assert {k: e.id for k, e in resolved.items()} == {
             tour.series_key: tour.id,
@@ -323,7 +356,9 @@ class TestClaimEventForId:
     coverage server-side instead of trusting the client-supplied pairing."""
 
     @pytest.mark.asyncio
-    async def test_no_event_id_falls_back_to_representative_event(self, mock_db, make_event):
+    async def test_no_event_id_falls_back_to_representative_event(
+        self, mock_db, make_event
+    ):
         claim = MagicMock(kind=CLAIM_KIND_PUBLISHER, publisher_id=7)
         event = make_event(event_id=1)
         with patch(
@@ -336,7 +371,9 @@ class TestClaimEventForId:
         assert result is event
 
     @pytest.mark.asyncio
-    async def test_series_claim_event_id_must_match_representative(self, mock_db, make_event):
+    async def test_series_claim_event_id_must_match_representative(
+        self, mock_db, make_event
+    ):
         """OWASP audit M-3: a Series claim has one resolvable event; a path/body
         id naming any other row resolves to None (404), never a silent swap."""
         claim = MagicMock(kind=CLAIM_KIND_SERIES, event_series_key="k")
@@ -352,7 +389,9 @@ class TestClaimEventForId:
         assert mocked.await_count == 3
 
     @pytest.mark.asyncio
-    async def test_publisher_claim_with_event_id_queries_membership(self, mock_db, make_event):
+    async def test_publisher_claim_with_event_id_queries_membership(
+        self, mock_db, make_event
+    ):
         claim = MagicMock(kind=CLAIM_KIND_PUBLISHER, publisher_id=7)
         event = make_event(event_id=42)
         mock_db.scalar = AsyncMock(return_value=event)
@@ -429,12 +468,10 @@ class TestOrganizerCoveredEventCount:
     @pytest.mark.asyncio
     async def test_multiple_publisher_claims_share_one_bulk_query(self, mock_db):
         mock_db.execute.side_effect = [
-            _execute_rows(
-                [
-                    _claim_row(CLAIM_KIND_PUBLISHER, publisher_id=1),
-                    _claim_row(CLAIM_KIND_PUBLISHER, publisher_id=2),
-                ]
-            ),
+            _execute_rows([
+                _claim_row(CLAIM_KIND_PUBLISHER, publisher_id=1),
+                _claim_row(CLAIM_KIND_PUBLISHER, publisher_id=2),
+            ]),
             _execute_scalar(75),
         ]
         result = await organizer_covered_event_count(mock_db, 5)
@@ -444,12 +481,10 @@ class TestOrganizerCoveredEventCount:
     @pytest.mark.asyncio
     async def test_publisher_and_series_claims_combine(self, mock_db):
         mock_db.execute.side_effect = [
-            _execute_rows(
-                [
-                    _claim_row(CLAIM_KIND_PUBLISHER, publisher_id=1),
-                    _claim_row(CLAIM_KIND_SERIES),
-                ]
-            ),
+            _execute_rows([
+                _claim_row(CLAIM_KIND_PUBLISHER, publisher_id=1),
+                _claim_row(CLAIM_KIND_SERIES),
+            ]),
             _execute_scalar(10),
         ]
         result = await organizer_covered_event_count(mock_db, 5)
@@ -472,8 +507,13 @@ class TestScaledClaimEditCap:
 
     def test_scales_past_flat_baseline_below_ceiling(self):
         covered = 10
-        expected = ORGANIZER_DAILY_CLAIM_EDIT_CAP + (covered - 1) * ORGANIZER_CLAIM_EDIT_CAP_PER_EVENT
-        assert ORGANIZER_DAILY_CLAIM_EDIT_CAP < expected < ORGANIZER_CLAIM_EDIT_CAP_CEILING
+        expected = (
+            ORGANIZER_DAILY_CLAIM_EDIT_CAP
+            + (covered - 1) * ORGANIZER_CLAIM_EDIT_CAP_PER_EVENT
+        )
+        assert (
+            ORGANIZER_DAILY_CLAIM_EDIT_CAP < expected < ORGANIZER_CLAIM_EDIT_CAP_CEILING
+        )
         assert scaled_claim_edit_cap(covered) == expected
 
     def test_large_claim_hits_ceiling(self):
@@ -516,7 +556,9 @@ class TestBulkResolveSeriesEvents:
         mock_db.scalars.assert_awaited_once()
         from sqlalchemy.dialects import postgresql
 
-        query = str(mock_db.scalars.await_args.args[0].compile(dialect=postgresql.dialect()))
+        query = str(
+            mock_db.scalars.await_args.args[0].compile(dialect=postgresql.dialect())
+        )
         assert "events.series_key IN" in query
         assert "DISTINCT ON (events.series_key)" in query
         # M-3: cross-tenant guard.

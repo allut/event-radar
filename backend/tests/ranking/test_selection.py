@@ -11,8 +11,18 @@ class TestMmrPick:
 
     def test_picks_top_n(self):
         # Use distinct categories so the per-category cap doesn't block selection
-        cats = ["music", "theater", "cinema", "sports", "workshops",
-                "nightlife", "family", "exhibitions", "literature", "food_drink"]
+        cats = [
+            "music",
+            "theater",
+            "cinema",
+            "sports",
+            "workshops",
+            "nightlife",
+            "family",
+            "exhibitions",
+            "literature",
+            "food_drink",
+        ]
         scored = [self._make_event(i, [cats[i]], 1.0 - i * 0.05) for i in range(10)]
         picked = _mmr_pick(scored, n=5, max_per_category=2)
         assert len(picked) == 5

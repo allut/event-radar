@@ -43,7 +43,9 @@ def _event(eid, title, venue=None, status="draft"):
 
 @pytest.mark.asyncio
 async def test_run_dedup_pass_empty_returns_zeroes(mock_db, monkeypatch):
-    monkeypatch.setattr(passes, "load_dedup_candidate_events", AsyncMock(return_value=[]))
+    monkeypatch.setattr(
+        passes, "load_dedup_candidate_events", AsyncMock(return_value=[])
+    )
 
     result = await run_dedup_pass(mock_db)
 
@@ -130,9 +132,7 @@ class TestBulkAssignDedupGroups:
         b.dedup_group_id = None
         c.dedup_group_id = 3  # unchanged
 
-        changed = await bulk_assign_dedup_groups(
-            mock_db, [a, b, c], {1: 1, 2: 1, 3: 3}
-        )
+        changed = await bulk_assign_dedup_groups(mock_db, [a, b, c], {1: 1, 2: 1, 3: 3})
 
         assert changed == 2
         mock_db.execute.assert_awaited_once()  # one UPDATE, not one per group

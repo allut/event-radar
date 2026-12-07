@@ -122,7 +122,9 @@ def _max_length_delta(length: int) -> int:
     filter — a donor outside the band provably cannot clear the threshold, so
     skipping it changes zero matches; +1 covers integer-division rounding.
     """
-    return (length * 2 * (100 - VENUE_SIBLING_RATIO_THRESHOLD)) // VENUE_SIBLING_RATIO_THRESHOLD + 1
+    return (
+        length * 2 * (100 - VENUE_SIBLING_RATIO_THRESHOLD)
+    ) // VENUE_SIBLING_RATIO_THRESHOLD + 1
 
 
 def _matched_donor_rows(
@@ -176,7 +178,11 @@ def _representative_coords(
     copy_venue_from_siblings for why this is computed once per canon rather
     than per target event."""
     return next(
-        ((la, ln) for _addr, la, ln in matched_rows if la is not None and ln is not None),
+        (
+            (la, ln)
+            for _addr, la, ln in matched_rows
+            if la is not None and ln is not None
+        ),
         None,
     )
 

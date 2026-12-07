@@ -19,7 +19,10 @@ class TestVerifyDnsTxtToken:
 
         async def handler(request):
             assert str(request.url).startswith(CLAIM_DNS_DOH_URL)
-            assert request.url.params["name"] == f"{CLAIM_DNS_TXT_RECORD_LABEL}.kumu.ekm.ee"
+            assert (
+                request.url.params["name"]
+                == f"{CLAIM_DNS_TXT_RECORD_LABEL}.kumu.ekm.ee"
+            )
             assert request.url.params["type"] == "TXT"
             return httpx.Response(
                 200, json={"Answer": [{"type": 16, "data": f'"{token}"'}]}
@@ -33,10 +36,14 @@ class TestVerifyDnsTxtToken:
     @pytest.mark.asyncio
     async def test_no_matching_txt_record_returns_false(self):
         async def handler(request):
-            return httpx.Response(200, json={"Answer": [{"type": 16, "data": '"unrelated"'}]})
+            return httpx.Response(
+                200, json={"Answer": [{"type": 16, "data": '"unrelated"'}]}
+            )
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            result = await verify_dns_txt_token(client, "concert.ee", "er-verify-abc123")
+            result = await verify_dns_txt_token(
+                client, "concert.ee", "er-verify-abc123"
+            )
 
         assert result is False
 
@@ -46,7 +53,9 @@ class TestVerifyDnsTxtToken:
             return httpx.Response(200, json={"Status": 3})  # NXDOMAIN, no Answer key
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            result = await verify_dns_txt_token(client, "concert.ee", "er-verify-abc123")
+            result = await verify_dns_txt_token(
+                client, "concert.ee", "er-verify-abc123"
+            )
 
         assert result is False
 

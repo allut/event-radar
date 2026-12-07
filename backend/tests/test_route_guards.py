@@ -14,35 +14,33 @@ from app.main import app
 from app.rate_limit import limiter
 
 # Reachable without a session, by design. Each entry is (method, path).
-PUBLIC_ROUTES = frozenset(
-    {
-        ("POST", "/admin/auth/login"),
-        ("POST", "/admin/auth/logout"),
-        ("POST", "/auth/request-link"),
-        ("POST", "/auth/verify"),
-        ("POST", "/auth/logout"),
-        ("GET", "/auth/google/start"),
-        ("GET", "/auth/google/callback"),
-        ("POST", "/organizer/auth/request-link"),
-        ("POST", "/organizer/auth/verify"),
-        ("POST", "/organizer/auth/logout"),
-        ("GET", "/organizer/auth/google/start"),
-        ("GET", "/organizer/auth/google/callback"),
-        ("POST", "/organizer/claims/request-link"),
-        ("POST", "/organizer/claims/verify-link"),
-        ("POST", "/contact"),
-        ("GET", "/public/showcase"),
-        ("GET", "/public/counts"),
-        ("GET", "/public/prerender-events"),
-        ("POST", "/email/unsubscribe"),
-        ("POST", "/email/resubscribe"),
-        ("POST", "/email/ads-off"),
-        ("POST", "/email/ads-on"),
-        ("POST", "/webhooks/inbound-mail"),
-        ("POST", "/webhooks/stripe"),
-        ("GET", "/health"),
-    }
-)
+PUBLIC_ROUTES = frozenset({
+    ("POST", "/admin/auth/login"),
+    ("POST", "/admin/auth/logout"),
+    ("POST", "/auth/request-link"),
+    ("POST", "/auth/verify"),
+    ("POST", "/auth/logout"),
+    ("GET", "/auth/google/start"),
+    ("GET", "/auth/google/callback"),
+    ("POST", "/organizer/auth/request-link"),
+    ("POST", "/organizer/auth/verify"),
+    ("POST", "/organizer/auth/logout"),
+    ("GET", "/organizer/auth/google/start"),
+    ("GET", "/organizer/auth/google/callback"),
+    ("POST", "/organizer/claims/request-link"),
+    ("POST", "/organizer/claims/verify-link"),
+    ("POST", "/contact"),
+    ("GET", "/public/showcase"),
+    ("GET", "/public/counts"),
+    ("GET", "/public/prerender-events"),
+    ("POST", "/email/unsubscribe"),
+    ("POST", "/email/resubscribe"),
+    ("POST", "/email/ads-off"),
+    ("POST", "/email/ads-on"),
+    ("POST", "/webhooks/inbound-mail"),
+    ("POST", "/webhooks/stripe"),
+    ("GET", "/health"),
+})
 
 # Rate-limit exempt, by design: throttling Render's health probe risks the
 # platform marking the service unhealthy.
@@ -53,9 +51,12 @@ TRACK_DEPENDENCY = {
     "/admin/": "get_current_admin",
     "/organizer/": "get_current_organizer",
 }
-AUTH_DEPENDENCIES = frozenset(
-    {"get_current_user", "get_optional_user", "get_current_organizer", "get_current_admin"}
-)
+AUTH_DEPENDENCIES = frozenset({
+    "get_current_user",
+    "get_optional_user",
+    "get_current_organizer",
+    "get_current_admin",
+})
 
 
 def _routes() -> Iterator[tuple[tuple[str, str], APIRoute]]:
@@ -117,7 +118,9 @@ def test_public_routes_exist_and_carry_no_auth() -> None:
     live = {key: route for key, route in _routes()}
     stale = sorted(f"{m} {p}" for m, p in PUBLIC_ROUTES if (m, p) not in live)
     guarded = sorted(
-        f"{m} {p}" for m, p in PUBLIC_ROUTES if (m, p) in live and _auth_dependencies(live[(m, p)])
+        f"{m} {p}"
+        for m, p in PUBLIC_ROUTES
+        if (m, p) in live and _auth_dependencies(live[(m, p)])
     )
     assert stale == []
     assert guarded == []
@@ -136,7 +139,13 @@ def test_no_path_param_route_shadows_a_literal_route() -> None:
         if "{" not in route.path:
             for earlier in seen:
                 shared = earlier.methods & route.methods
-                if shared and "{" in earlier.path and earlier.path_regex.match(route.path):
-                    shadowed.append(f"{sorted(shared)[0]} {earlier.path} shadows {route.path}")
+                if (
+                    shared
+                    and "{" in earlier.path
+                    and earlier.path_regex.match(route.path)
+                ):
+                    shadowed.append(
+                        f"{sorted(shared)[0]} {earlier.path} shadows {route.path}"
+                    )
         seen.append(route)
     assert shadowed == []

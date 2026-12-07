@@ -34,9 +34,7 @@ def upgrade() -> None:
         "CREATE INDEX ix_events_search_text_trgm ON events "
         f"USING gin (({SEARCH_TEXT_SQL}) gin_trgm_ops)"
     )
-    op.execute(
-        "CREATE INDEX ix_events_url_trgm ON events USING gin (url gin_trgm_ops)"
-    )
+    op.execute("CREATE INDEX ix_events_url_trgm ON events USING gin (url gin_trgm_ops)")
 
 
 def downgrade() -> None:

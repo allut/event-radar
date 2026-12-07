@@ -43,12 +43,16 @@ def test_tokens_are_purpose_bound() -> None:
 
 
 @pytest.mark.asyncio
-async def test_ads_off_withdraws_and_logs_email_link(mock_db, make_request, make_user) -> None:
+async def test_ads_off_withdraws_and_logs_email_link(
+    mock_db, make_request, make_user
+) -> None:
     from app.routers.unsubscribe import ads_off
 
     user = _consenting(make_user)
     mock_db.get.return_value = user
-    result = await ads_off(make_request(method="POST"), generate_ads_off_token(5), mock_db)
+    result = await ads_off(
+        make_request(method="POST"), generate_ads_off_token(5), mock_db
+    )
     assert result["ok"] is True
     assert user.email_ad_consent is False
     assert user.email_digest_opt_in is True  # the digest keeps coming
@@ -63,7 +67,9 @@ async def test_ads_off_twice_is_harmless(mock_db, make_request, make_user) -> No
     user = make_user(user_id=5)
     user.email_ad_consent = False
     mock_db.get.return_value = user
-    result = await ads_off(make_request(method="POST"), generate_ads_off_token(5), mock_db)
+    result = await ads_off(
+        make_request(method="POST"), generate_ads_off_token(5), mock_db
+    )
     assert result["ok"] is True
     assert _logged(mock_db) == []
 
@@ -110,7 +116,10 @@ async def test_ads_on_only_undoes_an_email_link_withdrawal(
         _latest_log(mock_db, source=latest[0], granted=latest[1])
     with pytest.raises(HTTPException) as exc:
         await ads_on(make_request(method="POST"), generate_ads_off_token(5), mock_db)
-    assert (exc.value.status_code, exc.value.detail) == (400, ERROR_UNSUBSCRIBE_LINK_INVALID)
+    assert (exc.value.status_code, exc.value.detail) == (
+        400,
+        ERROR_UNSUBSCRIBE_LINK_INVALID,
+    )
     assert user.email_ad_consent is False
     assert _logged(mock_db) == []
     mock_db.commit.assert_not_awaited()
@@ -125,7 +134,9 @@ async def test_ads_on_is_idempotent_once_consent_is_on(
     monkeypatch.setattr(settings, "PROMOTIONS_SLOTS_ENABLED", True)
     user = _consenting(make_user)
     mock_db.get.return_value = user
-    assert (await ads_on(make_request(method="POST"), generate_ads_off_token(5), mock_db))["ok"] is True
+    assert (
+        await ads_on(make_request(method="POST"), generate_ads_off_token(5), mock_db)
+    )["ok"] is True
     assert _logged(mock_db) == []
 
 
@@ -172,7 +183,10 @@ async def test_bad_token_gets_the_unsubscribe_error(
 
     with pytest.raises(HTTPException) as exc:
         await getattr(unsubscribe, name)(make_request(method="POST"), "nope", mock_db)
-    assert (exc.value.status_code, exc.value.detail) == (400, ERROR_UNSUBSCRIBE_LINK_INVALID)
+    assert (exc.value.status_code, exc.value.detail) == (
+        400,
+        ERROR_UNSUBSCRIBE_LINK_INVALID,
+    )
 
 
 @pytest.mark.asyncio
@@ -199,7 +213,9 @@ async def test_email_link_unsubscribe_withdraws_consent(
 
     user = _consenting(make_user)
     mock_db.get.return_value = user
-    await unsubscribe(make_request(method="POST"), generate_unsubscribe_token(5), mock_db)
+    await unsubscribe(
+        make_request(method="POST"), generate_unsubscribe_token(5), mock_db
+    )
     assert user.email_ad_consent is False
     assert _logged(mock_db)[0].source == "digest_unsubscribe"
 

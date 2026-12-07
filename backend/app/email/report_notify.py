@@ -47,9 +47,7 @@ async def send_report_notification(
     subject_template = (
         REPORT_NOTIFY_SUBJECT_PROMOTED if is_promoted else REPORT_NOTIFY_SUBJECT
     )
-    subject = subject_template.format(
-        title=" ".join(event.title_orig.split())
-    )
+    subject = subject_template.format(title=" ".join(event.title_orig.split()))
 
     html_lines = [
         REPORT_NOTIFY_EVENT_LINE.format(title=safe_title, href=event_href),

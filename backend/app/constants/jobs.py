@@ -7,7 +7,9 @@ from app.constants.admin import (
 )
 
 # Scheduler cadence
-ORGANIZER_SYNC_HOUR = 2  # weekly on Sunday; never hour 3 (it repeats on fall-back day, #633)
+ORGANIZER_SYNC_HOUR = (
+    2  # weekly on Sunday; never hour 3 (it repeats on fall-back day, #633)
+)
 ORGANIZER_SYNC_MINUTE = 0
 CLEANUP_HOUR = 2  # weekly on Sunday, after ORGANIZER_SYNC_HOUR:ORGANIZER_SYNC_MINUTE
 CLEANUP_MINUTE = 30
@@ -57,9 +59,10 @@ JOB_ID_SWEEP_PROMOTIONS = "sweep_promotions"
 # Per-minute jobs whose successful job_run lines are not shipped to the log
 # drain (73% of volume, ~1 ms per run, issue #637). Error runs still ship, so
 # the "Scheduled job failed" monitor is unaffected. Console logs keep them.
-LOG_SHIP_SUPPRESS_OK_JOBS: frozenset[str] = frozenset(
-    {JOB_ID_FLUSH_PROMOTION_COUNTERS, JOB_ID_SWEEP_PROMOTIONS}
-)
+LOG_SHIP_SUPPRESS_OK_JOBS: frozenset[str] = frozenset({
+    JOB_ID_FLUSH_PROMOTION_COUNTERS,
+    JOB_ID_SWEEP_PROMOTIONS,
+})
 
 # Scheduler job labels whose runtime string is load-bearing: the "hourly
 # ingest" value is matched verbatim by the Stale ingest log query, so these keep their historical spelling rather than reusing JOB_ID_*.

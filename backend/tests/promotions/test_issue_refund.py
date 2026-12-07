@@ -32,7 +32,14 @@ async def stripe_paid(db, make, start=10, end=14):
 
 
 async def pause_day(db, promo, day) -> None:
-    db.add(PromotionDailyStat(promotion_id=promo.id, day=day, gate_outcome="paused", gate_reason="not_owned"))
+    db.add(
+        PromotionDailyStat(
+            promotion_id=promo.id,
+            day=day,
+            gate_outcome="paused",
+            gate_reason="not_owned",
+        )
+    )
     await db.flush()
 
 
@@ -40,7 +47,9 @@ async def pause_day(db, promo, day) -> None:
 
 
 @pytest.mark.asyncio
-async def test_stripe_refund_makes_credit_note_and_card_refund_in_one_call(db, make, gateway) -> None:
+async def test_stripe_refund_makes_credit_note_and_card_refund_in_one_call(
+    db, make, gateway
+) -> None:
     _, promo = await stripe_paid(db, make)
     await record_refund(db, promo.id, 1240, "Operator fault", NOW, gateway=gateway)
 
@@ -60,7 +69,9 @@ async def test_off_platform_refund_is_only_recorded(db, make, gateway) -> None:
 
 
 @pytest.mark.asyncio
-async def test_invalid_stripe_refund_never_reaches_the_provider(db, make, gateway) -> None:
+async def test_invalid_stripe_refund_never_reaches_the_provider(
+    db, make, gateway
+) -> None:
     _, promo = await stripe_paid(db, make)
     with pytest.raises(PromotionRefused) as exc:
         await record_refund(db, promo.id, 99999, "too much", NOW, gateway=gateway)
@@ -84,10 +95,14 @@ async def test_provider_failure_records_nothing(db, make, gateway) -> None:
 
 
 @pytest.mark.asyncio
-async def test_prefill_counts_unused_and_paused_days_at_the_price_paid_per_day(db, make) -> None:
+async def test_prefill_counts_unused_and_paused_days_at_the_price_paid_per_day(
+    db, make
+) -> None:
     _, promo = await stripe_paid(db, make, 10, 14)
     await pause_day(db, promo, d(10))
-    stored = {row.day: row for row in (await db.scalars(select(PromotionDailyStat))).all()}
+    stored = {
+        row.day: row for row in (await db.scalars(select(PromotionDailyStat))).all()
+    }
     prefill = refund_prefill(promo, stored, d(12))
     # Days 13 and 14 are unused, day 10 was paused: 3 of 5 days of the 3100 paid.
     assert prefill == {
@@ -111,11 +126,16 @@ async def test_prefill_after_an_early_end_counts_from_the_end_day(db, make) -> N
     _, promo = await stripe_paid(db, make, 10, 14)
     await end_early(db, promo.id, "operator fault", at_tallinn(2090, 1, 11, 9))
     prefill = refund_prefill(promo, {}, d(20))
-    assert prefill is not None and (prefill["unused_days"], prefill["suggested_cents"]) == (3, 1860)
+    assert prefill is not None and (
+        prefill["unused_days"],
+        prefill["suggested_cents"],
+    ) == (3, 1860)
 
 
 @pytest.mark.asyncio
-async def test_prefill_is_capped_at_what_is_left_and_absent_when_not_refundable(db, make) -> None:
+async def test_prefill_is_capped_at_what_is_left_and_absent_when_not_refundable(
+    db, make
+) -> None:
     _, promo = await stripe_paid(db, make, 10, 14)
     promo.refunded_cents = 3000
     capped = refund_prefill(promo, {}, d(1))
@@ -134,24 +154,35 @@ def wired(client, gateway):
 
 
 @pytest.mark.asyncio
-async def test_endpoint_issues_a_stripe_refund_and_audits_it(wired, db, make, gateway) -> None:
+async def test_endpoint_issues_a_stripe_refund_and_audits_it(
+    wired, db, make, gateway
+) -> None:
     _, promo = await stripe_paid(db, make)
     await db.commit()
     Clock.now = at_tallinn(2090, 1, 12)
     detail = (await wired.get(f"/admin/promotions/{promo.id}")).json()
     assert detail["refund_prefill"]["mode"] == "stripe"
     resp = await wired.post(
-        f"/admin/promotions/{promo.id}/refund", json={"amount_cents": 1860, "note": "paused days"}
+        f"/admin/promotions/{promo.id}/refund",
+        json={"amount_cents": 1860, "note": "paused days"},
     )
     assert resp.status_code == 200
     assert resp.json()["refunded_cents"] == 1860
     assert len(gateway.refunds) == 1
-    rows = (await db.scalars(select(AdminAction).where(AdminAction.action == "promotion_refund"))).all()
-    assert [r.result["amount_cents"] for r in rows if r.target == str(promo.id)] == [1860]
+    rows = (
+        await db.scalars(
+            select(AdminAction).where(AdminAction.action == "promotion_refund")
+        )
+    ).all()
+    assert [r.result["amount_cents"] for r in rows if r.target == str(promo.id)] == [
+        1860
+    ]
 
 
 @pytest.mark.asyncio
-async def test_endpoint_reports_a_provider_failure_as_502_and_records_nothing(wired, db, make, gateway) -> None:
+async def test_endpoint_reports_a_provider_failure_as_502_and_records_nothing(
+    wired, db, make, gateway
+) -> None:
     _, promo = await stripe_paid(db, make)
     await db.commit()
     url = f"/admin/promotions/{promo.id}"  # a refused command expires the ORM objects
@@ -165,9 +196,13 @@ async def test_endpoint_reports_a_provider_failure_as_502_and_records_nothing(wi
 
 
 @pytest.mark.asyncio
-async def test_withdraw_refunds_a_card_paid_promotion_through_the_gateway(db, make, gateway) -> None:
+async def test_withdraw_refunds_a_card_paid_promotion_through_the_gateway(
+    db, make, gateway
+) -> None:
     _, promo = await stripe_paid(db, make)
-    result = await withdraw_promotion(db, promo.id, at_tallinn(2090, 1, 5), gateway=gateway)
+    result = await withdraw_promotion(
+        db, promo.id, at_tallinn(2090, 1, 5), gateway=gateway
+    )
     (call,) = gateway.refunds
     assert (call.net_cents + call.vat_cents, result.refund_cents) == (3100, 3100)
     assert (promo.status, promo.refunded_cents) == ("ended_early", 3100)
@@ -175,7 +210,9 @@ async def test_withdraw_refunds_a_card_paid_promotion_through_the_gateway(db, ma
 
 
 @pytest.mark.asyncio
-async def test_withdraw_of_a_card_paid_promotion_stays_paid_when_stripe_refuses(db, make, gateway) -> None:
+async def test_withdraw_of_a_card_paid_promotion_stays_paid_when_stripe_refuses(
+    db, make, gateway
+) -> None:
     _, promo = await stripe_paid(db, make)
     gateway.fail_refund = True
     with pytest.raises(PaymentProviderError):
@@ -184,7 +221,9 @@ async def test_withdraw_of_a_card_paid_promotion_stays_paid_when_stripe_refuses(
 
 
 @pytest.mark.asyncio
-async def test_withdraw_all_skips_a_card_promotion_stripe_refuses_and_ends_the_rest(db, make, gateway) -> None:
+async def test_withdraw_all_skips_a_card_promotion_stripe_refuses_and_ends_the_rest(
+    db, make, gateway
+) -> None:
     _, card = await stripe_paid(db, make)
     _, bank = await make_promo(db, make, 10, 14, paid=True)
     gateway.fail_refund = True
@@ -195,7 +234,9 @@ async def test_withdraw_all_skips_a_card_promotion_stripe_refuses_and_ends_the_r
 
 
 @pytest.mark.asyncio
-async def test_withdraw_endpoints_use_the_gateway(wired, db, make, gateway, monkeypatch) -> None:
+async def test_withdraw_endpoints_use_the_gateway(
+    wired, db, make, gateway, monkeypatch
+) -> None:
     monkeypatch.setattr(settings, "PROMOTIONS_SLOTS_ENABLED", False)
     _, promo = await stripe_paid(db, make)
     await db.commit()
@@ -210,7 +251,9 @@ async def test_withdraw_endpoints_use_the_gateway(wired, db, make, gateway, monk
 
 
 @pytest.mark.asyncio
-async def test_withdraw_all_endpoint_reports_a_stripe_refusal_in_skipped(wired, db, make, gateway, monkeypatch) -> None:
+async def test_withdraw_all_endpoint_reports_a_stripe_refusal_in_skipped(
+    wired, db, make, gateway, monkeypatch
+) -> None:
     monkeypatch.setattr(settings, "PROMOTIONS_SLOTS_ENABLED", False)
     _, promo = await stripe_paid(db, make)
     await db.commit()
@@ -230,7 +273,9 @@ async def test_edit_refuses_date_changes_on_a_card_paid_promotion(db, make) -> N
         await edit_promotion(db, promo.id, {"end_date": d(16)}, NOW)
     assert exc.value.violations[0].code == "stripe_paid_dates_locked"
     assert promo.net_price_cents == 2500
-    await edit_promotion(db, promo.id, {"billing_email": "new@x.test"}, NOW)  # other fields still edit
+    await edit_promotion(
+        db, promo.id, {"billing_email": "new@x.test"}, NOW
+    )  # other fields still edit
     assert promo.billing_email == "new@x.test"
 
 
@@ -238,7 +283,9 @@ async def test_edit_refuses_date_changes_on_a_card_paid_promotion(db, make) -> N
 async def test_the_dates_locked_refusal_is_a_409(wired, db, make) -> None:
     _, promo = await stripe_paid(db, make)
     await db.commit()
-    resp = await wired.patch(f"/admin/promotions/{promo.id}", json={"end_date": "2090-01-16"})
+    resp = await wired.patch(
+        f"/admin/promotions/{promo.id}", json={"end_date": "2090-01-16"}
+    )
     assert resp.status_code == 409
     assert resp.json()["detail"]["code"] == "stripe_paid_dates_locked"
 
@@ -247,7 +294,9 @@ async def test_the_dates_locked_refusal_is_a_409(wired, db, make) -> None:
 
 
 @pytest.mark.asyncio
-async def test_stripe_refund_runs_without_the_cap_lock_held(engine, sessionmaker_for, gateway) -> None:
+async def test_stripe_refund_runs_without_the_cap_lock_held(
+    engine, sessionmaker_for, gateway
+) -> None:
     from sqlalchemy import delete, text
 
     from app.constants.promotions import PROMOTION_CAP_LOCK_KEY
@@ -262,7 +311,12 @@ async def test_stripe_refund_runs_without_the_cap_lock_held(engine, sessionmaker
     async def probing_refund(request):
         async with engine.connect() as other:  # a second connection can take the lock
             seen.append(
-                bool(await other.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": PROMOTION_CAP_LOCK_KEY}))
+                bool(
+                    await other.scalar(
+                        text("SELECT pg_try_advisory_xact_lock(:k)"),
+                        {"k": PROMOTION_CAP_LOCK_KEY},
+                    )
+                )
             )
         return await real_refund(request)
 
@@ -271,18 +325,32 @@ async def test_stripe_refund_runs_without_the_cap_lock_held(engine, sessionmaker
     try:
         async with sessionmaker_for() as setup:
             ev, promo = await stripe_paid(setup, Factory(setup), 20, 24)
-            ids = {"event": ev.id, "promo": promo.id, "org": ev.submitted_by_organizer_id}
+            ids = {
+                "event": ev.id,
+                "promo": promo.id,
+                "org": ev.submitted_by_organizer_id,
+            }
             await setup.commit()
         async with sessionmaker_for() as s:
-            await record_refund(s, ids["promo"], 1240, "Operator fault", NOW, gateway=gateway)
+            await record_refund(
+                s, ids["promo"], 1240, "Operator fault", NOW, gateway=gateway
+            )
             await s.commit()
         assert seen == [True]
         async with sessionmaker_for() as check:
             assert (await check.get(Promotion, ids["promo"])).refunded_cents == 1240
     finally:
         async with sessionmaker_for() as cleanup:
-            await cleanup.execute(delete(PromotionSnapshot).where(PromotionSnapshot.promotion_id == ids.get("promo")))
-            await cleanup.execute(delete(Promotion).where(Promotion.id == ids.get("promo")))
+            await cleanup.execute(
+                delete(PromotionSnapshot).where(
+                    PromotionSnapshot.promotion_id == ids.get("promo")
+                )
+            )
+            await cleanup.execute(
+                delete(Promotion).where(Promotion.id == ids.get("promo"))
+            )
             await cleanup.execute(delete(Event).where(Event.id == ids.get("event")))
-            await cleanup.execute(delete(Organizer).where(Organizer.id == ids.get("org")))
+            await cleanup.execute(
+                delete(Organizer).where(Organizer.id == ids.get("org"))
+            )
             await cleanup.commit()

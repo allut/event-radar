@@ -5,7 +5,17 @@ from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 from typing import Any, Protocol, TypeVar, cast
 
-from sqlalchemy import Select, and_, ColumnElement, exists, false, func, or_, select, true
+from sqlalchemy import (
+    Select,
+    and_,
+    ColumnElement,
+    exists,
+    false,
+    func,
+    or_,
+    select,
+    true,
+)
 from sqlalchemy.orm import aliased, selectinload
 
 from app.constants.core import TALLINN_TZ
@@ -62,7 +72,9 @@ def event_date_range_filter(
         date_from_start = datetime.combine(
             date_from, datetime.min.time(), tzinfo=TALLINN_TZ
         )
-        conditions.append(func.coalesce(Event.ends_at, Event.starts_at) >= date_from_start)
+        conditions.append(
+            func.coalesce(Event.ends_at, Event.starts_at) >= date_from_start
+        )
     return and_(*conditions)
 
 
@@ -192,9 +204,7 @@ def collapse_series_duplicates(
         ):
             earliest_by_key[key] = event
     collapsed = list(earliest_by_key.values())
-    series_key_by_event_id = {
-        event.id: key for key, event in earliest_by_key.items()
-    }
+    series_key_by_event_id = {event.id: key for key, event in earliest_by_key.items()}
     return collapsed, series_key_by_event_id
 
 

@@ -6,6 +6,7 @@ tracks. Each track's `_apply_google_linking_gate` (tests/auth/
 test_google_signin_consumer.py, tests/auth/test_organizer_auth.py) is
 otherwise tested in isolation; this file is the one place both run against
 the identical Google identity payload."""
+
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest

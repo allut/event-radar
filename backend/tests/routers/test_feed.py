@@ -1,4 +1,5 @@
 """Tests for GET /feed and GET /events/{id} endpoints."""
+
 import http
 from datetime import date, datetime, timezone
 from unittest.mock import MagicMock
@@ -15,7 +16,9 @@ from app.constants.core import TALLINN_TZ
 
 class TestGetFeed:
     @pytest.mark.asyncio
-    async def test_returns_empty_when_no_feed_built(self, mock_db, make_user, make_request):
+    async def test_returns_empty_when_no_feed_built(
+        self, mock_db, make_user, make_request
+    ):
         from app.routers.feed import get_feed
 
         mock_db.scalar.return_value = None  # no DailyFeed row
@@ -28,7 +31,9 @@ class TestGetFeed:
         assert "feed_date" in result
 
     @pytest.mark.asyncio
-    async def test_returns_events_in_feed_order(self, mock_db, make_user, make_event, make_request):
+    async def test_returns_events_in_feed_order(
+        self, mock_db, make_user, make_event, make_request
+    ):
         from app.routers.feed import get_feed
 
         feed = MagicMock()
@@ -164,7 +169,9 @@ class TestGetFeed:
         assert result["feed_date"] == today.isoformat()
 
     @pytest.mark.asyncio
-    async def test_empty_event_ids_returns_empty(self, mock_db, make_user, make_request):
+    async def test_empty_event_ids_returns_empty(
+        self, mock_db, make_user, make_request
+    ):
         from app.routers.feed import get_feed
 
         feed = MagicMock()
@@ -177,7 +184,9 @@ class TestGetFeed:
         assert result["events"] == []
 
     @pytest.mark.asyncio
-    async def test_event_without_classification(self, mock_db, make_user, make_event, make_request):
+    async def test_event_without_classification(
+        self, mock_db, make_user, make_event, make_request
+    ):
         from app.routers.feed import get_feed
 
         feed = MagicMock()
@@ -211,7 +220,9 @@ class TestGetFeed:
         feed.built_at = datetime(2026, 5, 10, 6, 0, 0, tzinfo=timezone.utc)
         mock_db.scalar.return_value = feed
 
-        event = make_event(10, why_go_localized={"et": ["ET bullet"], "en": ["EN bullet"]})
+        event = make_event(
+            10, why_go_localized={"et": ["ET bullet"], "en": ["EN bullet"]}
+        )
         scalars_result = MagicMock()
         scalars_result.all.return_value = [event]
         mock_db.scalars.return_value = scalars_result
@@ -234,7 +245,9 @@ class TestGetFeed:
         feed.built_at = datetime(2026, 5, 10, 6, 0, 0, tzinfo=timezone.utc)
         mock_db.scalar.return_value = feed
 
-        event = make_event(10, why_go_localized={"et": ["ET bullet"], "en": ["EN bullet"]})
+        event = make_event(
+            10, why_go_localized={"et": ["ET bullet"], "en": ["EN bullet"]}
+        )
         scalars_result = MagicMock()
         scalars_result.all.return_value = [event]
         mock_db.scalars.return_value = scalars_result
@@ -247,7 +260,9 @@ class TestGetFeed:
         assert result["events"][0]["why_go"] == ["EN bullet"]
 
     @pytest.mark.asyncio
-    async def test_event_query_excludes_explicit_events(self, mock_db, make_user, make_request):
+    async def test_event_query_excludes_explicit_events(
+        self, mock_db, make_user, make_request
+    ):
         from app.routers.feed import get_feed
 
         feed = MagicMock()
@@ -282,7 +297,9 @@ class TestGetEvent:
         event = make_event(42)
         mock_db.scalar.return_value = event
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["id"] == 42
         assert result["title"] == "Test Event"
@@ -297,7 +314,9 @@ class TestGetEvent:
         mock_db.scalar.return_value = None
 
         with pytest.raises(HTTPException) as exc_info:
-            await get_event(event_id=999, request=make_request(), db=mock_db, current_user=None)
+            await get_event(
+                event_id=999, request=make_request(), db=mock_db, current_user=None
+            )
         assert exc_info.value.status_code == http.HTTPStatus.NOT_FOUND
 
     @pytest.mark.asyncio
@@ -308,13 +327,17 @@ class TestGetEvent:
         event.classification = None
         mock_db.scalar.return_value = event
 
-        result = await get_event(event_id=1, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=1, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["categories"] == []
         assert result["quality_score"] is None
 
     @pytest.mark.asyncio
-    async def test_anonymous_caller_gets_no_signals(self, mock_db, make_event, make_request):
+    async def test_anonymous_caller_gets_no_signals(
+        self, mock_db, make_event, make_request
+    ):
         """No resolved user (signed out, or get_optional_user rejected an
         expired/revoked token) -> no locale/signal hydration."""
         from app.routers.events import get_event
@@ -336,7 +359,9 @@ class TestGetEvent:
         mock_db.scalar.return_value = None
 
         with pytest.raises(HTTPException):
-            await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+            await get_event(
+                event_id=42, request=make_request(), db=mock_db, current_user=None
+            )
 
         stmt = mock_db.scalar.call_args.args[0]
         compiled = str(stmt.compile(compile_kwargs={"literal_binds": True}))
@@ -352,7 +377,9 @@ class TestGetEvent:
         persisted locale is EN — same fix as GET /feed."""
         from app.routers.events import get_event
 
-        event = make_event(42, why_go_localized={"et": ["ET bullet"], "en": ["EN bullet"]})
+        event = make_event(
+            42, why_go_localized={"et": ["ET bullet"], "en": ["EN bullet"]}
+        )
         mock_db.scalar.return_value = event
 
         user = make_user(user_id=7, locale="en")
@@ -375,7 +402,9 @@ class TestGetEvent:
     ):
         from app.routers.events import get_event
 
-        event = make_event(42, why_go_localized={"et": ["ET bullet"], "en": ["EN bullet"]})
+        event = make_event(
+            42, why_go_localized={"et": ["ET bullet"], "en": ["EN bullet"]}
+        )
         mock_db.scalar.return_value = event
 
         user = make_user(user_id=7, locale="en")
@@ -393,7 +422,9 @@ class TestGetEvent:
         assert result["why_go"] == ["EN bullet"]
 
     @pytest.mark.asyncio
-    async def test_claim_status_unclaimed_when_never_ingested(self, mock_db, make_event, make_request):
+    async def test_claim_status_unclaimed_when_never_ingested(
+        self, mock_db, make_event, make_request
+    ):
         """No resolvable EventSource, but not a direct submission either
         (e.g. not yet matched) -> unclaimed, per claim_status_from_claim."""
         from app.routers.events import get_event
@@ -401,7 +432,9 @@ class TestGetEvent:
         event = make_event(42)
         mock_db.scalar.side_effect = [event, None]
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["claim_status"] == "unclaimed"
 
@@ -416,12 +449,16 @@ class TestGetEvent:
         event = make_event(42, submitted_by_organizer_id=9)
         mock_db.scalar.side_effect = [event, None]
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["claim_status"] == "not_claimable"
 
     @pytest.mark.asyncio
-    async def test_claim_status_pending_collapsed_to_unclaimed(self, mock_db, make_event, make_request):
+    async def test_claim_status_pending_collapsed_to_unclaimed(
+        self, mock_db, make_event, make_request
+    ):
         """(#451) The public, unauthenticated payload never reveals a
         pending claim — only "unclaimed"/"claimed"/"not_claimable" leave
         this endpoint. The claimant-only pending signal is served by
@@ -433,12 +470,16 @@ class TestGetEvent:
         claim = MagicMock(status="pending")
         mock_db.scalar.side_effect = [event, es, claim]
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["claim_status"] == "unclaimed"
 
     @pytest.mark.asyncio
-    async def test_claim_status_claimed(self, mock_db, make_event, make_request, make_organizer):
+    async def test_claim_status_claimed(
+        self, mock_db, make_event, make_request, make_organizer
+    ):
         from app.routers.events import get_event
 
         event = make_event(42)
@@ -446,18 +487,24 @@ class TestGetEvent:
         claim = MagicMock(status="approved", organizer=make_organizer(organizer_id=5))
         mock_db.scalar.side_effect = [event, es, claim]
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["claim_status"] == "claimed"
 
     @pytest.mark.asyncio
-    async def test_listed_by_absent_when_unclaimed(self, mock_db, make_event, make_request):
+    async def test_listed_by_absent_when_unclaimed(
+        self, mock_db, make_event, make_request
+    ):
         from app.routers.events import get_event
 
         event = make_event(42)
         mock_db.scalar.side_effect = [event, None]
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["listed_by"] is None
 
@@ -470,11 +517,14 @@ class TestGetEvent:
         event = make_event(42)
         es = MagicMock(publisher_id=7, source=MagicMock())
         claim = MagicMock(
-            status="pending", organizer=make_organizer(organizer_id=5, name="Tallinn Jazz Club")
+            status="pending",
+            organizer=make_organizer(organizer_id=5, name="Tallinn Jazz Club"),
         )
         mock_db.scalar.side_effect = [event, es, claim]
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["listed_by"] is None
 
@@ -489,7 +539,9 @@ class TestGetEvent:
         claim = MagicMock(status="approved", organizer=make_organizer(organizer_id=5))
         mock_db.scalar.side_effect = [event, es, claim]
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["listed_by"] is None
 
@@ -502,10 +554,13 @@ class TestGetEvent:
         event = make_event(42)
         es = MagicMock(publisher_id=7, source=MagicMock())
         claim = MagicMock(
-            status="approved", organizer=make_organizer(organizer_id=5, name="Tallinn Jazz Club")
+            status="approved",
+            organizer=make_organizer(organizer_id=5, name="Tallinn Jazz Club"),
         )
         mock_db.scalar.side_effect = [event, es, claim]
 
-        result = await get_event(event_id=42, request=make_request(), db=mock_db, current_user=None)
+        result = await get_event(
+            event_id=42, request=make_request(), db=mock_db, current_user=None
+        )
 
         assert result["listed_by"] == "Tallinn Jazz Club"

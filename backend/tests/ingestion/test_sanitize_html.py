@@ -111,7 +111,9 @@ class TestSanitizeHtml:
         assert "Line A<br>Line B" in result
 
     def test_div_no_runon_glue(self) -> None:
-        result = sanitize_html("<div>W. Herrndorf, R. Koall</div><div>Lavastaja P.</div>")
+        result = sanitize_html(
+            "<div>W. Herrndorf, R. Koall</div><div>Lavastaja P.</div>"
+        )
         assert result is not None
         assert "KoallLavastaja" not in result
         assert "Koall<br>Lavastaja" in result
@@ -431,9 +433,20 @@ class TestOrganizerHtmlAllowlistSync:
     A future toolbar change must update both the constant and this test."""
 
     def test_allowed_tags_match_tiptap_extension_list(self) -> None:
-        assert ORGANIZER_HTML_SANITIZE_ALLOWED_TAGS == frozenset(
-            {"p", "br", "strong", "em", "u", "ul", "ol", "li", "a", "h3", "h4", "blockquote"}
-        )
+        assert ORGANIZER_HTML_SANITIZE_ALLOWED_TAGS == frozenset({
+            "p",
+            "br",
+            "strong",
+            "em",
+            "u",
+            "ul",
+            "ol",
+            "li",
+            "a",
+            "h3",
+            "h4",
+            "blockquote",
+        })
 
     def test_allowed_attrs_match_tiptap_extension_list(self) -> None:
         assert ORGANIZER_HTML_SANITIZE_ALLOWED_ATTRS == {"a": {"href"}}
@@ -475,6 +488,7 @@ class TestHtmlToText:
 # locale_from_html_lang
 # ---------------------------------------------------------------------------
 
+
 class TestLocaleFromHtmlLang:
     def _soup(self, html: str) -> BeautifulSoup:
         return BeautifulSoup(html, "html.parser")
@@ -504,6 +518,7 @@ class TestLocaleFromHtmlLang:
 # ---------------------------------------------------------------------------
 # Fienta HTML description — normalize() and _fetch_detail()
 # ---------------------------------------------------------------------------
+
 
 def _make_fienta_source(organizer_ids: list[int] | None = None) -> MagicMock:
     source = MagicMock()
@@ -562,7 +577,7 @@ _EN_DEFAULT_HTML = (
     '<html lang="en"><head>'
     '<link rel="alternate" hreflang="et" href="https://fienta.com/et/event-88"/>'
     '<link rel="alternate" hreflang="en" href="https://fienta.com/en/event-88"/>'
-    '</head><body>'
+    "</head><body>"
     '<script type="application/ld+json">'
     '{"@type":"Event","name":"Great Show","description":"Plain text from JSON-LD"}'
     "</script></body></html>"
@@ -577,11 +592,11 @@ _ET_HTML_88 = (
 
 # Minimal HTML page template for detail-page stubs.
 _DETAIL_HTML_TEMPLATE = (
-    '<html><head>'
+    "<html><head>"
     '<link rel="alternate" hreflang="et" href="https://fienta.com/et/event-99"/>'
     '<link rel="alternate" hreflang="en" href="https://fienta.com/en/event-99"/>'
     '<link rel="alternate" hreflang="ru" href="https://fienta.com/ru/event-99"/>'
-    '</head><body>'
+    "</head><body>"
     '<script type="application/ld+json">'
     '{"@type":"Event","name":"Sündmus","description":"Tere"}'
     "</script></body></html>"
@@ -617,16 +632,22 @@ class TestFetchDetailPrimaryLocaleHtml:
         async def handler(request: httpx.Request) -> httpx.Response:
             url_str = str(request.url)
             if "/en/event-99" in url_str:
-                return httpx.Response(200, text=_EN_HTML, headers={"content-type": "text/html"})
+                return httpx.Response(
+                    200, text=_EN_HTML, headers={"content-type": "text/html"}
+                )
             if "/ru/event-99" in url_str:
-                return httpx.Response(200, text=_RU_HTML, headers={"content-type": "text/html"})
+                return httpx.Response(
+                    200, text=_RU_HTML, headers={"content-type": "text/html"}
+                )
             if url_str == "https://fienta.com/event-99":
                 return httpx.Response(
                     302,
                     headers={"location": "https://fienta.com/et/event-99"},
                 )
             # /et/event-99 — the redirect target
-            return httpx.Response(200, text=_DETAIL_HTML_TEMPLATE, headers={"content-type": "text/html"})
+            return httpx.Response(
+                200, text=_DETAIL_HTML_TEMPLATE, headers={"content-type": "text/html"}
+            )
 
         adapter = _fienta_adapter()
         semaphore = asyncio.Semaphore(1)
@@ -666,15 +687,21 @@ class TestFetchDetailPrimaryLocaleHtml:
         async def handler(request: httpx.Request) -> httpx.Response:
             url_str = str(request.url)
             if "/en/event-99" in url_str:
-                return httpx.Response(200, text=_EN_HTML, headers={"content-type": "text/html"})
+                return httpx.Response(
+                    200, text=_EN_HTML, headers={"content-type": "text/html"}
+                )
             if "/ru/event-99" in url_str:
-                return httpx.Response(200, text=_RU_HTML, headers={"content-type": "text/html"})
+                return httpx.Response(
+                    200, text=_RU_HTML, headers={"content-type": "text/html"}
+                )
             if url_str == "https://fienta.com/event-99":
                 return httpx.Response(
                     302,
                     headers={"location": "https://fienta.com/et/event-99"},
                 )
-            return httpx.Response(200, text=_DETAIL_HTML_TEMPLATE, headers={"content-type": "text/html"})
+            return httpx.Response(
+                200, text=_DETAIL_HTML_TEMPLATE, headers={"content-type": "text/html"}
+            )
 
         adapter = _fienta_adapter()
         semaphore = asyncio.Semaphore(1)
@@ -702,9 +729,13 @@ class TestFetchDetailPrimaryLocaleHtml:
         async def handler(request: httpx.Request) -> httpx.Response:
             url_str = str(request.url)
             if "/et/event-88" in url_str:
-                return httpx.Response(200, text=_ET_HTML_88, headers={"content-type": "text/html"})
+                return httpx.Response(
+                    200, text=_ET_HTML_88, headers={"content-type": "text/html"}
+                )
             # Canonical URL: no redirect — English default
-            return httpx.Response(200, text=_EN_DEFAULT_HTML, headers={"content-type": "text/html"})
+            return httpx.Response(
+                200, text=_EN_DEFAULT_HTML, headers={"content-type": "text/html"}
+            )
 
         adapter = _fienta_adapter()
         semaphore = asyncio.Semaphore(1)

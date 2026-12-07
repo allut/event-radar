@@ -251,9 +251,7 @@ def _serialize_event_detail(event: Event) -> dict:
         "created_at": event.created_at.isoformat(),
         "updated_at": event.updated_at.isoformat(),
         "detail_refetched_at": (
-            event.detail_refetched_at.isoformat()
-            if event.detail_refetched_at
-            else None
+            event.detail_refetched_at.isoformat() if event.detail_refetched_at else None
         ),
         "geocode_attempted_at": (
             event.geocode_attempted_at.isoformat()

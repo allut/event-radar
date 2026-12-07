@@ -77,7 +77,9 @@ async def load_live_promotions(db: AsyncSession, today: date) -> list[Promotion]
     )
 
 
-async def _cooldown(db: AsyncSession, user_ids: Sequence[int], today: date) -> dict[int, set[int]]:
+async def _cooldown(
+    db: AsyncSession, user_ids: Sequence[int], today: date
+) -> dict[int, set[int]]:
     """Per user, the Promotions stored for them within the cooldown window."""
     out: dict[int, set[int]] = {uid: set() for uid in user_ids}
     if not user_ids:
@@ -135,7 +137,9 @@ class Daily5Run:
 
     async def assign(self, db: AsyncSession, five_by_user: dict[int, list[int]]) -> int:
         """Store one slot per user who has a full five. Returns the number stored."""
-        full = {uid: ids for uid, ids in five_by_user.items() if len(ids) >= DAILY_5_COUNT}
+        full = {
+            uid: ids for uid, ids in five_by_user.items() if len(ids) >= DAILY_5_COUNT
+        }
         if not self.eligible or not full:
             return 0
         user_ids = list(full)
@@ -148,15 +152,18 @@ class Daily5Run:
                 [
                     r
                     for r in self.eligible
-                    if r.promotion.id not in excluded[uid] and r.promotion.id not in cooldown[uid]
+                    if r.promotion.id not in excluded[uid]
+                    and r.promotion.id not in cooldown[uid]
                 ],
                 visible[uid],
             )
             if candidates:
                 picked = rotation_pick(candidates, explore_seed(uid, self.today))
-                rows.append(
-                    {"user_id": uid, "slot_date": self.today, "promotion_id": picked.promotion.id}
-                )
+                rows.append({
+                    "user_id": uid,
+                    "slot_date": self.today,
+                    "promotion_id": picked.promotion.id,
+                })
         if not rows:
             return 0
         # A user who already has today's row (a rebuild) keeps it: the slot is
@@ -191,7 +198,9 @@ async def prepare_daily5(db: AsyncSession, now: datetime) -> Daily5Run:
         return Daily5Run(today, now, [])
     results = await evaluate_gate(db, promotions, now)
     reasons = [(r, daily5_reason(r, now)) for r in results]
-    await record_gate_outcomes(db, [(r.promotion.id, reason) for r, reason in reasons], today)
+    await record_gate_outcomes(
+        db, [(r.promotion.id, reason) for r, reason in reasons], today
+    )
     return Daily5Run(today, now, [r for r, reason in reasons if reason is None])
 
 
@@ -202,21 +211,19 @@ async def record_gate_outcomes(
     the outcome and reason are written, so counts already on the row stay."""
     if not outcomes:
         return
-    insert = pg_insert(PromotionDailyStat).values(
-        [
-            {
-                "promotion_id": pid,
-                "day": today,
-                "gate_outcome": (
-                    PROMOTION_GATE_OUTCOME_SHOWN
-                    if reason is None
-                    else PROMOTION_GATE_OUTCOME_PAUSED
-                ),
-                "gate_reason": reason,
-            }
-            for pid, reason in outcomes
-        ]
-    )
+    insert = pg_insert(PromotionDailyStat).values([
+        {
+            "promotion_id": pid,
+            "day": today,
+            "gate_outcome": (
+                PROMOTION_GATE_OUTCOME_SHOWN
+                if reason is None
+                else PROMOTION_GATE_OUTCOME_PAUSED
+            ),
+            "gate_reason": reason,
+        }
+        for pid, reason in outcomes
+    ])
     await db.execute(
         insert.on_conflict_do_update(
             constraint="uq_promotion_daily_stats_promotion_day",
@@ -273,7 +280,8 @@ async def resolve_feed_slot(
     for _ in range(2):  # a lost compare-and-set re-reads once
         row = await db.scalar(
             select(DailySponsoredSlot).where(
-                DailySponsoredSlot.user_id == user_id, DailySponsoredSlot.slot_date == today
+                DailySponsoredSlot.user_id == user_id,
+                DailySponsoredSlot.slot_date == today,
             )
         )
         if row is None or row.promotion_id is None:
@@ -321,7 +329,9 @@ async def _next_eligible(
     today = now.date()
     promotions = [p for p in await load_live_promotions(db, today) if p.id != failed_id]
     results = [
-        r for r in await evaluate_gate(db, promotions, now) if daily5_reason(r, now) is None
+        r
+        for r in await evaluate_gate(db, promotions, now)
+        if daily5_reason(r, now) is None
     ]
     if not results:
         return None
@@ -329,7 +339,11 @@ async def _next_eligible(
     excluded = (await viewer_excluded_promotions(db, [user_id], results))[user_id]
     visible = (await _visible_by_user(db, {user_id: list(five_event_ids)}))[user_id]
     candidates = surviving(
-        [r for r in results if r.promotion.id not in excluded and r.promotion.id not in cooldown],
+        [
+            r
+            for r in results
+            if r.promotion.id not in excluded and r.promotion.id not in cooldown
+        ],
         visible,
     )
     if not candidates:

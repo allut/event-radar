@@ -47,7 +47,9 @@ from app.events.venue import resolve_venue_name, resolve_venue_name_from_row
 router = APIRouter(prefix="/public", tags=["public"])
 
 
-_ShowcaseRow = tuple[int, str, datetime, float | None, str | None, str, str | None, str | None]
+_ShowcaseRow = tuple[
+    int, str, datetime, float | None, str | None, str, str | None, str | None
+]
 
 
 def _showcase_stmt(now: datetime) -> Select[_ShowcaseRow]:
@@ -72,9 +74,9 @@ def _showcase_stmt(now: datetime) -> Select[_ShowcaseRow]:
     the fallback window and public_event_filter(). Only the columns the
     collapse and sort read come back; ``_load_showcase`` hydrates the winners.
     """
-    in_narrow_window = (Event.starts_at >= now - timedelta(days=SHOWCASE_WINDOW_DAYS)) & (
-        Event.starts_at < now + timedelta(days=SHOWCASE_WINDOW_DAYS)
-    )
+    in_narrow_window = (
+        Event.starts_at >= now - timedelta(days=SHOWCASE_WINDOW_DAYS)
+    ) & (Event.starts_at < now + timedelta(days=SHOWCASE_WINDOW_DAYS))
     return (
         select(
             Event.id,
@@ -213,14 +215,20 @@ async def showcase(
     locale = resolve_locale_param(locale, DEFAULT_USER_LOCALE)
 
     cached = _showcase_cache.get(locale)
-    if cached is not None and time.monotonic() - cached[0] < PUBLIC_COUNTS_CACHE_TTL_SECONDS:
+    if (
+        cached is not None
+        and time.monotonic() - cached[0] < PUBLIC_COUNTS_CACHE_TTL_SECONDS
+    ):
         return cached[1]
 
     async with _showcase_lock:
         # Re-check: the request holding the lock may have filled the cache.
         cached = _showcase_cache.get(locale)
         now_monotonic = time.monotonic()
-        if cached is not None and now_monotonic - cached[0] < PUBLIC_COUNTS_CACHE_TTL_SECONDS:
+        if (
+            cached is not None
+            and now_monotonic - cached[0] < PUBLIC_COUNTS_CACHE_TTL_SECONDS
+        ):
             return cached[1]
         now = datetime.now(TALLINN_TZ)
         payloads = await _load_showcase(db, now)
@@ -305,7 +313,8 @@ def _aggregates_stmt(
             func.count(Event.id).label("upcoming_count"),
             func.count(func.distinct(venue_name)).label("venue_count"),
             func.max(Event.starts_at).label("furthest_date"),
-            func.min(Event.price_min)
+            func
+            .min(Event.price_min)
             .filter(Event.price_min > 0)
             .label("cheapest_price"),
         )
@@ -329,8 +338,12 @@ async def _load_counts(db: AsyncSession, locale: str, now: datetime) -> dict:
     return {
         "upcoming_count": agg_row.upcoming_count,
         "venue_count": agg_row.venue_count,
-        "furthest_date": agg_row.furthest_date.date().isoformat() if agg_row.furthest_date else None,
-        "cheapest_price": float(agg_row.cheapest_price) if agg_row.cheapest_price is not None else None,
+        "furthest_date": agg_row.furthest_date.date().isoformat()
+        if agg_row.furthest_date
+        else None,
+        "cheapest_price": float(agg_row.cheapest_price)
+        if agg_row.cheapest_price is not None
+        else None,
         "today_count": today_count or 0,
         "tonight_is_fallback": tonight_is_fallback,
         "tonight_events": [
@@ -366,7 +379,10 @@ async def counts(
 
     cached = _counts_cache.get(locale)
     now_monotonic = time.monotonic()
-    if cached is not None and now_monotonic - cached[0] < PUBLIC_COUNTS_CACHE_TTL_SECONDS:
+    if (
+        cached is not None
+        and now_monotonic - cached[0] < PUBLIC_COUNTS_CACHE_TTL_SECONDS
+    ):
         return cached[1]
 
     now = datetime.now(TALLINN_TZ)
@@ -418,7 +434,9 @@ _prerender_event_ids_cache: tuple[float, dict] | None = None
 
 @router.get("/prerender-events")
 @limiter.limit(RATE_LIMIT_PUBLIC)
-async def prerender_events(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+async def prerender_events(
+    request: Request, db: AsyncSession = Depends(get_db)
+) -> dict:
     """Events eligible for a prerendered snapshot — the build-time prerender
     script's single source of truth for "which events to prerender" (issue
     #50), reused as-is by sitemap.xml generation (issue #51) so the sitemap
@@ -438,7 +456,8 @@ async def prerender_events(request: Request, db: AsyncSession = Depends(get_db))
     now_monotonic = time.monotonic()
     if (
         _prerender_event_ids_cache is not None
-        and now_monotonic - _prerender_event_ids_cache[0] < PUBLIC_COUNTS_CACHE_TTL_SECONDS
+        and now_monotonic - _prerender_event_ids_cache[0]
+        < PUBLIC_COUNTS_CACHE_TTL_SECONDS
     ):
         return _prerender_event_ids_cache[1]
 

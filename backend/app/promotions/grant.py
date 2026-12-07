@@ -37,7 +37,11 @@ from app.models.events import Event
 from app.models.promotions import Promotion
 from app.promotions.cap import lock_cap, tally_cap_days
 from app.promotions.owners import resolve_owner_ids
-from app.promotions.restriction import clearance_violations, is_restricted, record_clearance
+from app.promotions.restriction import (
+    clearance_violations,
+    is_restricted,
+    record_clearance,
+)
 from app.promotions.snapshots import take_snapshot
 from app.promotions.windows import (
     RuleViolation,
@@ -72,7 +76,11 @@ class GrantRequest:
 
 
 def vat_cents(net_cents: int, vat_rate_percent: Decimal) -> int:
-    return int((Decimal(net_cents) * vat_rate_percent / 100).quantize(Decimal(1), ROUND_HALF_UP))
+    return int(
+        (Decimal(net_cents) * vat_rate_percent / 100).quantize(
+            Decimal(1), ROUND_HALF_UP
+        )
+    )
 
 
 def split_vat_cents(gross_cents: int, vat_rate_percent: Decimal) -> int:
@@ -114,7 +122,9 @@ async def validate_grant(
     field checks, no lock, no write). Backs the live date validation; the
     grant itself re-runs the same checks under the cap lock. An edit passes
     `exclude_promotion_id` so the Promotion doesn't collide with itself."""
-    [found] = await validate_grants(db, [(event, start, end)], now, exclude_promotion_id)
+    [found] = await validate_grants(
+        db, [(event, start, end)], now, exclude_promotion_id
+    )
     return found
 
 
@@ -132,10 +142,16 @@ async def validate_grants(
     history."""
     today = tallinn_today(now)
     ordered = [(event, s, e) for event, s, e in windows if e >= s]
-    capped = [(s, e) for _, s, e in ordered if window_days(s, e) <= PROMOTION_CAP_CHECK_MAX_DAYS]
+    capped = [
+        (s, e)
+        for _, s, e in ordered
+        if window_days(s, e) <= PROMOTION_CAP_CHECK_MAX_DAYS
+    ]
     rows: Sequence[tuple[int, str, date, date]] = []
     if ordered:
-        reach: ColumnElement[bool] = Promotion.event_id.in_({event.id for event, _, _ in ordered})
+        reach: ColumnElement[bool] = Promotion.event_id.in_({
+            event.id for event, _, _ in ordered
+        })
         if capped:
             reach = or_(
                 reach,
@@ -145,7 +161,10 @@ async def validate_grants(
                 ),
             )
         query = select(
-            Promotion.event_id, Promotion.status, Promotion.start_date, Promotion.end_date
+            Promotion.event_id,
+            Promotion.status,
+            Promotion.start_date,
+            Promotion.end_date,
         ).where(Promotion.status.in_(PROMOTION_HOLDING_STATUSES), reach)
         if exclude_promotion_id is not None:
             query = query.where(Promotion.id != exclude_promotion_id)
@@ -186,7 +205,9 @@ async def grant_promotion(
     violations = (
         request_violations(request)
         + clearance_violations(
-            event, request.restriction_clearance_confirmed, request.restriction_clearance_note
+            event,
+            request.restriction_clearance_confirmed,
+            request.restriction_clearance_note,
         )
         + await validate_grant(db, event, request.start_date, request.end_date, now)
     )
@@ -194,11 +215,15 @@ async def grant_promotion(
         raise PromotionRefused(violations)
 
     days = window_days(request.start_date, request.end_date)
-    invoice_reference = None if request.is_complimentary else (request.invoice_reference or None)
+    invoice_reference = (
+        None if request.is_complimentary else (request.invoice_reference or None)
+    )
     promotion = Promotion(
         event_id=event.id,
         organizer_id=owner_id,
-        status=PROMOTION_STATUS_PAID if request.is_complimentary else PROMOTION_STATUS_UNPAID,
+        status=PROMOTION_STATUS_PAID
+        if request.is_complimentary
+        else PROMOTION_STATUS_UNPAID,
         start_date=request.start_date,
         end_date=request.end_date,
         days=days,
@@ -217,7 +242,9 @@ async def grant_promotion(
         paid_at=now if request.is_complimentary else None,
     )
     if is_restricted(event.promotion_restriction):
-        record_clearance(promotion, event, request.restriction_clearance_note or "", now)
+        record_clearance(
+            promotion, event, request.restriction_clearance_note or "", now
+        )
     db.add(promotion)
     await db.flush()
     if request.is_complimentary:

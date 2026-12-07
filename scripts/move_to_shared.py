@@ -28,7 +28,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 GENERATED_PY = "app._generated.shared_constants"
-GENERATED_FILES = ("backend/app/_generated/shared_constants.py", "frontend/src/_generated/sharedConstants.ts")
+GENERATED_FILES = (
+    "backend/app/_generated/shared_constants.py",
+    "frontend/src/_generated/sharedConstants.ts",
+)
 BACKEND_ROOTS = ("backend/app", "backend/tests", "backend/scripts")
 PY_LINE_MAX = 88  # backend/ruff.toml line-length
 TS_LINE_MAX = 100
@@ -104,9 +107,17 @@ def _scalar_value(node: ast.expr) -> object:
 def _definitions(tree: ast.Module) -> dict[str, ast.Assign | ast.AnnAssign]:
     defs: dict[str, ast.Assign | ast.AnnAssign] = {}
     for node in tree.body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+        ):
             defs[node.targets[0].id] = node
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.value is not None
+        ):
             defs[node.target.id] = node
     return defs
 
@@ -138,11 +149,19 @@ def _add_scalars(text: str, additions: dict[str, object]) -> str:
     end), keeping the file's hand formatting."""
     for name, value in additions.items():
         lines = text.splitlines(keepends=True)
-        start = next(i for i, line in enumerate(lines) if line.strip() == '"scalars": {')
+        start = next(
+            i for i, line in enumerate(lines) if line.strip() == '"scalars": {'
+        )
         indent = lines[start][: len(lines[start]) - len(lines[start].lstrip())]
-        close = next(i for i in range(start + 1, len(lines)) if lines[i].startswith(indent + "}"))
+        close = next(
+            i for i in range(start + 1, len(lines)) if lines[i].startswith(indent + "}")
+        )
         key_re = re.compile(rf'{re.escape(indent)}  "([^"]+)":')
-        key_lines = {m.group(1): i for i in range(start + 1, close) if (m := key_re.match(lines[i]))}
+        key_lines = {
+            m.group(1): i
+            for i in range(start + 1, close)
+            if (m := key_re.match(lines[i]))
+        }
         keys = list(key_lines)
         entry = f"{indent}  {json.dumps(name)}: {json.dumps(value, ensure_ascii=False)}"
         anchor = _group_anchor(keys, name)
@@ -157,7 +176,9 @@ def _add_scalars(text: str, additions: dict[str, object]) -> str:
         text = "".join(lines)
     scalars = json.loads(text)["scalars"]
     if any(scalars.get(k) != v for k, v in additions.items()):
-        raise RuntimeError("shared/app-config.json: the added scalars didn't read back; is `scalars` hand-formatted?")
+        raise RuntimeError(
+            "shared/app-config.json: the added scalars didn't read back; is `scalars` hand-formatted?"
+        )
     return text
 
 
@@ -194,7 +215,9 @@ def _lstrip_blank(lines: list[str]) -> list[str]:
     return lines[start:]
 
 
-def _comment_block_above(lines: list[str], index: int, marker: str) -> list[tuple[int, str]]:
+def _comment_block_above(
+    lines: list[str], index: int, marker: str
+) -> list[tuple[int, str]]:
     """The `marker` comment lines directly above lines[index], as (1-based line, text)."""
     block = []
     i = index - 1
@@ -215,7 +238,8 @@ def _python_files(root: Path) -> list[Path]:
         base = root / top
         if base.is_dir():
             files.extend(
-                p for p in base.rglob("*.py")
+                p
+                for p in base.rglob("*.py")
                 if "_generated" not in p.parts and "__pycache__" not in p.parts
             )
     return sorted(files)
@@ -234,27 +258,43 @@ def _stmt_scopes(tree: ast.Module) -> dict[int, int]:
 
 
 def _render_py_import(
-    indent: str, module: str, aliases: list[ast.alias], comment: str, multiline: bool = False
+    indent: str,
+    module: str,
+    aliases: list[ast.alias],
+    comment: str,
+    multiline: bool = False,
 ) -> list[str]:
     parts = [a.name if a.asname is None else f"{a.name} as {a.asname}" for a in aliases]
     suffix = f"  {comment}" if comment else ""
     one = f"{indent}from {module} import {', '.join(parts)}{suffix}"
     if not multiline and len(one) <= PY_LINE_MAX:
         return [one + "\n"]
-    return [f"{indent}from {module} import ({suffix}\n", *[f"{indent}    {p},\n" for p in parts], f"{indent})\n"]
+    return [
+        f"{indent}from {module} import ({suffix}\n",
+        *[f"{indent}    {p},\n" for p in parts],
+        f"{indent})\n",
+    ]
 
 
 def _import_comment(lines: list[str], node: ast.stmt) -> tuple[str, list[int]]:
     """The comment on an import's first line, and the lines of any comment inside it."""
     first = lines[node.lineno - 1]
-    comment = first[first.index("#"):].rstrip("\n") if "#" in first else ""
-    inner = [i + 1 for i in range(node.lineno, node.end_lineno or node.lineno) if "#" in lines[i]]
+    comment = first[first.index("#") :].rstrip("\n") if "#" in first else ""
+    inner = [
+        i + 1
+        for i in range(node.lineno, node.end_lineno or node.lineno)
+        if "#" in lines[i]
+    ]
     return comment, inner
 
 
 def _merged(existing: list[ast.alias], added: list[ast.alias]) -> list[ast.alias]:
     names = [a.name for a in existing]
-    new = [a for a in added if (a.name, a.asname) not in {(e.name, e.asname) for e in existing}]
+    new = [
+        a
+        for a in added
+        if (a.name, a.asname) not in {(e.name, e.asname) for e in existing}
+    ]
     if names == sorted(names):
         return sorted([*existing, *new], key=lambda a: a.name)
     return [*existing, *new]
@@ -284,10 +324,16 @@ def _module_aliases(tree: ast.Module, module: str) -> set[str]:
     package, _, leaf = module.rpartition(".")
     aliases: set[str] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == package and node.level == 0:
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.module == package
+            and node.level == 0
+        ):
             aliases.update(a.asname or a.name for a in node.names if a.name == leaf)
         elif isinstance(node, ast.Import):
-            aliases.update(a.asname for a in node.names if a.name == module and a.asname)
+            aliases.update(
+                a.asname for a in node.names if a.name == module and a.asname
+            )
     return aliases
 
 
@@ -300,7 +346,9 @@ def _dotted(node: ast.expr) -> str | None:
     return None
 
 
-def _relayed_names(ws: Workspace, files: list[_PyFile], module: str, names: set[str]) -> dict[str, set[str]]:
+def _relayed_names(
+    ws: Workspace, files: list[_PyFile], module: str, names: set[str]
+) -> dict[str, set[str]]:
     """Other constants modules -> the moved names they import from `module`. A consumer
     importing one of those through them would read a generated name via app.constants."""
     constants_dir = ws.root / "backend" / "app" / "constants"
@@ -309,39 +357,63 @@ def _relayed_names(ws: Workspace, files: list[_PyFile], module: str, names: set[
         if f.path.parent != constants_dir or f"app.constants.{f.path.stem}" == module:
             continue
         for node in f.tree.body:
-            if isinstance(node, ast.ImportFrom) and node.module == module and node.level == 0:
+            if (
+                isinstance(node, ast.ImportFrom)
+                and node.module == module
+                and node.level == 0
+            ):
                 relays.setdefault(f"app.constants.{f.path.stem}", set()).update(
                     a.asname or a.name for a in node.names if a.name in names
                 )
     return relays
 
 
-def _backend_refusals(ws: Workspace, files: list[_PyFile], module: str, names: set[str]) -> list[str]:
+def _backend_refusals(
+    ws: Workspace, files: list[_PyFile], module: str, names: set[str]
+) -> list[str]:
     reasons = []
     relays = _relayed_names(ws, files, module, names)
     dotted_names = {f"{module}.{name}" for name in names}
     for f in files:
         prefixes = _module_aliases(f.tree, module) | {module}
         for node in ast.walk(f.tree):
-            if isinstance(node, ast.Attribute) and node.attr in names and _dotted(node.value) in prefixes:
-                reasons.append(f"{ws.rel(f.path)}:{node.lineno}: {node.attr} is read as a module attribute; rewrite it by hand")
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in names
+                and _dotted(node.value) in prefixes
+            ):
+                reasons.append(
+                    f"{ws.rel(f.path)}:{node.lineno}: {node.attr} is read as a module attribute; rewrite it by hand"
+                )
             if isinstance(node, ast.Call):
                 args = [*node.args, *(k.value for k in node.keywords)]
                 if any(_dotted(a) in prefixes for a in args):
                     reasons.extend(
                         f"{ws.rel(f.path)}:{node.lineno}: {a.value} is named in a string; rewrite it by hand"
-                        for a in args if isinstance(a, ast.Constant) and a.value in names
+                        for a in args
+                        if isinstance(a, ast.Constant) and a.value in names
                     )
             if isinstance(node, ast.Constant) and node.value in dotted_names:
                 name = str(node.value).rpartition(".")[2]
-                reasons.append(f"{ws.rel(f.path)}:{node.lineno}: {name} is named in a string; rewrite it by hand")
-            if isinstance(node, ast.ImportFrom) and node.module in relays and node.level == 0:
+                reasons.append(
+                    f"{ws.rel(f.path)}:{node.lineno}: {name} is named in a string; rewrite it by hand"
+                )
+            if (
+                isinstance(node, ast.ImportFrom)
+                and node.module in relays
+                and node.level == 0
+            ):
                 reasons.extend(
                     f"{ws.rel(f.path)}:{node.lineno}: {a.name} is imported through {node.module}; "
                     "import it from the generated module by hand"
-                    for a in node.names if a.name in relays[node.module]
+                    for a in node.names
+                    if a.name in relays[node.module]
                 )
-            if isinstance(node, ast.ImportFrom) and node.module == module and node.level == 0:
+            if (
+                isinstance(node, ast.ImportFrom)
+                and node.module == module
+                and node.level == 0
+            ):
                 if any(a.name in names for a in node.names):
                     _, inner = _import_comment(f.lines, node)
                     reasons.extend(
@@ -377,16 +449,27 @@ def _repoint_backend(ws: Workspace, f: _PyFile, module: str, names: set[str]) ->
             kept = [a for a in node.names if a.name not in names]
             span = (node.lineno - 1, node.end_lineno or node.lineno)
             multiline = (node.end_lineno or node.lineno) > node.lineno
-            replacement = _render_py_import(indent, module, kept, comment, multiline) if kept else []
+            replacement = (
+                _render_py_import(indent, module, kept, comment, multiline)
+                if kept
+                else []
+            )
             if into is None and i == 0:
                 fresh = sorted(moving, key=lambda a: a.name)
-                replacement = _render_py_import(indent, GENERATED_PY, fresh, "" if kept else comment) + replacement
+                replacement = (
+                    _render_py_import(
+                        indent, GENERATED_PY, fresh, "" if kept else comment
+                    )
+                    + replacement
+                )
             edits.append((*span, replacement))
         if into is not None:
             indent = " " * into.col_offset
             comment, _ = _import_comment(f.lines, into)
             multiline = (into.end_lineno or into.lineno) > into.lineno
-            rendered = _render_py_import(indent, GENERATED_PY, _merged(into.names, moving), comment, multiline)
+            rendered = _render_py_import(
+                indent, GENERATED_PY, _merged(into.names, moving), comment, multiline
+            )
             edits.append((into.lineno - 1, into.end_lineno or into.lineno, rendered))
 
     lines = list(f.lines)
@@ -404,12 +487,21 @@ _TS_IMPORT = re.compile(
     r"(?P<q>['\"])(?P<spec>[^'\"]+)(?P=q);?(?P<comment>[ \t]*//[^\n]*)?[ \t]*\n?",
     re.M,
 )
-_TS_REEXPORT = re.compile(r"^export[ \t]+(?:type[ \t]+)?\{(?P<names>[^}]*)\}[ \t]*from[ \t]*['\"](?P<spec>[^'\"]+)['\"]", re.M)
-_TS_NAMESPACE_IMPORT = re.compile(r"^import[ \t]+\*[ \t]+as[ \t]+(?P<alias>[\w$]+)[ \t]+from[ \t]*['\"](?P<spec>[^'\"]+)['\"]", re.M)
-_TS_DEFAULT_AND_NAMED = re.compile(
-    r"^import[ \t]+[\w$]+[ \t]*,[ \t]*\{(?P<names>[^}]*)\}[ \t]*from[ \t]*['\"](?P<spec>[^'\"]+)['\"]", re.M
+_TS_REEXPORT = re.compile(
+    r"^export[ \t]+(?:type[ \t]+)?\{(?P<names>[^}]*)\}[ \t]*from[ \t]*['\"](?P<spec>[^'\"]+)['\"]",
+    re.M,
 )
-_TS_EXPORT_CONST = re.compile(r"^export const (?P<name>[A-Za-z_$][\w$]*)\b[^=\n]*=", re.M)
+_TS_NAMESPACE_IMPORT = re.compile(
+    r"^import[ \t]+\*[ \t]+as[ \t]+(?P<alias>[\w$]+)[ \t]+from[ \t]*['\"](?P<spec>[^'\"]+)['\"]",
+    re.M,
+)
+_TS_DEFAULT_AND_NAMED = re.compile(
+    r"^import[ \t]+[\w$]+[ \t]*,[ \t]*\{(?P<names>[^}]*)\}[ \t]*from[ \t]*['\"](?P<spec>[^'\"]+)['\"]",
+    re.M,
+)
+_TS_EXPORT_CONST = re.compile(
+    r"^export const (?P<name>[A-Za-z_$][\w$]*)\b[^=\n]*=", re.M
+)
 _TS_STRING_ITEM = re.compile(r"\s*'((?:[^'\\]|\\.)*)'\s*")
 
 
@@ -479,7 +571,11 @@ def _ts_literal(source: str) -> object:
         return item.group(1)
     if source.startswith("[") and source.endswith("]"):
         inner = source[1:-1].strip().rstrip(",")
-        items = [_TS_STRING_ITEM.fullmatch(part) for part in inner.split(",")] if inner else []
+        items = (
+            [_TS_STRING_ITEM.fullmatch(part) for part in inner.split(",")]
+            if inner
+            else []
+        )
         if items and all(items):
             return [m.group(1) for m in items if m]
     return None
@@ -502,8 +598,17 @@ def _ts_definitions(ws: Workspace, path: Path) -> list[_TsDef]:
         semicolon = _ts_statement_end(text, m.end())
         newline = text.find("\n", semicolon)
         end = len(text) if newline < 0 else newline + 1
-        value_source = text[m.end():semicolon].rstrip().rstrip(";")
-        defs.append(_TsDef(path, m.group("name"), m.start(), end, _ts_literal(value_source), text.count("\n", 0, m.start()) + 1))
+        value_source = text[m.end() : semicolon].rstrip().rstrip(";")
+        defs.append(
+            _TsDef(
+                path,
+                m.group("name"),
+                m.start(),
+                end,
+                _ts_literal(value_source),
+                text.count("\n", 0, m.start()) + 1,
+            )
+        )
     return defs
 
 
@@ -512,7 +617,9 @@ def _ts_constants_files(root: Path) -> list[Path]:
     constants_dir = root / FRONTEND_CONSTANTS
     if not constants_dir.is_dir():
         return []
-    return sorted(p for p in constants_dir.glob("*.ts") if not p.name.endswith(".test.ts"))
+    return sorted(
+        p for p in constants_dir.glob("*.ts") if not p.name.endswith(".test.ts")
+    )
 
 
 def _frontend_files(root: Path) -> list[Path]:
@@ -521,9 +628,11 @@ def _frontend_files(root: Path) -> list[Path]:
         base = root / top
         if base.is_dir():
             files.extend(
-                p for p in base.rglob("*")
+                p
+                for p in base.rglob("*")
                 if p.suffix in (".ts", ".tsx")
-                and "node_modules" not in p.parts and "_generated" not in p.parts
+                and "node_modules" not in p.parts
+                and "_generated" not in p.parts
             )
     return sorted(files)
 
@@ -537,10 +646,14 @@ def _resolve_spec(path: Path, spec: str) -> str | None:
 
 
 def _generated_spec(ws: Workspace, path: Path) -> str:
-    rel = os.path.relpath(ws.root / FRONTEND_GENERATED, path.parent).replace(os.sep, "/")
+    rel = os.path.relpath(ws.root / FRONTEND_GENERATED, path.parent).replace(
+        os.sep, "/"
+    )
     if not rel.startswith("."):
         rel = "./" + rel
-    uses_js = any(path.is_relative_to(ws.root / top) for top in FRONTEND_JS_EXTENSION_ROOTS)
+    uses_js = any(
+        path.is_relative_to(ws.root / top) for top in FRONTEND_JS_EXTENSION_ROOTS
+    )
     return rel + (".js" if uses_js else "")
 
 
@@ -552,7 +665,14 @@ def _ts_part_name(part: str) -> str:
     return re.sub(r"^type\s+", "", part).split()[0]
 
 
-def _render_ts_import(indent: str, type_kw: str, parts: list[str], spec: str, comment: str, multiline: bool) -> str:
+def _render_ts_import(
+    indent: str,
+    type_kw: str,
+    parts: list[str],
+    spec: str,
+    comment: str,
+    multiline: bool,
+) -> str:
     one = f"{indent}import {type_kw}{{ {', '.join(parts)} }} from '{spec}';"
     if not multiline and len(one) <= TS_LINE_MAX:
         return one + comment + "\n"
@@ -568,7 +688,9 @@ def _merged_parts(existing: list[str], added: list[str]) -> list[str]:
     return [*existing, *new]
 
 
-def _frontend_refusals(ws: Workspace, files: list[Path], constants: set[str], names: set[str]) -> list[str]:
+def _frontend_refusals(
+    ws: Workspace, files: list[Path], constants: set[str], names: set[str]
+) -> list[str]:
     reasons = []
     for path in files:
         text = ws.read(path)
@@ -576,16 +698,26 @@ def _frontend_refusals(ws: Workspace, files: list[Path], constants: set[str], na
             if _resolve_spec(path, m.group("spec")) not in constants:
                 continue
             parts = _ts_parts(m.group("names"))
-            if any(_ts_part_name(p) in names for p in parts) and ("//" in m.group("names") or "/*" in m.group("names")):
+            if any(_ts_part_name(p) in names for p in parts) and (
+                "//" in m.group("names") or "/*" in m.group("names")
+            ):
                 line = text.count("\n", 0, m.start()) + 1
-                reasons.append(f"{ws.rel(path)}:{line}: a comment inside the import; edit it by hand")
-        for pattern, what in ((_TS_REEXPORT, "re-exported"), (_TS_DEFAULT_AND_NAMED, "imported alongside a default import")):
+                reasons.append(
+                    f"{ws.rel(path)}:{line}: a comment inside the import; edit it by hand"
+                )
+        for pattern, what in (
+            (_TS_REEXPORT, "re-exported"),
+            (_TS_DEFAULT_AND_NAMED, "imported alongside a default import"),
+        ):
             for m in pattern.finditer(text):
                 if _resolve_spec(path, m.group("spec")) in constants:
                     line = text.count("\n", 0, m.start()) + 1
                     reasons.extend(
                         f"{ws.rel(path)}:{line}: {name} is {what}; rewrite it by hand"
-                        for name in sorted({_ts_part_name(p) for p in _ts_parts(m.group("names"))} & names)
+                        for name in sorted(
+                            {_ts_part_name(p) for p in _ts_parts(m.group("names"))}
+                            & names
+                        )
                     )
         for m in _TS_NAMESPACE_IMPORT.finditer(text):
             if _resolve_spec(path, m.group("spec")) in constants:
@@ -594,12 +726,17 @@ def _frontend_refusals(ws: Workspace, files: list[Path], constants: set[str], na
                 reasons.extend(
                     f"{ws.rel(path)}:{line}: {name} is read through a namespace import; rewrite it by hand"
                     for name in sorted(names)
-                    if re.search(rf"(?<![\w$]){re.escape(m.group('alias'))}\s*\.\s*{re.escape(name)}(?![\w$])", code)
+                    if re.search(
+                        rf"(?<![\w$]){re.escape(m.group('alias'))}\s*\.\s*{re.escape(name)}(?![\w$])",
+                        code,
+                    )
                 )
     return reasons
 
 
-def _repoint_frontend(ws: Workspace, path: Path, constants: set[str], names: set[str], local: set[str]) -> None:
+def _repoint_frontend(
+    ws: Workspace, path: Path, constants: set[str], names: set[str], local: set[str]
+) -> None:
     """Move `names` imported from a frontend constants file, plus `local` (names the file
     itself still uses after losing their definition), onto the generated import."""
     text = ws.read(path)
@@ -625,7 +762,13 @@ def _repoint_frontend(ws: Workspace, path: Path, constants: set[str], names: set
         kept = [p for p in parts if _ts_part_name(p) not in names]
         multiline = "\n" in m.group("names")
         comment = m.group("comment") or ""
-        replacement = _render_ts_import(m.group("indent"), kind, kept, m.group("spec"), comment, multiline) if kept else ""
+        replacement = (
+            _render_ts_import(
+                m.group("indent"), kind, kept, m.group("spec"), comment, multiline
+            )
+            if kept
+            else ""
+        )
         edits.append((m.start(), m.end(), replacement))
     moving[""].extend(sorted(n for n in local if n not in moving[""]))
 
@@ -636,13 +779,30 @@ def _repoint_frontend(ws: Workspace, path: Path, constants: set[str], names: set
         if into is not None:
             merged = _merged_parts(_ts_parts(into.group("names")), parts)
             multiline = "\n" in into.group("names")
-            rendered = _render_ts_import(into.group("indent"), kind, merged, into.group("spec"), into.group("comment") or "", multiline)
+            rendered = _render_ts_import(
+                into.group("indent"),
+                kind,
+                merged,
+                into.group("spec"),
+                into.group("comment") or "",
+                multiline,
+            )
             edits.append((into.start(), into.end(), rendered))
             continue
-        fresh = _render_ts_import("", kind, sorted(parts, key=_ts_part_name), _generated_spec(ws, path), "", False)
+        fresh = _render_ts_import(
+            "",
+            kind,
+            sorted(parts, key=_ts_part_name),
+            _generated_spec(ws, path),
+            "",
+            False,
+        )
         old = first_old.get(kind)
         if old is not None:
-            edits = [(s, e, r + fresh) if s == old.start() else (s, e, r) for s, e, r in edits]
+            edits = [
+                (s, e, r + fresh) if s == old.start() else (s, e, r)
+                for s, e, r in edits
+            ]
         else:
             imports = list(_TS_IMPORT.finditer(text))
             at = imports[-1].end() if imports else 0
@@ -653,11 +813,19 @@ def _repoint_frontend(ws: Workspace, path: Path, constants: set[str], names: set
     ws.write(path, text)
 
 
-def _remove_ts_definitions(ws: Workspace, path: Path, defs: list[_TsDef], report: Report) -> set[str]:
+def _remove_ts_definitions(
+    ws: Workspace, path: Path, defs: list[_TsDef], report: Report
+) -> set[str]:
     """Drop `defs` from `path`, and return the removed names the file still uses."""
     text = ws.read(path)
     lines = text.splitlines(keepends=True)
-    spans = [(text.count("\n", 0, d.start), text.count("\n", 0, d.end) + (not text.endswith("\n", 0, d.end))) for d in defs]
+    spans = [
+        (
+            text.count("\n", 0, d.start),
+            text.count("\n", 0, d.end) + (not text.endswith("\n", 0, d.end)),
+        )
+        for d in defs
+    ]
     for start, _ in sorted(spans):
         for lineno, comment in _comment_block_above(lines, start, "//"):
             report.comments.append(f"{ws.rel(path)}:{lineno}: {comment}")
@@ -666,7 +834,11 @@ def _remove_ts_definitions(ws: Workspace, path: Path, defs: list[_TsDef], report
     text = "".join(lines)
     ws.write(path, text)
     code = _ts_code_only(text)
-    return {d.name for d in defs if re.search(rf"(?<![\w$.]){re.escape(d.name)}(?![\w$])", code)}
+    return {
+        d.name
+        for d in defs
+        if re.search(rf"(?<![\w$.]){re.escape(d.name)}(?![\w$])", code)
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -704,7 +876,9 @@ def find_hand_copies(root: Path = REPO) -> list[HandCopy]:
         for d in _ts_definitions(ws, path):
             if d.name in backend and d.value is not None:
                 rel, value = backend[d.name]
-                copies.append(HandCopy(d.name, rel, f"{ws.rel(path)}:{d.line}", value, d.value))
+                copies.append(
+                    HandCopy(d.name, rel, f"{ws.rel(path)}:{d.line}", value, d.value)
+                )
     return copies
 
 
@@ -715,10 +889,17 @@ def find_hand_copies(root: Path = REPO) -> list[HandCopy]:
 
 def _run_generator(root: Path) -> None:
     script = root / "scripts" / "generate_shared.py"
-    check = subprocess.run([sys.executable, str(script), "--check"], cwd=root, capture_output=True, text=True)
+    check = subprocess.run(
+        [sys.executable, str(script), "--check"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
     if check.returncode == 0:
         return
-    result = subprocess.run([sys.executable, str(script)], cwd=root, capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(script)], cwd=root, capture_output=True, text=True
+    )
     if result.returncode != 0:
         raise RuntimeError(f"generate_shared.py failed:\n{result.stderr}")
 
@@ -744,7 +925,9 @@ def _plan(ws: Workspace, domain: str, names: list[str], report: Report) -> None:
             if name in scalars:
                 report.already.append(name)
             else:
-                reasons.append(f"{name}: not defined at the top level of {ws.rel(constants_path)}")
+                reasons.append(
+                    f"{name}: not defined at the top level of {ws.rel(constants_path)}"
+                )
             continue
         assert node.value is not None
         try:
@@ -753,14 +936,20 @@ def _plan(ws: Workspace, domain: str, names: list[str], report: Report) -> None:
             reasons.append(f"{name}: {exc}")
             continue
         if name in scalars and scalars[name] != value:
-            reasons.append(f"{name}: scalars already holds {scalars[name]!r}, not {value!r}")
+            reasons.append(
+                f"{name}: scalars already holds {scalars[name]!r}, not {value!r}"
+            )
             continue
         uses = sorted(
-            n.lineno for n in ast.walk(tree)
+            n.lineno
+            for n in ast.walk(tree)
             if isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load)
         )
         if uses:
-            reasons.extend(f"{ws.rel(constants_path)}:{line}: {name} is used in its own constants file; move it by hand" for line in uses)
+            reasons.extend(
+                f"{ws.rel(constants_path)}:{line}: {name} is used in its own constants file; move it by hand"
+                for line in uses
+            )
             continue
         if name not in scalars:
             additions[name] = value
@@ -779,7 +968,9 @@ def _plan(ws: Workspace, domain: str, names: list[str], report: Report) -> None:
         for d in _ts_definitions(ws, path):
             if d.name in requested and d.name in values:
                 if d.value is None:
-                    reasons.append(f"{ws.rel(path)}:{d.line}: {d.name} is not a literal; move it by hand")
+                    reasons.append(
+                        f"{ws.rel(path)}:{d.line}: {d.name} is not a literal; move it by hand"
+                    )
                 elif d.value != values[d.name]:
                     reasons.append(
                         f"{ws.rel(path)}:{d.line}: {d.name} is {d.value!r} here, {values[d.name]!r} in the backend"
@@ -811,7 +1002,10 @@ def _plan(ws: Workspace, domain: str, names: list[str], report: Report) -> None:
     for f in backend_files:
         _repoint_backend(ws, f, module, requested)
 
-    local = {path: _remove_ts_definitions(ws, path, copies, report) for path, copies in ts_copies.items()}
+    local = {
+        path: _remove_ts_definitions(ws, path, copies, report)
+        for path, copies in ts_copies.items()
+    }
     if ts_copies:
         for path in frontend_files:
             _repoint_frontend(ws, path, copy_modules, copied, local.get(path, set()))
@@ -819,12 +1013,18 @@ def _plan(ws: Workspace, domain: str, names: list[str], report: Report) -> None:
 
 def _ignored(root: Path, rels: list[str]) -> set[str]:
     result = subprocess.run(
-        ["git", "check-ignore", "--stdin"], cwd=root, input="\n".join(rels), capture_output=True, text=True
+        ["git", "check-ignore", "--stdin"],
+        cwd=root,
+        input="\n".join(rels),
+        capture_output=True,
+        text=True,
     )
     return set(result.stdout.split())
 
 
-def _print_report(ws: Workspace, report: Report, changed: list[str], dry_run: bool) -> None:
+def _print_report(
+    ws: Workspace, report: Report, changed: list[str], dry_run: bool
+) -> None:
     if report.moved:
         print(f"moved to shared/ scalars: {', '.join(report.moved)}")
     if report.already:
@@ -847,10 +1047,16 @@ def _print_report(ws: Workspace, report: Report, changed: list[str], dry_run: bo
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Move backend constants into shared/ scalars.")
+    parser = argparse.ArgumentParser(
+        description="Move backend constants into shared/ scalars."
+    )
     parser.add_argument("domain", help="the backend constants module, e.g. promotions")
     parser.add_argument("names", nargs="+", metavar="NAME")
-    parser.add_argument("--dry-run", action="store_true", help="print the report and planned edits; write nothing")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print the report and planned edits; write nothing",
+    )
     parser.add_argument("--root", type=Path, default=REPO, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
@@ -868,11 +1074,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         for path in changed:
             rel = ws.rel(path)
-            sys.stdout.writelines(difflib.unified_diff(
-                ws.original[path].splitlines(keepends=True),
-                ws.pending[path].splitlines(keepends=True),
-                f"a/{rel}", f"b/{rel}",
-            ))
+            sys.stdout.writelines(
+                difflib.unified_diff(
+                    ws.original[path].splitlines(keepends=True),
+                    ws.pending[path].splitlines(keepends=True),
+                    f"a/{rel}",
+                    f"b/{rel}",
+                )
+            )
         rels = [ws.rel(p) for p in changed]
         if any(rel == "shared/app-config.json" for rel in rels):
             rels.extend(GENERATED_FILES)
@@ -895,8 +1104,12 @@ def main(argv: list[str] | None = None) -> int:
                 path.write_bytes(content)
         print(f"error: {exc}\nrestored every file this run edited.", file=sys.stderr)
         return 1
-    regenerated = [p for p in generated if (p.read_bytes() if p.exists() else None) != before[p]]
-    _print_report(ws, report, sorted(ws.rel(p) for p in [*changed, *regenerated]), dry_run=False)
+    regenerated = [
+        p for p in generated if (p.read_bytes() if p.exists() else None) != before[p]
+    ]
+    _print_report(
+        ws, report, sorted(ws.rel(p) for p in [*changed, *regenerated]), dry_run=False
+    )
     return 0
 
 

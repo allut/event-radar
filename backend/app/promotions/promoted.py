@@ -1,4 +1,4 @@
-""""Promoted" trust tagging (#612): an event with a live `paid` Promotion.
+""" "Promoted" trust tagging (#612): an event with a live `paid` Promotion.
 Reports on it are tagged, sorted first and marked in the notify subject. A
 report never pauses a Promotion; only the fill gate does."""
 
@@ -12,7 +12,9 @@ from app.constants.promotions import PROMOTION_STATUS_PAID
 from app.models.promotions import Promotion
 
 
-def promoted_clause(event_id_col: QueryableAttribute[int], today: date) -> ColumnElement[bool]:
+def promoted_clause(
+    event_id_col: QueryableAttribute[int], today: date
+) -> ColumnElement[bool]:
     """EXISTS a paid Promotion on `event_id_col` whose window covers `today`."""
     return exists().where(
         Promotion.event_id == event_id_col,

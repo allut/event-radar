@@ -18,7 +18,9 @@ from app.constants.claims import (
 from app.ingestion.http_client import http_get
 
 
-async def verify_dns_txt_token(client: httpx.AsyncClient, domain: str, token: str) -> bool:
+async def verify_dns_txt_token(
+    client: httpx.AsyncClient, domain: str, token: str
+) -> bool:
     """True when `token` appears in any TXT record at
     ``{CLAIM_DNS_TXT_RECORD_LABEL}.{domain}``, resolved via DoH JSON."""
     response = await http_get(

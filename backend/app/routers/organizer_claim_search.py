@@ -130,7 +130,9 @@ async def _load_approved_series_keys(db: AsyncSession) -> set[str]:
 
 def _is_series_claimed(event: Event, es: EventSource, series_keys: set[str]) -> bool:
     target = resolve_claim_target(event, es)
-    return target.kind != CLAIM_KIND_PUBLISHER and target.event_series_key in series_keys
+    return (
+        target.kind != CLAIM_KIND_PUBLISHER and target.event_series_key in series_keys
+    )
 
 
 @router.get("/search")

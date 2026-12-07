@@ -115,7 +115,9 @@ async def admin_promotion_trust(request: Request) -> dict:
 class _PromotionComplaintBody(BaseModel):
     note: str = Field(min_length=1, max_length=PROMOTION_NOTE_MAX_CHARS)
     source: str = PROMOTION_COMPLAINT_SOURCE_OTHER
-    complainant: str | None = Field(default=None, max_length=PROMOTION_COMPLAINANT_MAX_CHARS)
+    complainant: str | None = Field(
+        default=None, max_length=PROMOTION_COMPLAINANT_MAX_CHARS
+    )
 
     @field_validator("source")
     @classmethod
@@ -159,7 +161,6 @@ async def admin_log_promotion_complaint(
     return await run_admin_job("Log promotion complaint", _run())
 
 
-
 def _withdraw_summary(result: WithdrawResult) -> dict:
     return {
         "id": result.promotion.id,
@@ -168,7 +169,6 @@ def _withdraw_summary(result: WithdrawResult) -> dict:
         "refund_cents": result.refund_cents,
         "refunded_cents": result.promotion.refunded_cents,
     }
-
 
 
 @router.post("/promotions/withdraw-all", dependencies=[Depends(get_current_admin)])
@@ -192,7 +192,9 @@ async def admin_withdraw_all_promotions(
             organizers = {
                 o.id: o
                 for o in await db.scalars(
-                    select(Organizer).where(Organizer.id.in_({p.organizer_id for p in promotions}))
+                    select(Organizer).where(
+                        Organizer.id.in_({p.organizer_id for p in promotions})
+                    )
                 )
             }
             events = {
@@ -201,7 +203,10 @@ async def admin_withdraw_all_promotions(
                     select(Event).where(Event.id.in_({p.event_id for p in promotions}))
                 )
             }
-            mails = [(p, organizers.get(p.organizer_id), events.get(p.event_id)) for p in promotions]
+            mails = [
+                (p, organizers.get(p.organizer_id), events.get(p.event_id))
+                for p in promotions
+            ]
             await db.commit()
             for emit in emits:
                 emit()
@@ -242,7 +247,9 @@ async def admin_list_promotions(
     now = now_tallinn()
     today = tallinn_today(now)
     async with AsyncSessionLocal() as db:
-        items, total = await list_promotions(db, state=state, limit=limit, offset=offset, now=now)
+        items, total = await list_promotions(
+            db, state=state, limit=limit, offset=offset, now=now
+        )
     return {
         "today": today.isoformat(),
         "promotions": items,
@@ -253,7 +260,9 @@ async def admin_list_promotions(
     }
 
 
-@router.get("/promotions/{promotion_id}/daily-stats", dependencies=[Depends(get_current_admin)])
+@router.get(
+    "/promotions/{promotion_id}/daily-stats", dependencies=[Depends(get_current_admin)]
+)
 @limiter.shared_limit(RATE_LIMIT_BROWSE, scope=RATE_LIMIT_SCOPE_ADMIN_READ)
 async def admin_promotion_daily_stats(promotion_id: int, request: Request) -> dict:
     """The per-day delivery table for one Promotion: anonymous counts for each
@@ -300,7 +309,9 @@ async def admin_validate_promotion_dates(
     problem for the candidate window, plus the price. Writes nothing."""
     async with AsyncSessionLocal() as db:
         event = await event_or_404(db, event_id)
-        violations = await validate_grant(db, event, start_date, end_date, now_tallinn())
+        violations = await validate_grant(
+            db, event, start_date, end_date, now_tallinn()
+        )
     return validation_payload(start_date, end_date, violations, is_complimentary)
 
 
@@ -377,7 +388,6 @@ async def admin_grant_promotion(
             return payload
 
     return await run_admin_job("Grant promotion", _run())
-
 
 
 # ---------------------------------------------------------------------------

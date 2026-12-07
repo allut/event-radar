@@ -46,7 +46,11 @@ from app.constants.promotions import (
     STRIPE_PRODUCT_NAME_TEMPLATE,
 )
 from app.events.localize import resolve_title
-from app.events.queries import canonical_event_filter, event_not_ended_filter, public_event_filter
+from app.events.queries import (
+    canonical_event_filter,
+    event_not_ended_filter,
+    public_event_filter,
+)
 from app.integrations.payments import (
     CheckoutSessionRequest,
     CustomerRequest,
@@ -105,7 +109,9 @@ async def _promotable(db: AsyncSession, event: Event, now: datetime) -> bool:
     row = (
         await db.execute(
             select(
-                public_event_filter(), canonical_event_filter(), event_not_ended_filter(now)
+                public_event_filter(),
+                canonical_event_filter(),
+                event_not_ended_filter(now),
             ).where(Event.id == event.id)
         )
     ).one_or_none()
@@ -133,13 +139,18 @@ async def _stripe_customer(
         # so the invoice goes to the address the Organizer just gave. Stripe
         # is called only when they differ from what we last sent.
         if (existing.billing_email, existing.legal_name) != (email, legal_name):
-            await gateway.update_customer(existing.stripe_customer_id, email, legal_name)
+            await gateway.update_customer(
+                existing.stripe_customer_id, email, legal_name
+            )
             existing.billing_email = email
             existing.legal_name = legal_name
         return existing.stripe_customer_id
     created = await gateway.create_customer(
         CustomerRequest(
-            email=email, name=legal_name, registry_code=registry_code, organizer_id=organizer.id
+            email=email,
+            name=legal_name,
+            registry_code=registry_code,
+            organizer_id=organizer.id,
         )
     )
     # A concurrent first checkout may have won; its row is the one to reuse.
@@ -259,7 +270,9 @@ async def start_checkout(
                 net_cents=net_cents,
                 tax_rate_id=settings.STRIPE_TAX_RATE_ID,
                 product_name=STRIPE_PRODUCT_NAME_TEMPLATE.format(
-                    title=title, start=data.start_date.isoformat(), end=data.end_date.isoformat()
+                    title=title,
+                    start=data.start_date.isoformat(),
+                    end=data.end_date.isoformat(),
                 ),
                 success_url=(
                     f"{settings.FRONTEND_URL}{PROMOTION_CHECKOUT_PATH_SUCCESS}"
@@ -269,7 +282,9 @@ async def start_checkout(
                 invoice_footer=settings.PROMOTIONS_INVOICE_FOOTER,
                 custom_fields={
                     STRIPE_CUSTOM_FIELD_LABELS["registry_code"]: registry_code,
-                    STRIPE_CUSTOM_FIELD_LABELS["event"]: title[:STRIPE_CUSTOM_FIELD_VALUE_MAX_CHARS],
+                    STRIPE_CUSTOM_FIELD_LABELS["event"]: title[
+                        :STRIPE_CUSTOM_FIELD_VALUE_MAX_CHARS
+                    ],
                     STRIPE_CUSTOM_FIELD_LABELS["window"]: (
                         f"{data.start_date.isoformat()} to {data.end_date.isoformat()}"
                     ),
@@ -277,7 +292,11 @@ async def start_checkout(
             )
         )
     except PaymentProviderError:
-        log.error("Stripe checkout could not be opened (promotion_id=%s)", promotion_id, exc_info=True)
+        log.error(
+            "Stripe checkout could not be opened (promotion_id=%s)",
+            promotion_id,
+            exc_info=True,
+        )
         await _void_failed_hold(db, promotion_id, now)
         raise CheckoutRefused(PROMOTION_ERROR_CHECKOUT_PROVIDER) from None
 

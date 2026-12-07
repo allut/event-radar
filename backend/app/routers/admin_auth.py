@@ -61,7 +61,9 @@ class AdminLoginBody(BaseModel):
 
 @router.post("/login", status_code=status.HTTP_200_OK)
 @limiter.limit(RATE_LIMIT_ADMIN_LOGIN)
-async def admin_login(body: AdminLoginBody, request: Request, response: Response) -> dict:
+async def admin_login(
+    body: AdminLoginBody, request: Request, response: Response
+) -> dict:
     """Single-submit username + password + TOTP login. Sets the admin session
     cookie on success. Guarded by the check_admin_lockout/
     record_admin_auth_failure/clear_admin_auth_failure helpers."""
@@ -91,7 +93,9 @@ async def admin_login(body: AdminLoginBody, request: Request, response: Response
             allow_insecure_dev=settings.ALLOW_INSECURE_DEV,
         )
         credentials_ok = admin_credentials_ok(body.username, body.password)
-        totp_step = check_totp_code(totp_secret, body.totp_code) if totp_configured else None
+        totp_step = (
+            check_totp_code(totp_secret, body.totp_code) if totp_configured else None
+        )
         totp_ok = totp_step is not None if totp_configured else True
         if not (credentials_ok and totp_ok):
             record_admin_auth_failure(key, now, body.username)

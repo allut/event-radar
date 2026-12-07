@@ -47,9 +47,7 @@ async def send_resend_email(
     The batch digest send in ``digest.py`` has a different policy and does use
     ``http_post``."""
     if not settings.RESEND_API_KEY:
-        log.warning(
-            "RESEND_API_KEY not set — %s NOT sent (%s)", log_label, log_ref
-        )
+        log.warning("RESEND_API_KEY not set — %s NOT sent (%s)", log_label, log_ref)
         return
 
     headers = {AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{settings.RESEND_API_KEY}"}

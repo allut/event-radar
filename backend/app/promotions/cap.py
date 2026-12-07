@@ -96,7 +96,9 @@ def tally_cap_days(
         running_reserved += reserved[k]
         running_paid += paid[k]
         days.append(
-            CapDay(day, running_reserved, running_paid, running_paid if day == today else 0)
+            CapDay(
+                day, running_reserved, running_paid, running_paid if day == today else 0
+            )
         )
     return days
 
@@ -114,4 +116,6 @@ async def full_days(
 
 
 async def cap_strip(db: AsyncSession, today: date) -> list[CapDay]:
-    return await cap_days(db, today, today + timedelta(days=PROMOTION_CAP_STRIP_DAYS - 1), today)
+    return await cap_days(
+        db, today, today + timedelta(days=PROMOTION_CAP_STRIP_DAYS - 1), today
+    )

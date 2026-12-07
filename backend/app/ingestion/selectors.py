@@ -91,7 +91,9 @@ KUMU_VENUE_ADDRESS = "A. Weizenbergi 34, 10127 Tallinn"
 KUMU_VENUE_LAT = 59.4363374
 KUMU_VENUE_LNG = 24.7958299
 KUMU_SITE_TITLE_SUFFIX = " - Kumu kunstimuuseum"
-KUMU_SITE_NAME_ET = "Kumu kunstimuuseum"  # ET site name; homepage og:title starts with this
+KUMU_SITE_NAME_ET = (
+    "Kumu kunstimuuseum"  # ET site name; homepage og:title starts with this
+)
 
 # --- Estonia Concert Hall (concert.ee) ---
 ESTONIA_CONCERT_HALL_HOST = ESTONIA_CONCERT_HALL_VERIFICATION_DOMAIN
@@ -179,9 +181,7 @@ FIENTA_DESCRIPTION_SELECTOR = "div.rich-text"
 
 # WordPress thumbnail suffix stripping — hosts whose image URLs contain a -WxH
 # suffix that can be dropped to get the full-resolution original.
-WP_THUMBNAIL_HOSTS: frozenset[str] = frozenset(
-    {ESTONIA_CONCERT_HALL_HOST, KUMU_HOST}
-)
+WP_THUMBNAIL_HOSTS: frozenset[str] = frozenset({ESTONIA_CONCERT_HALL_HOST, KUMU_HOST})
 WP_THUMBNAIL_SUFFIX_RE = r"-\d+x\d+(\.\w+)$"
 
 # --- Piletilevi image/price scraping regexes ---

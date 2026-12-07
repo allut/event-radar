@@ -90,11 +90,13 @@ def make_db_ctx():
     """Factory for a mock async-context-manager that yields the given db on
     __aenter__ — mirrors what `AsyncSessionLocal()` returns when used as
     `async with AsyncSessionLocal() as db:`."""
+
     def _factory(db: AsyncMock) -> MagicMock:
         ctx = MagicMock()
         ctx.__aenter__ = AsyncMock(return_value=db)
         ctx.__aexit__ = AsyncMock(return_value=False)
         return ctx
+
     return _factory
 
 

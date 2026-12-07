@@ -1,4 +1,5 @@
 """Every LLM_TASK_* constant must fit `llm_calls.task`, or the cache insert fails."""
+
 from app.constants import llm as llm_constants
 from app.models.llm import LlmCall
 
