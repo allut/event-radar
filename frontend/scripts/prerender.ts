@@ -187,7 +187,10 @@ const eventDetailRateGate = new RateGate(EVENT_DETAIL_RATE_LIMIT_PER_MINUTE, 60_
 // tripped RATE_LIMIT_PUBLIC (issue #726), so each locale's answer is fetched
 // once per run, keyed on the query string, and served to every page.
 const PREVIEW_PUBLIC_COUNTS_PATH = `${API_BASE}${API.publicCounts}`;
+// Tallied for the round's log line, the build-log evidence #726 asks for.
+const publicCountsTally = { pageRequests: 0, backendFetches: 0 };
 const publicCountsMemo = createResponseMemo(async (search) => {
+  publicCountsTally.backendFetches++;
   const res = await fetch(`${API_ORIGIN}${API.publicCounts}${search}`, {
     signal: AbortSignal.timeout(PUBLIC_COUNTS_FETCH_TIMEOUT_MS),
   });
@@ -202,6 +205,7 @@ async function servePublicCountsFromMemo(page: Page): Promise<void> {
   await page.route(
     (url) => url.pathname === PREVIEW_PUBLIC_COUNTS_PATH,
     async (route) => {
+      publicCountsTally.pageRequests++;
       try {
         const res = await publicCountsMemo.get(new URL(route.request().url()).search);
         await route.fulfill({ status: res.status, contentType: res.contentType, body: res.body });
@@ -1500,6 +1504,9 @@ export async function main(): Promise<void> {
       }
 
       console.log(`prerender: wrote ${newlyRendered} snapshot(s) to ${DIST_DIR}`);
+      console.log(
+        `prerender: ${PREVIEW_PUBLIC_COUNTS_PATH} served ${publicCountsTally.pageRequests} page request(s) from ${publicCountsTally.backendFetches} backend fetch(es)`,
+      );
     } finally {
       await browser.close();
       await server?.close();
