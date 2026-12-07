@@ -32,6 +32,7 @@ fi
 if staged '^(backend/|shared/|scripts/)'; then
   echo "pre-commit: ruff"
   (cd "$backend" && python -m ruff check . ../scripts)
+  (cd "$backend" && python -m ruff format --check . ../scripts)
   echo "pre-commit: mypy"
   (cd "$backend" && python -m mypy app ../scripts "${mypy_cache[@]}")
 fi
