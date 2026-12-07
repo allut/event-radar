@@ -1,4 +1,5 @@
 import { buildSeoMeta } from '../hooks/useSeoMeta';
+import { LANDING_COUNTS_TESTID } from '../constants/prerender';
 import { serializeJsonLd } from '../lib/jsonLd';
 import { buildEventJsonLd, buildExploreItemListJsonLd, buildWebsiteJsonLd } from '../lib/structuredData';
 import { makeEvent } from './utils';
@@ -26,7 +27,7 @@ export function renderSnapshotHtml(
 
 export function renderLandingHtml(assetTags = ''): string {
   const meta = buildSeoMeta({ title: 'Mis toimub Tallinnas | Event Radar', locale: 'et', path: '/', indexable: true });
-  return renderSnapshotHtml(meta, buildWebsiteJsonLd('et'), '', assetTags);
+  return renderSnapshotHtml(meta, buildWebsiteJsonLd('et'), `<div data-testid="${LANDING_COUNTS_TESTID}">82+</div>`, assetTags);
 }
 
 export function renderEventHtml(assetTags = '', eventId = 1): string {

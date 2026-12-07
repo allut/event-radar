@@ -13,6 +13,7 @@ import { renderSnapshotHtml } from '../test/seoSnapshots';
 import { makeEvent } from '../test/utils';
 import { PRODUCTION_ORIGIN } from '../constants/seo';
 import { SPONSORED_SLOT_ATTR } from '../_generated/sharedConstants';
+import { LANDING_COUNTS_TESTID } from '../constants/prerender';
 
 describe('parseSnapshotHtml', () => {
   it('extracts title/canonical/hreflang/robots/jsonLd/price from a well-formed snapshot', () => {
@@ -328,6 +329,24 @@ describe('validateSnapshotStructure Sponsored slot guard (issue #603)', () => {
   it('fails a list snapshot that contains the slot marker', () => {
     const issues = validate(listHtml(`<article ${SPONSORED_SLOT_ATTR}>ad</article>`));
     expect(issues.some((i) => i.includes('Sponsored slot'))).toBe(true);
+  });
+});
+
+describe('validateSnapshotStructure Landing counts guard (issue #726)', () => {
+  function landingHtml(bodyHtml: string): string {
+    const meta = buildSeoMeta({ title: 'Mis toimub Tallinnas | Event Radar', locale: 'et', path: '/', indexable: true });
+    return renderSnapshotHtml(meta, buildWebsiteJsonLd('et'), bodyHtml);
+  }
+  const validate = (html: string) =>
+    validateSnapshotStructure(parseSnapshotHtml(html), { kind: 'website', locale: 'et', originPrefix: PRODUCTION_ORIGIN });
+
+  it('passes a Landing snapshot that rendered its counts', () => {
+    expect(validate(landingHtml(`<div data-testid="${LANDING_COUNTS_TESTID}">82+</div>`))).toEqual([]);
+  });
+
+  it('fails a Landing snapshot captured before its counts answered', () => {
+    const issues = validate(landingHtml('<main>hero</main>'));
+    expect(issues).toContain('Landing counts are missing — GET /public/counts had not answered when the page was captured');
   });
 });
 

@@ -14,7 +14,7 @@ import {
   STEP_KEYS,
   UI_STATE,
 } from '../../constants/core';
-import { LANDING_COUNTS_SETTLED_ATTR } from '../../constants/prerender';
+import { LANDING_COUNTS_SETTLED_ATTR, LANDING_COUNTS_TESTID } from '../../constants/prerender';
 import { ROUTES } from '../../constants/routes';
 import { OG_FALLBACK_IMAGE_PATH, PRODUCTION_ORIGIN } from '../../constants/seo';
 import { t, ti } from '../../i18n';
@@ -360,6 +360,7 @@ export default function Landing() {
             {counts && (
               <div
                 className={styles.figs}
+                data-testid={LANDING_COUNTS_TESTID}
                 style={{ '--fig-count': String(LANDING_BASE_FIG_COUNT + Number(furthestYear !== null) + Number(counts.cheapest_price !== null)) } as CSSProperties}
               >
                 <Fig value={`${formatCount(counts.upcoming_count, locale)}+`} labelKey="landing_stat_upcoming" locale={locale} />

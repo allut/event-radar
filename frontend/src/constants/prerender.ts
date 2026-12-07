@@ -41,6 +41,10 @@ export const PRERENDER_ERROR_SELECTOR = `[${PRERENDER_ERROR_ATTR}="true"]`;
 // /explore would match a baked PRERENDER_READY_ATTR on it instantly.
 export const LANDING_COUNTS_SETTLED_ATTR = 'data-prerender-counts-settled';
 export const LANDING_COUNTS_SETTLED_SELECTOR = `[${LANDING_COUNTS_SETTLED_ATTR}="true"]`;
+// On Landing's counts figures, rendered only once GET /public/counts answered.
+// The validation gate fails a home snapshot without it (issue #726).
+export const LANDING_COUNTS_TESTID = 'landing-counts';
+export const LANDING_COUNTS_SELECTOR = `[data-testid="${LANDING_COUNTS_TESTID}"]`;
 
 // Window flag scripts/prerender.ts sets (addInitScript) before the app boots, so
 // the app can tell the build-time render from a real visit. Explore reads it to

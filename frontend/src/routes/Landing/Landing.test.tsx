@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import Landing from './Landing';
 import { renderWithProviders, makeEvent } from '../../test/utils';
 import { API } from '../../constants/api';
+import { LANDING_COUNTS_SETTLED_ATTR, LANDING_COUNTS_TESTID } from '../../constants/prerender';
 
 vi.mock('../../lib/auth', () => ({
   getLocale: vi.fn(() => 'en'),
@@ -187,5 +188,39 @@ describe('Landing', () => {
       const pill = await screen.findByRole('link', { name: /Explore all 1,008 events/i });
       expect(pill).toHaveAttribute('href', '/en/explore');
     });
+  });
+});
+
+describe('Landing prerender counts marker (issue #726)', () => {
+  const settledSelector = `[${LANDING_COUNTS_SETTLED_ATTR}="true"]`;
+  const countsSelector = `[data-testid="${LANDING_COUNTS_TESTID}"]`;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('marks the counts settled only once GET /public/counts answers, with the figures rendered', async () => {
+    let answerCounts: (value: unknown) => void = () => {};
+    mockGet.mockImplementation((url: string) =>
+      url.startsWith(API.publicCounts)
+        ? new Promise((resolve) => { answerCounts = resolve; })
+        : Promise.resolve({ events: [] }),
+    );
+    const { container } = renderWithProviders(<Landing />, { route: '/en', pathPattern: '/:locale' });
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith(expect.stringContaining(API.publicCounts)));
+    expect(container.querySelector(settledSelector)).toBeNull();
+
+    answerCounts(counts);
+    await waitFor(() => expect(container.querySelector(settledSelector)).not.toBeNull());
+    expect(container.querySelector(countsSelector)).not.toBeNull();
+  });
+
+  it('marks the counts settled on a failed query too, without the figures', async () => {
+    mockGet.mockImplementation((url: string) =>
+      url.startsWith(API.publicCounts) ? Promise.reject(new Error('429')) : Promise.resolve({ events: [] }),
+    );
+    const { container } = renderWithProviders(<Landing />, { route: '/en', pathPattern: '/:locale' });
+    await waitFor(() => expect(container.querySelector(settledSelector)).not.toBeNull());
+    expect(container.querySelector(countsSelector)).toBeNull();
   });
 });
