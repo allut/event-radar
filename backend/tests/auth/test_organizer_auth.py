@@ -676,7 +676,7 @@ class TestGoogleSigninCallback:
 
     @pytest.mark.asyncio
     async def test_malformed_token_response_redirects_never_500(
-        self, monkeypatch, make_request, mock_db
+        self, monkeypatch, make_request, mock_db, caplog
     ):
         from app.auth.google_oauth import GoogleTokenExchangeError
 
@@ -698,6 +698,8 @@ class TestGoogleSigninCallback:
             )
         assert response.status_code == http.HTTPStatus.FOUND
         assert "google_error=token_exchange_failed" in response.headers["location"]
+        degraded = [r for r in caplog.records if getattr(r, "event", None) == "google_signin_degraded"]
+        assert [r.track for r in degraded] == ["organizer"]
 
     @pytest.mark.asyncio
     async def test_id_token_verification_failure_redirects(

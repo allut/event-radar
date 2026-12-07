@@ -35,9 +35,16 @@ from app.constants.auth import (
     GOOGLE_OAUTH_TOKEN_TIMEOUT_SECONDS,
     OAUTH_PKCE_TOKEN_BYTES,
 )
+from app.constants.log_events import LOG_EVENT_GOOGLE_SIGNIN_DEGRADED
 from app.ingestion.http_client import http_post
 
 log = logging.getLogger(__name__)
+
+
+def google_signin_degraded_extra(track: str) -> dict[str, str]:
+    """Log ``extra`` for a Google sign-in that failed upstream (token exchange
+    or JWKS fetch), not on the caller: shared by both sign-in tracks' routers."""
+    return {"event": LOG_EVENT_GOOGLE_SIGNIN_DEGRADED, "track": track}
 
 # Cached process-wide (module-level singleton) — PyJWKClient's own
 # cache_jwk_set keeps the fetched keys for its lifespan; recreating the

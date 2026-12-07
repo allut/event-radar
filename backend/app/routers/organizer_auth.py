@@ -31,6 +31,7 @@ from app.auth.google_oauth import (
     exchange_code_for_id_token,
     generate_pkce_pair,
     generate_state,
+    google_signin_degraded_extra,
     is_authoritative_identity,
     verify_google_id_token,
 )
@@ -86,7 +87,6 @@ from app.constants.core import (
 from app.constants.log_events import (
     LOG_EVENT_AUTH_FAILED,
     LOG_EVENT_GOOGLE_SIGNIN,
-    LOG_EVENT_GOOGLE_SIGNIN_DEGRADED,
     LOG_EVENT_IDENTITY_LINKED,
 )
 from app.constants.organizer import ERROR_ORGANIZER_NOT_FOUND
@@ -601,7 +601,7 @@ async def organizer_google_callback(
     except (httpx.HTTPError, GoogleTokenExchangeError):
         log.warning(
             "organizer google sign-in: token exchange failed",
-            extra={"event": LOG_EVENT_GOOGLE_SIGNIN_DEGRADED, "track": AUTH_TRACK_ORGANIZER},
+            extra=google_signin_degraded_extra(AUTH_TRACK_ORGANIZER),
         )
         return _error_redirect(OAUTH_ERROR_TOKEN_EXCHANGE_FAILED)
 
@@ -612,7 +612,7 @@ async def organizer_google_callback(
         # rejected caller.
         log.warning(
             "organizer google sign-in: JWKS fetch failed",
-            extra={"event": LOG_EVENT_GOOGLE_SIGNIN_DEGRADED, "track": AUTH_TRACK_ORGANIZER},
+            extra=google_signin_degraded_extra(AUTH_TRACK_ORGANIZER),
         )
         return _error_redirect(OAUTH_ERROR_TOKEN_EXCHANGE_FAILED)
     except jwt.PyJWTError:
