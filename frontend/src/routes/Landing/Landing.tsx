@@ -14,6 +14,7 @@ import {
   STEP_KEYS,
   UI_STATE,
 } from '../../constants/core';
+import { LANDING_COUNTS_SETTLED_ATTR } from '../../constants/prerender';
 import { ROUTES } from '../../constants/routes';
 import { OG_FALLBACK_IMAGE_PATH, PRODUCTION_ORIGIN } from '../../constants/seo';
 import { t, ti } from '../../i18n';
@@ -249,7 +250,7 @@ export default function Landing() {
   });
   const plateEvents = (showcaseData?.events ?? []).slice(0, LANDING_SHOWCASE_PLATE_COUNT);
 
-  const { data: counts } = useQuery({
+  const { data: counts, isSuccess: countsSucceeded, isError: countsFailed } = useQuery({
     queryKey: [QUERY_KEYS.counts, locale],
     queryFn: () => api.get<CountsResponse>(withLocaleQuery(API.publicCounts, locale)),
     retry: false,
@@ -265,7 +266,10 @@ export default function Landing() {
   const exploreHref = localePath(ROUTES.explore);
 
   return (
-    <div className={styles.page}>
+    <div
+      className={styles.page}
+      {...(countsSucceeded || countsFailed ? { [LANDING_COUNTS_SETTLED_ATTR]: 'true' } : {})}
+    >
       <SeoTags meta={seoMeta} jsonLd={jsonLd} />
       <TopBar locale={locale} onLocaleChange={handleLocaleChange} authed={false} localeDisabled={localePending} transparent showPulse={false} />
 

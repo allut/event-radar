@@ -43,6 +43,8 @@ import {
   PRERENDER_CHAIN_USER_AGENT,
   PRERENDER_CHAIN_GITHUB_REPO,
   PRERENDER_DIAGNOSTIC_EVENT_MAX_LENGTH,
+  LANDING_COUNTS_SETTLED_SELECTOR,
+  PUBLIC_COUNTS_FETCH_TIMEOUT_MS,
   PRERENDER_ERROR_SELECTOR,
   PRERENDER_READY_SELECTOR,
   PRERENDER_RUNTIME_FLAG,
@@ -82,6 +84,8 @@ import faqEt from '../src/content/faq/faq.et';
 import faqRu from '../src/content/faq/faq.ru';
 import { canonicalUrlFor, localizedPath } from '../src/lib/urlLocale';
 import { githubRequest } from '../src/lib/githubRequest';
+import { API, API_BASE } from '../src/constants/api';
+import { createResponseMemo } from '../src/lib/prerenderResponseMemo';
 import { compareEventStaleness, parseSnapshotHtml, validateSnapshotStructure } from '../src/lib/seoValidation';
 import { createBudgetedCursor, prioritizeRenderQueue } from '../src/lib/prerenderQueue';
 import { deleteR2ObjectsByPrefix, getR2Object, putR2Object } from '../src/lib/r2ChainState';
@@ -177,6 +181,37 @@ class RateGate {
 }
 
 const eventDetailRateGate = new RateGate(EVENT_DETAIL_RATE_LIMIT_PER_MINUTE, 60_000);
+
+// Landing and every TopBar's PulseChip ask GET /public/counts, whose answer is
+// the same for every page of a locale. Asked once per page, the render pool
+// tripped RATE_LIMIT_PUBLIC (issue #726), so each locale's answer is fetched
+// once per run, keyed on the query string, and served to every page.
+const PREVIEW_PUBLIC_COUNTS_PATH = `${API_BASE}${API.publicCounts}`;
+const publicCountsMemo = createResponseMemo(async (search) => {
+  const res = await fetch(`${API_ORIGIN}${API.publicCounts}${search}`, {
+    signal: AbortSignal.timeout(PUBLIC_COUNTS_FETCH_TIMEOUT_MS),
+  });
+  return {
+    status: res.status,
+    contentType: res.headers.get('content-type') ?? undefined,
+    body: Buffer.from(await res.arrayBuffer()),
+  };
+});
+
+async function servePublicCountsFromMemo(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === PREVIEW_PUBLIC_COUNTS_PATH,
+    async (route) => {
+      try {
+        const res = await publicCountsMemo.get(new URL(route.request().url()).search);
+        await route.fulfill({ status: res.status, contentType: res.contentType, body: res.body });
+      } catch {
+        // The page may already be closed; nothing is left to answer then.
+        await route.abort().catch(() => {});
+      }
+    },
+  );
+}
 
 export interface PrerenderCandidate {
   id: number;
@@ -784,6 +819,15 @@ async function snapshotTarget(
     state: 'attached',
     timeout: CONTENT_READY_TIMEOUT_MS,
   });
+  // Landing's canonical attaches before its counts answer (issue #726). Waited
+  // on only after this route's canonical, so the marker is the live app's and
+  // never one baked into the fallback et Landing snapshot.
+  if (target.bare === ROUTES.home) {
+    await page.waitForSelector(LANDING_COUNTS_SETTLED_SELECTOR, {
+      state: 'attached',
+      timeout: CONTENT_READY_TIMEOUT_MS,
+    });
+  }
   if (isExplore && (await page.$(PRERENDER_ERROR_SELECTOR)) !== null) {
     // The query itself errored — fail loudly rather than silently shipping a
     // noindex page (issue #236): routed through the same failures[]/throw
@@ -1404,6 +1448,7 @@ export async function main(): Promise<void> {
         await page.addInitScript((flag) => {
           (window as unknown as Record<string, unknown>)[flag] = true;
         }, PRERENDER_RUNTIME_FLAG);
+        await servePublicCountsFromMemo(page);
         const recentEvents = attachPageDiagnostics(page);
         try {
           for (;;) {
