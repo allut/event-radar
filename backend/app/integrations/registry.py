@@ -48,9 +48,15 @@ class AriregisterLookup:
 
     async def lookup(self, registry_code: str) -> RegistryResult:
         base = settings.ARIREGISTER_BASE_URL.rstrip("/")
-        if not base or not settings.ARIREGISTER_USERNAME or not settings.ARIREGISTER_PASSWORD:
+        if (
+            not base
+            or not settings.ARIREGISTER_USERNAME
+            or not settings.ARIREGISTER_PASSWORD
+        ):
             raise RegistryUnavailable("Äriregister is not configured")
-        auth = httpx.BasicAuth(settings.ARIREGISTER_USERNAME, settings.ARIREGISTER_PASSWORD)
+        auth = httpx.BasicAuth(
+            settings.ARIREGISTER_USERNAME, settings.ARIREGISTER_PASSWORD
+        )
         try:
             async with httpx.AsyncClient(
                 timeout=ARIREGISTER_TIMEOUT_SECONDS, auth=auth
@@ -59,7 +65,9 @@ class AriregisterLookup:
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
                 return RegistryResult(REGISTRY_LOOKUP_NOT_FOUND, registry_code)
-            raise RegistryUnavailable(f"Äriregister answered {exc.response.status_code}") from exc
+            raise RegistryUnavailable(
+                f"Äriregister answered {exc.response.status_code}"
+            ) from exc
         except httpx.HTTPError as exc:
             raise RegistryUnavailable("Äriregister request failed") from exc
         try:
@@ -80,7 +88,9 @@ class CachedRegistryLookup:
     outage is never remembered. The cache is per process, which is the only
     process there is (no Celery or Redis)."""
 
-    def __init__(self, inner: RegistryLookup, ttl_seconds: float = ARIREGISTER_CACHE_TTL_SECONDS) -> None:
+    def __init__(
+        self, inner: RegistryLookup, ttl_seconds: float = ARIREGISTER_CACHE_TTL_SECONDS
+    ) -> None:
         self._inner = inner
         self._ttl = ttl_seconds
         self._entries: dict[str, tuple[float, RegistryResult]] = {}

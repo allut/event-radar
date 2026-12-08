@@ -12,76 +12,74 @@ PRICE_HINT_MAX_CHARS = 300  # cap on Event.price_hint, kept short for the LLM pr
 # at ingest time against title+description+venue. Kept tight and phrase-based to
 # avoid false positives ("sex" -> "Sussex", "strip" -> "comic strip"). Not exhaustive
 # — Layer 2 (LLM "explicit" classification flag) catches what this misses.
-EXPLICIT_KEYWORDS: frozenset[str] = frozenset(
-    {
-        # en
-        "porn",
-        "pornography",
-        "pornographic",
-        "xxx",
-        "striptease",
-        "strip club",
-        "stripper",
-        "lap dance",
-        "sex show",
-        "sex party",
-        "sex shop",
-        "brothel",
-        "swinger",
-        # kink/BDSM (en) — unambiguous terms only. Bare "kink"/"kinky" and
-        # "fetish"/"fetiš" were tried and dropped: they false-positived on a
-        # dance-theater piece referencing "fetish dance scene" and a
-        # nonsexual cuddle-party event whose host bio mentions "kink coach".
-        # Layer-1 flags skip the LLM call entirely (see classifier.py), so
-        # there is no Layer-2 backstop for a Layer-1 false positive — a
-        # flagged-here event never gets reviewed again. Ambiguous kink
-        # references are left to Layer 2 (LLM), which now explicitly covers
-        # them (see LLM_CLASSIFY_PROMPT_TEMPLATE).
-        "bdsm",
-        "femdom",
-        "dominatrix",
-        "fisting",
-        "strap-on",
-        "strapon",
-        "shibari",
-        "bondage",
-        "sissification",
-        "sissy play",
-        "play party",
-        "playparty",
-        "orgy",
-        "gangbang",
-        "anal sex",
-        "anal play",
-        # et
-        "porno",
-        "striptiis",
-        "stripiklubi",
-        "sekspood",
-        "seksshow",
-        "intiimteenused",
-        "intiim teenused",
-        "bordell",
-        "swinger",
-        "anaalseks",
-        "dominatriks",
-        # ru
-        "порно",
-        "стриптиз",
-        "стрипклуб",
-        "сексшоп",
-        "секс-шоп",
-        "сексшоу",
-        "секс-шоу",
-        "интим-услуги",
-        "интим услуги",
-        "бордель",
-        "свингер",
-        "бдсм",
-        "доминатрикс",
-        "анальный секс",
-    }
-)
+EXPLICIT_KEYWORDS: frozenset[str] = frozenset({
+    # en
+    "porn",
+    "pornography",
+    "pornographic",
+    "xxx",
+    "striptease",
+    "strip club",
+    "stripper",
+    "lap dance",
+    "sex show",
+    "sex party",
+    "sex shop",
+    "brothel",
+    "swinger",
+    # kink/BDSM (en) — unambiguous terms only. Bare "kink"/"kinky" and
+    # "fetish"/"fetiš" were tried and dropped: they false-positived on a
+    # dance-theater piece referencing "fetish dance scene" and a
+    # nonsexual cuddle-party event whose host bio mentions "kink coach".
+    # Layer-1 flags skip the LLM call entirely (see classifier.py), so
+    # there is no Layer-2 backstop for a Layer-1 false positive — a
+    # flagged-here event never gets reviewed again. Ambiguous kink
+    # references are left to Layer 2 (LLM), which now explicitly covers
+    # them (see LLM_CLASSIFY_PROMPT_TEMPLATE).
+    "bdsm",
+    "femdom",
+    "dominatrix",
+    "fisting",
+    "strap-on",
+    "strapon",
+    "shibari",
+    "bondage",
+    "sissification",
+    "sissy play",
+    "play party",
+    "playparty",
+    "orgy",
+    "gangbang",
+    "anal sex",
+    "anal play",
+    # et
+    "porno",
+    "striptiis",
+    "stripiklubi",
+    "sekspood",
+    "seksshow",
+    "intiimteenused",
+    "intiim teenused",
+    "bordell",
+    "swinger",
+    "anaalseks",
+    "dominatriks",
+    # ru
+    "порно",
+    "стриптиз",
+    "стрипклуб",
+    "сексшоп",
+    "секс-шоп",
+    "сексшоу",
+    "секс-шоу",
+    "интим-услуги",
+    "интим услуги",
+    "бордель",
+    "свингер",
+    "бдсм",
+    "доминатрикс",
+    "анальный секс",
+})
 
 # Word-boundary keyword prefilter for non-event listings (gift cards, vouchers,
 # merchandise, donations, webinars), checked at ingest time against the TITLE only —
@@ -89,49 +87,45 @@ EXPLICIT_KEYWORDS: frozenset[str] = frozenset(
 # would be a false positive. Kept tight and phrase-based (same philosophy as
 # EXPLICIT_KEYWORDS); Layer 2 (LLM "non_event" classification flag) catches what
 # this misses (e.g. books/merch with no keyword in the title).
-NON_EVENT_TITLE_KEYWORDS: frozenset[str] = frozenset(
-    {
-        # et
-        "kinkekaart",
-        "kinkekaardid",
-        "kinkepilet",
-        "annetus",
-        # en
-        "gift card",
-        "giftcard",
-        "gift voucher",
-        "voucher",
-        "donate",
-        "donation",
-        # ru
-        "подарочная карта",
-        "подарочные карточки",
-        "подарочная карточка",
-        "подарочный сертификат",
-        "подарочный билет",
-        "вебинар",
-        "вебинара",
-        "вебинаров",
-        "вебинары",
-        # webinars (et/en)
-        "webinar",
-        "veebinar",
-        "veebiseminar",
-    }
-)
+NON_EVENT_TITLE_KEYWORDS: frozenset[str] = frozenset({
+    # et
+    "kinkekaart",
+    "kinkekaardid",
+    "kinkepilet",
+    "annetus",
+    # en
+    "gift card",
+    "giftcard",
+    "gift voucher",
+    "voucher",
+    "donate",
+    "donation",
+    # ru
+    "подарочная карта",
+    "подарочные карточки",
+    "подарочная карточка",
+    "подарочный сертификат",
+    "подарочный билет",
+    "вебинар",
+    "вебинара",
+    "вебинаров",
+    "вебинары",
+    # webinars (et/en)
+    "webinar",
+    "veebinar",
+    "veebiseminar",
+})
 
 # Word-boundary keywords matched against venue_name to flag online-only listings
 # (webinars, course recordings, online clubs) as non-events — the product surfaces
 # in-person Tallinn events only. "mamaonline" catches "MamaOnline"/"mamaonline.eu";
 # "онлайн" catches "Онлайн, https://…" venue strings.
-NON_EVENT_VENUE_KEYWORDS: frozenset[str] = frozenset(
-    {
-        "online",
-        "онлайн",
-        "veebis",
-        "mamaonline",
-    }
-)
+NON_EVENT_VENUE_KEYWORDS: frozenset[str] = frozenset({
+    "online",
+    "онлайн",
+    "veebis",
+    "mamaonline",
+})
 
 # Locales fetched for native-language title/description at ingest time.
 # Fienta exposes en/et/ru; HTML listing sources expose only en/et.
@@ -142,7 +136,12 @@ LOCALIZED_TEXT_FIENTA_LOCALES: frozenset[str] = frozenset({"en", "et", "ru"})
 LOCALIZED_TEXT_HTML_LOCALES: frozenset[str] = frozenset({"en", "et"})
 # hreflang value used by Fienta for Russian (some pages use "ru", site also
 # uses "ru-RU"; we normalise to "ru" after lower-casing).
-LOCALIZED_TEXT_HREFLANG_NORMALIZE: dict[str, str] = {"ru-ru": "ru", "et-ee": "et", "en-gb": "en", "en-us": "en"}
+LOCALIZED_TEXT_HREFLANG_NORMALIZE: dict[str, str] = {
+    "ru-ru": "ru",
+    "et-ee": "et",
+    "en-gb": "en",
+    "en-us": "en",
+}
 # Maximum chars kept from a localized title/description to avoid DB bloat.
 LOCALIZED_TEXT_MAX_TITLE_CHARS = 500
 LOCALIZED_TEXT_MAX_DESC_CHARS = 5000
@@ -186,9 +185,10 @@ SOURCE_STATUS_ERROR = "error"
 # Event claiming (#409/#410/#411).
 PUBLISHER_STATUS_ACTIVE = "active"
 PUBLISHER_STATUS_RETIRED = "retired"
-VALID_PUBLISHER_STATUSES = frozenset(
-    {PUBLISHER_STATUS_ACTIVE, PUBLISHER_STATUS_RETIRED}
-)
+VALID_PUBLISHER_STATUSES = frozenset({
+    PUBLISHER_STATUS_ACTIVE,
+    PUBLISHER_STATUS_RETIRED,
+})
 # KUMU/Estonia Concert Hall are each a single institution — one Publisher row
 # per source (external_id NULL), named here rather than seeds.py per the
 # "backend constants" rule.
@@ -234,9 +234,15 @@ FIENTA_MAX_DETAIL_FETCHES = 300
 # but no coordinates (currently: Fienta). Usage policy requires a descriptive
 # User-Agent with contact info and a max of 1 request/second.
 NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org/search"
-NOMINATIM_USER_AGENT = "EventRadarBot/1.0 (+https://eventradar.ee; contact@eventradar.ee)"
+NOMINATIM_USER_AGENT = (
+    "EventRadarBot/1.0 (+https://eventradar.ee; contact@eventradar.ee)"
+)
 # Static Nominatim search params; the "q" param is set per-call with the address.
-NOMINATIM_QUERY_PARAMS: dict[str, str | int] = {"format": "json", "limit": 1}
+NOMINATIM_QUERY_PARAMS: dict[str, str | int] = {
+    "format": "json",
+    "limit": 1,
+    "addressdetails": 1,
+}
 GEOCODE_REQUEST_DELAY_SECONDS: float = 1.0
 GEOCODE_MAX_PER_RUN = 200  # ~3.5 min/run at 1 req/s, safely under the 6h cron cadence
 # Commit mid-loop at this wall-clock interval to keep the held DB connection warm
@@ -273,18 +279,16 @@ GEOCODE_COORD_QUANT_DECIMALS = 6
 #     name (Mustamäe tee, E. Vilde tee, Järvevana tee). Stripping it would collapse
 #     "Mustamäe tee 25" → "Mustamäe 25", which Nominatim resolves to the Mustamäe
 #     *district* centroid — silently wrong coordinates, worse than a clean no-match.
-ESTONIAN_STREET_TYPE_WORDS: frozenset[str] = frozenset(
-    {
-        "tänav",
-        "tn",
-        "maantee",
-        "mnt",
-        "puiestee",
-        "pst",
-        "põik",
-        "street",
-    }
-)
+ESTONIAN_STREET_TYPE_WORDS: frozenset[str] = frozenset({
+    "tänav",
+    "tn",
+    "maantee",
+    "mnt",
+    "puiestee",
+    "pst",
+    "põik",
+    "street",
+})
 
 # Leading personal-name initial stripped before geocoding (e.g. "A. Weizenbergi"
 # → "Weizenbergi", "L.Koidula" → "Koidula") — Nominatim misses the initialled form.
@@ -313,6 +317,22 @@ GEOCODE_COUNTY_RE = (
 
 # Country suffix appended to Nominatim query to anchor results
 GEOCODE_COUNTRY_SUFFIX = ", Estonia"
+
+# An out-of-bbox Nominatim match marks an event out of area only when the
+# event's own address names the matched place (#721). These are the
+# addressdetails keys read as "the place", and an address naming Tallinn
+# (any case, also "Põhja-Tallinn"/"Tallinna") never counts as naming another.
+GEOCODE_LOCALITY_KEYS: tuple[str, ...] = (
+    "city",
+    "town",
+    "village",
+    "hamlet",
+    "municipality",
+)
+GEOCODE_TALLINN_RE = r"(?i)\btallinn"
+# A matched place name as a whole word ("Tartu" but not "Tartumaa"); format()
+# it with the re.escape()d, diacritic-folded name.
+GEOCODE_LOCALITY_WORD_RE = r"(?<!\w){}(?!\w)"
 
 # Parenthetical segment stripped from a venue_name before sibling venue matching,
 # e.g. "Sõltumatu Tantsu Lava (STL)" → "Sõltumatu Tantsu Lava". Compiled in geocode.py.
@@ -387,9 +407,13 @@ INGEST_SKIP_ID_LOOKBACK_DAYS = 180
 # them. Matched case-insensitively. Deliberately excludes "online"/"MamaOnline" —
 # those are real (online) venue names, not placeholders (NON_GEOCODABLE_VENUE_NAMES
 # governs their *address* handling, not name replacement).
-REFETCH_PLACEHOLDER_VENUE_NAMES: frozenset[str] = frozenset(
-    {"tbd", "tba", "---", "n/a", "unknown"}
-)
+REFETCH_PLACEHOLDER_VENUE_NAMES: frozenset[str] = frozenset({
+    "tbd",
+    "tba",
+    "---",
+    "n/a",
+    "unknown",
+})
 # Mirrors Event.venue_name String(255) — truncation length for a detail-page
 # venue name before it is written back to the column.
 VENUE_NAME_MAX_LEN = 255
@@ -399,20 +423,18 @@ VENUE_NAME_MAX_LEN = 255
 # ("agenditasu 3,20 €", "teenustasu 1.40€/ pilet"), causing the LLM to latch onto
 # the fee as price_min. strip_fee_amounts() in ingestion/pricing.py uses these at
 # prompt-build time to remove the fee clause before the LLM sees the text.
-PRICE_FEE_KEYWORDS: frozenset[str] = frozenset(
-    {
-        "teenustasu",
-        "teenindustasu",
-        "agenditasu",
-        "käsitlustasu",
-        "broneerimistasu",
-        "service fee",
-        "booking fee",
-        "handling fee",
-        "agent fee",
-        "transaction fee",
-    }
-)
+PRICE_FEE_KEYWORDS: frozenset[str] = frozenset({
+    "teenustasu",
+    "teenindustasu",
+    "agenditasu",
+    "käsitlustasu",
+    "broneerimistasu",
+    "service fee",
+    "booking fee",
+    "handling fee",
+    "agent fee",
+    "transaction fee",
+})
 # Strips a fee keyword + the amount immediately following it (within a short
 # lookahead window) so the real ticket price that may trail in the same run
 # ("agenditasu 3,20 € Pilet 45 €") survives the substitution.
@@ -457,6 +479,7 @@ CONTENT_FILTER_WHITESPACE_COLLAPSE_RE = r"\s+"
 HTML_CF_EMAIL_MARKERS = ("__cf_email__", "email-protection")
 
 ERROR_UNKNOWN_SOURCE = "Unknown source: {slug!r}"
+
 
 # ---------------------------------------------------------------------------
 # Single-institution sources (KUMU, Estonia Concert Hall) — one Publisher and

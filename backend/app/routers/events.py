@@ -77,7 +77,9 @@ async def get_event(
         request.headers.get("user-agent")
     ):
         column = (
-            PROMOTION_STAT_WEB_OPENS if ref == PROMOTION_REF_AD else PROMOTION_STAT_DIGEST_OPENS
+            PROMOTION_STAT_WEB_OPENS
+            if ref == PROMOTION_REF_AD
+            else PROMOTION_STAT_DIGEST_OPENS
         )
         await record_ref_hit(db, event.id, column, client=client_key(request))
 

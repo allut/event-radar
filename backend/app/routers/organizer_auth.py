@@ -31,6 +31,7 @@ from app.auth.google_oauth import (
     exchange_code_for_id_token,
     generate_pkce_pair,
     generate_state,
+    google_signin_degraded_extra,
     is_authoritative_identity,
     verify_google_id_token,
 )
@@ -86,7 +87,6 @@ from app.constants.core import (
 from app.constants.log_events import (
     LOG_EVENT_AUTH_FAILED,
     LOG_EVENT_GOOGLE_SIGNIN,
-    LOG_EVENT_GOOGLE_SIGNIN_DEGRADED,
     LOG_EVENT_IDENTITY_LINKED,
 )
 from app.constants.organizer import ERROR_ORGANIZER_NOT_FOUND
@@ -224,7 +224,9 @@ async def verify_organizer_magic_link(
             OrganizerMagicLink.expires_at > now,
         )
         .values(used_at=now)
-        .returning(OrganizerMagicLink.organizer_id, OrganizerMagicLink.pending_google_sub)
+        .returning(
+            OrganizerMagicLink.organizer_id, OrganizerMagicLink.pending_google_sub
+        )
     )
     row = result.fetchone()
     if row is None:
@@ -271,7 +273,10 @@ async def verify_organizer_magic_link(
                 log.info(
                     "organizer identity linked via confirmation: organizer_id=%s",
                     organizer.id,
-                    extra={"event": LOG_EVENT_IDENTITY_LINKED, "provider": IDENTITY_PROVIDER_GOOGLE},
+                    extra={
+                        "event": LOG_EVENT_IDENTITY_LINKED,
+                        "provider": IDENTITY_PROVIDER_GOOGLE,
+                    },
                 )
                 await notify_identity_linked(organizer.email, organizer.locale)
             except IntegrityError:
@@ -404,12 +409,15 @@ async def start_organizer_google_signin(request: Request) -> RedirectResponse:
     )
     response = RedirectResponse(auth_url, status_code=status.HTTP_302_FOUND)
     _set_oauth_state_cookie(
-        response, generate_oauth_state_token(state, code_verifier, track=AUTH_TRACK_ORGANIZER)
+        response,
+        generate_oauth_state_token(state, code_verifier, track=AUTH_TRACK_ORGANIZER),
     )
     return response
 
 
-async def _get_or_create_organizer_for_google(db: AsyncSession, email: str) -> Organizer:
+async def _get_or_create_organizer_for_google(
+    db: AsyncSession, email: str
+) -> Organizer:
     """Same unverified-row-creation shape as get_or_create_organizer, split
     out so the Google linking-gate paths that need it don't have to carry a
     locale/cooldown-unrelated signature. Used only where a magic link is
@@ -525,10 +533,15 @@ async def _apply_google_linking_gate(
             "organizer identity linked: organizer_id=%s new_account=%s",
             organizer.id,
             is_new,
-            extra={"event": LOG_EVENT_IDENTITY_LINKED, "provider": IDENTITY_PROVIDER_GOOGLE},
+            extra={
+                "event": LOG_EVENT_IDENTITY_LINKED,
+                "provider": IDENTITY_PROVIDER_GOOGLE,
+            },
         )
         outcome = (
-            GOOGLE_SIGNIN_OUTCOME_NEW_ACCOUNT if is_new else GOOGLE_SIGNIN_OUTCOME_AUTO_LINKED
+            GOOGLE_SIGNIN_OUTCOME_NEW_ACCOUNT
+            if is_new
+            else GOOGLE_SIGNIN_OUTCOME_AUTO_LINKED
         )
         return outcome, organizer
 
@@ -565,7 +578,9 @@ async def organizer_google_callback(
 
     if error:
         log.warning(
-            "organizer google sign-in denied: %s", error, extra={"event": LOG_EVENT_AUTH_FAILED}
+            "organizer google sign-in denied: %s",
+            error,
+            extra={"event": LOG_EVENT_AUTH_FAILED},
         )
         return _error_redirect(OAUTH_ERROR_DENIED)
 
@@ -577,7 +592,9 @@ async def organizer_google_callback(
         return _error_redirect(OAUTH_ERROR_STATE_INVALID)
 
     try:
-        state_payload = verify_oauth_state_token(organizer_oauth_state, track=AUTH_TRACK_ORGANIZER)
+        state_payload = verify_oauth_state_token(
+            organizer_oauth_state, track=AUTH_TRACK_ORGANIZER
+        )
     except (BadSignature, SignatureExpired):
         log.warning(
             "organizer google sign-in failed: bad/expired state token",
@@ -601,7 +618,7 @@ async def organizer_google_callback(
     except (httpx.HTTPError, GoogleTokenExchangeError):
         log.warning(
             "organizer google sign-in: token exchange failed",
-            extra={"event": LOG_EVENT_GOOGLE_SIGNIN_DEGRADED, "track": AUTH_TRACK_ORGANIZER},
+            extra=google_signin_degraded_extra(AUTH_TRACK_ORGANIZER),
         )
         return _error_redirect(OAUTH_ERROR_TOKEN_EXCHANGE_FAILED)
 
@@ -612,7 +629,7 @@ async def organizer_google_callback(
         # rejected caller.
         log.warning(
             "organizer google sign-in: JWKS fetch failed",
-            extra={"event": LOG_EVENT_GOOGLE_SIGNIN_DEGRADED, "track": AUTH_TRACK_ORGANIZER},
+            extra=google_signin_degraded_extra(AUTH_TRACK_ORGANIZER),
         )
         return _error_redirect(OAUTH_ERROR_TOKEN_EXCHANGE_FAILED)
     except jwt.PyJWTError:
@@ -626,7 +643,11 @@ async def organizer_google_callback(
     log.info(
         "organizer google sign-in: outcome=%s",
         outcome,
-        extra={"event": LOG_EVENT_GOOGLE_SIGNIN, "track": AUTH_TRACK_ORGANIZER, "outcome": outcome},
+        extra={
+            "event": LOG_EVENT_GOOGLE_SIGNIN,
+            "track": AUTH_TRACK_ORGANIZER,
+            "outcome": outcome,
+        },
     )
 
     if outcome == GOOGLE_SIGNIN_OUTCOME_UNVERIFIED_EMAIL:
@@ -634,7 +655,8 @@ async def organizer_google_callback(
 
     if organizer is None:
         response = RedirectResponse(
-            f"{settings.FRONTEND_URL}{ORGANIZER_LOGIN_PATH}", status_code=status.HTTP_302_FOUND
+            f"{settings.FRONTEND_URL}{ORGANIZER_LOGIN_PATH}",
+            status_code=status.HTTP_302_FOUND,
         )
         # Bind the confirmation link to this browser (OWASP audit #3).
         set_session_cookie(
@@ -656,7 +678,8 @@ async def organizer_google_callback(
         )
         response = RedirectResponse(
             append_google_signin_result(
-                f"{settings.FRONTEND_URL}{ORGANIZER_DASHBOARD_PATH}", AUTH_TRACK_ORGANIZER
+                f"{settings.FRONTEND_URL}{ORGANIZER_DASHBOARD_PATH}",
+                AUTH_TRACK_ORGANIZER,
             ),
             status_code=status.HTTP_302_FOUND,
         )

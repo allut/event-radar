@@ -60,7 +60,9 @@ def test_stop_link_and_escaped_advertiser(make_event):
 
 def test_no_open_tracking_pixel(make_event):
     html = render(make_event)
-    assert not re.search(r"<img[^>]*(width=\"1\"|height=\"1\"|track|pixel|open)", html, re.I)
+    assert not re.search(
+        r"<img[^>]*(width=\"1\"|height=\"1\"|track|pixel|open)", html, re.I
+    )
 
 
 def test_no_bare_ad_hooks(make_event):

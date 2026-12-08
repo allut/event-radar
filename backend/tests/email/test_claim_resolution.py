@@ -26,9 +26,15 @@ async def test_no_api_key_logs_and_skips_send(patch_client, monkeypatch):
 @pytest.mark.asyncio
 async def test_granted_email_posts_expected_content(patch_client, monkeypatch):
     monkeypatch.setattr(claim_resolution.settings, "RESEND_API_KEY", "re_key")
-    monkeypatch.setattr(claim_resolution.settings, "RESEND_FROM_ADDRESS", "noreply@radar.example")
-    monkeypatch.setattr(claim_resolution.settings, "CONTACT_TO_ADDRESS", "owner@radar.example")
-    monkeypatch.setattr(claim_resolution.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        claim_resolution.settings, "RESEND_FROM_ADDRESS", "noreply@radar.example"
+    )
+    monkeypatch.setattr(
+        claim_resolution.settings, "CONTACT_TO_ADDRESS", "owner@radar.example"
+    )
+    monkeypatch.setattr(
+        claim_resolution.settings, "FRONTEND_URL", "https://radar.example"
+    )
 
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)
@@ -58,7 +64,9 @@ async def test_granted_email_posts_expected_content(patch_client, monkeypatch):
 @pytest.mark.asyncio
 async def test_granted_blank_note_uses_fallback(patch_client, monkeypatch):
     monkeypatch.setattr(claim_resolution.settings, "RESEND_API_KEY", "re_key")
-    monkeypatch.setattr(claim_resolution.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        claim_resolution.settings, "FRONTEND_URL", "https://radar.example"
+    )
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)
 
@@ -71,9 +79,13 @@ async def test_granted_blank_note_uses_fallback(patch_client, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_declined_email_uses_admin_note_and_own_subject(patch_client, monkeypatch):
+async def test_declined_email_uses_admin_note_and_own_subject(
+    patch_client, monkeypatch
+):
     monkeypatch.setattr(claim_resolution.settings, "RESEND_API_KEY", "re_key")
-    monkeypatch.setattr(claim_resolution.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        claim_resolution.settings, "FRONTEND_URL", "https://radar.example"
+    )
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)
 
@@ -89,11 +101,15 @@ async def test_declined_email_uses_admin_note_and_own_subject(patch_client, monk
 @pytest.mark.asyncio
 async def test_expired_email_includes_expiry_window(patch_client, monkeypatch):
     monkeypatch.setattr(claim_resolution.settings, "RESEND_API_KEY", "re_key")
-    monkeypatch.setattr(claim_resolution.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        claim_resolution.settings, "FRONTEND_URL", "https://radar.example"
+    )
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)
 
-    await claim_resolution.send_claim_expired_email("organizer@example.com", "Jazz Night", "en")
+    await claim_resolution.send_claim_expired_email(
+        "organizer@example.com", "Jazz Night", "en"
+    )
 
     body = post.call_args.kwargs["json"]
     assert body["subject"] == "Your claim has expired"
@@ -103,7 +119,9 @@ async def test_expired_email_includes_expiry_window(patch_client, monkeypatch):
 @pytest.mark.asyncio
 async def test_self_cancelled_email_own_subject(patch_client, monkeypatch):
     monkeypatch.setattr(claim_resolution.settings, "RESEND_API_KEY", "re_key")
-    monkeypatch.setattr(claim_resolution.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        claim_resolution.settings, "FRONTEND_URL", "https://radar.example"
+    )
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)
 
@@ -158,7 +176,9 @@ async def test_non_2xx_logs_error(patch_client, monkeypatch, caplog):
     ("locale", "prefix"), [("et", ""), ("en", "/en"), ("ru", "/ru")]
 )
 def test_dashboard_link_carries_locale_prefix(monkeypatch, locale, prefix):
-    monkeypatch.setattr(claim_resolution.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        claim_resolution.settings, "FRONTEND_URL", "https://radar.example"
+    )
 
     html = claim_resolution.build_claim_granted_html("Jazz Night", "note", locale)
 

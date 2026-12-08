@@ -22,7 +22,9 @@ async def session() -> AsyncIterator[AsyncSession]:
     eng = create_async_engine(url)
     try:
         async with eng.connect() as conn:
-            ok = await conn.scalar(text("SELECT to_regclass('public.email_ad_consent_log')"))
+            ok = await conn.scalar(
+                text("SELECT to_regclass('public.email_ad_consent_log')")
+            )
     except Exception:
         await eng.dispose()
         pytest.skip("Postgres unreachable")
@@ -64,7 +66,9 @@ async def test_wording_reset_only_touches_stale_consenters(session) -> None:
             select(EmailAdConsentLog).where(EmailAdConsentLog.user_id == stale_id)
         )
     ).all()
-    assert [(r.granted, r.source, r.locale) for r in rows] == [(False, "wording_change", "ru")]
+    assert [(r.granted, r.source, r.locale) for r in rows] == [
+        (False, "wording_change", "ru")
+    ]
     assert rows[0].wording_version == EMAIL_AD_CONSENT_WORDING_VERSION + 1
     assert (
         await session.scalar(
@@ -90,5 +94,7 @@ async def test_account_deletion_logs_then_log_goes_with_the_account(session) -> 
     await session.flush()
     session.expunge_all()
     assert (
-        await session.scalar(select(EmailAdConsentLog).where(EmailAdConsentLog.user_id == uid))
+        await session.scalar(
+            select(EmailAdConsentLog).where(EmailAdConsentLog.user_id == uid)
+        )
     ) is None

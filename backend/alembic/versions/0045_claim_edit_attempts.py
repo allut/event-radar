@@ -41,5 +41,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_claim_edit_attempts_organizer_created", table_name="claim_edit_attempts")
+    op.drop_index(
+        "ix_claim_edit_attempts_organizer_created", table_name="claim_edit_attempts"
+    )
     op.drop_table("claim_edit_attempts")

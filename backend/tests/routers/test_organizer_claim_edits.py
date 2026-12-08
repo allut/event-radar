@@ -79,7 +79,9 @@ class TestGetClaimEvent:
 
         organizer = make_organizer(organizer_id=5)
         stack, mocks = _patched(
-            own_claim_or_404=AsyncMock(return_value=_fake_claim(status=CLAIM_STATUS_PENDING))
+            own_claim_or_404=AsyncMock(
+                return_value=_fake_claim(status=CLAIM_STATUS_PENDING)
+            )
         )
         with stack:
             with pytest.raises(HTTPException) as exc:
@@ -123,12 +125,16 @@ class TestGetClaimEvent:
         }
 
     @pytest.mark.asyncio
-    async def test_claim_not_found_propagates_404(self, mock_db, make_request, make_organizer):
+    async def test_claim_not_found_propagates_404(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_claim_edits import get_claim_event
 
         organizer = make_organizer(organizer_id=5)
         stack, mocks = _patched(
-            own_claim_or_404=AsyncMock(side_effect=ClaimError(http.HTTPStatus.NOT_FOUND, "x"))
+            own_claim_or_404=AsyncMock(
+                side_effect=ClaimError(http.HTTPStatus.NOT_FOUND, "x")
+            )
         )
         with stack:
             with pytest.raises(HTTPException) as exc:
@@ -151,7 +157,9 @@ class TestGetClaimEvent:
         event.pinned_fields = ["title:et"]
         event.title_localized = {"et": "Pealkiri", "en": "Title"}
         event.description_localized = None
-        fresh = FreshPrice(price_min=99.0, price_max=None, currency="EUR", has_free_tier=False)
+        fresh = FreshPrice(
+            price_min=99.0, price_max=None, currency="EUR", has_free_tier=False
+        )
         stack, mocks = _patched(
             claim_event_for_id=AsyncMock(return_value=event),
             fetch_fresh_price=AsyncMock(return_value=fresh),
@@ -169,7 +177,9 @@ class TestGetClaimEvent:
         assert result["description_localized"] is None
 
     @pytest.mark.asyncio
-    async def test_no_resolvable_event_is_404(self, mock_db, make_request, make_organizer):
+    async def test_no_resolvable_event_is_404(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_claim_edits import get_claim_event
 
         organizer = make_organizer(organizer_id=5)
@@ -266,7 +276,9 @@ class TestGetClaimEvent:
 
 
 class TestUpdateClaimEvent:
-    def _mock_db_for_save(self, mock_db, *, edits_today=0, final_status=EVENT_STATUS_PUBLISHED):
+    def _mock_db_for_save(
+        self, mock_db, *, edits_today=0, final_status=EVENT_STATUS_PUBLISHED
+    ):
         reloaded = MagicMock()
         reloaded.id = 10
         reloaded.pinned_fields = []
@@ -277,11 +289,16 @@ class TestUpdateClaimEvent:
     async def test_locked_until_granted(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         stack, mocks = _patched(
-            own_claim_or_404=AsyncMock(return_value=_fake_claim(status=CLAIM_STATUS_PENDING))
+            own_claim_or_404=AsyncMock(
+                return_value=_fake_claim(status=CLAIM_STATUS_PENDING)
+            )
         )
         with stack:
             with pytest.raises(HTTPException) as exc:
@@ -306,7 +323,10 @@ class TestUpdateClaimEvent:
         """#422: PATCH must lock the same way GET does once the claim goes
         dormant — otherwise a save here would just get silently reverted by
         the next refetch pass."""
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         stack, mocks = _patched(
@@ -334,7 +354,10 @@ class TestUpdateClaimEvent:
     async def test_daily_edit_cap_returns_429(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -362,7 +385,10 @@ class TestUpdateClaimEvent:
         Concert Hall) gets a cap scaled well above the flat 20/day
         baseline — 99 prior attempts today must not 429 once covered-event
         count pushes the cap up to the 100 ceiling."""
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -391,7 +417,10 @@ class TestUpdateClaimEvent:
         exceeds ORGANIZER_CLAIM_EDIT_CAP_CEILING — it remains a genuine
         bounded limit, not effectively unbounded for a large institutional
         Publisher claim."""
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -422,7 +451,10 @@ class TestUpdateClaimEvent:
         after it — get_db's session has no commit-on-exit, so an eager
         commit is the only thing standing between this and a cap that never
         actually triggers for failing requests."""
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         mock_db.scalar.side_effect = [0]
@@ -452,7 +484,10 @@ class TestUpdateClaimEvent:
     ):
         """A save that has nothing to do with price must not pay for an
         outbound fetch of the event's third-party detail page."""
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -473,7 +508,10 @@ class TestUpdateClaimEvent:
     async def test_title_edit_pins_only_estonian_locale(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -495,7 +533,10 @@ class TestUpdateClaimEvent:
     async def test_english_title_edit_pins_only_english_locale(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -516,7 +557,10 @@ class TestUpdateClaimEvent:
     async def test_unpin_removes_pin_without_touching_value(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event(title="Original title")
@@ -539,7 +583,10 @@ class TestUpdateClaimEvent:
         self, mock_db, make_request, make_organizer, make_event
     ):
         from app._generated.shared_constants import ORGANIZER_MAX_CATEGORIES
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event(event_id=77)
@@ -564,7 +611,10 @@ class TestUpdateClaimEvent:
     async def test_url_off_verified_domain_rejected(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -601,7 +651,10 @@ class TestUpdateClaimEvent:
     ):
         """OWASP audit M-1: urlparse reads the host after the backslash/userinfo,
         a browser reads the host before it — such spellings are refused."""
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -623,7 +676,9 @@ class TestUpdateClaimEvent:
                 )
         assert exc.value.status_code == http.HTTPStatus.BAD_REQUEST
 
-    async def _patch_image(self, mock_db, make_request, make_organizer, make_event, event, body):
+    async def _patch_image(
+        self, mock_db, make_request, make_organizer, make_event, event, body
+    ):
         from app.routers.organizer_claim_edits import update_claim_event
 
         self._mock_db_for_save(mock_db)
@@ -652,7 +707,11 @@ class TestUpdateClaimEvent:
         event.pinned_fields = []
         with pytest.raises(HTTPException) as exc:
             await self._patch_image(
-                mock_db, make_request, make_organizer, make_event, event,
+                mock_db,
+                make_request,
+                make_organizer,
+                make_event,
+                event,
                 PatchClaimEventBody(image_url="https://evil.example.com/pixel.png"),
             )
         assert exc.value.status_code == http.HTTPStatus.BAD_REQUEST
@@ -669,7 +728,11 @@ class TestUpdateClaimEvent:
         event.pinned_fields = []
         url = "https://res.cloudinary.com/demo/image/upload/v1/x.png"
         await self._patch_image(
-            mock_db, make_request, make_organizer, make_event, event,
+            mock_db,
+            make_request,
+            make_organizer,
+            make_event,
+            event,
             PatchClaimEventBody(image_url=url),
         )
         assert event.image_url == url
@@ -685,7 +748,11 @@ class TestUpdateClaimEvent:
         event.pinned_fields = []
         event.image_url = "https://res.cloudinary.com/demo/image/upload/v1/x.png"
         await self._patch_image(
-            mock_db, make_request, make_organizer, make_event, event,
+            mock_db,
+            make_request,
+            make_organizer,
+            make_event,
+            event,
             PatchClaimEventBody(image_url=None),
         )
         assert event.image_url is None
@@ -701,7 +768,11 @@ class TestUpdateClaimEvent:
         event.pinned_fields = []
         event.image_url = "https://scraped.example.com/a.jpg"
         await self._patch_image(
-            mock_db, make_request, make_organizer, make_event, event,
+            mock_db,
+            make_request,
+            make_organizer,
+            make_event,
+            event,
             PatchClaimEventBody(title="New title"),
         )
         assert event.image_url == "https://scraped.example.com/a.jpg"
@@ -711,7 +782,10 @@ class TestUpdateClaimEvent:
     async def test_url_on_verified_domain_accepted_and_pinned(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -742,7 +816,10 @@ class TestUpdateClaimEvent:
         route rather than the new path-based one. It must still land on the
         intended event, not silently misapply the edit to the representative
         event with no error at all."""
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event(event_id=42)
@@ -823,7 +900,10 @@ class TestUpdateClaimEvent:
     ):
         from datetime import datetime, timezone
 
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event(event_id=55)
@@ -851,7 +931,10 @@ class TestUpdateClaimEvent:
     async def test_passing_edit_flips_back_to_published(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event(event_id=55)
@@ -872,7 +955,10 @@ class TestUpdateClaimEvent:
     async def test_price_fields_never_pin(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -895,14 +981,19 @@ class TestUpdateClaimEvent:
     async def test_accept_new_price_adopts_fresh_value(
         self, mock_db, make_request, make_organizer, make_event
     ):
-        from app.routers.organizer_claim_edits import PatchClaimEventBody, update_claim_event
+        from app.routers.organizer_claim_edits import (
+            PatchClaimEventBody,
+            update_claim_event,
+        )
 
         organizer = make_organizer(organizer_id=5)
         event = make_event(price_min=10.0)
         event.currency = "EUR"
         event.pinned_fields = []
         self._mock_db_for_save(mock_db)
-        fresh = FreshPrice(price_min=20.0, price_max=30.0, currency="EUR", has_free_tier=False)
+        fresh = FreshPrice(
+            price_min=20.0, price_max=30.0, currency="EUR", has_free_tier=False
+        )
         stack, mocks = _patched(
             claim_event_for_id=AsyncMock(return_value=event),
             fetch_fresh_price=AsyncMock(return_value=fresh),

@@ -26,7 +26,10 @@ async def _get_or_create_newsletter_source(db: AsyncSession) -> Source:
     stmt = (
         pg_insert(Source)
         .values(
-            slug=SOURCE_SLUG_NEWSLETTER, kind=SOURCE_KIND_INBOUND_EMAIL, config={}, enabled=True
+            slug=SOURCE_SLUG_NEWSLETTER,
+            kind=SOURCE_KIND_INBOUND_EMAIL,
+            config={},
+            enabled=True,
         )
         .on_conflict_do_nothing(index_elements=["slug"])
     )

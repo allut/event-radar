@@ -208,9 +208,15 @@ class Event(Base):
     venue_extract_attempted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    title_localized: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
-    description_localized: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
-    important_info_localized: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    title_localized: Mapped[dict | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
+    description_localized: Mapped[dict | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
+    important_info_localized: Mapped[dict | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
     dedup_group_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

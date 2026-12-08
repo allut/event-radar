@@ -44,7 +44,9 @@ async def test_sql_key_matches_python_key() -> None:
     try:
         for title, venue in CASES:
             expected = serialize_event_series_key(event_series_key(title, venue))
-            got = await conn.fetchval("SELECT event_series_key_sql($1, $2)", title, venue)
+            got = await conn.fetchval(
+                "SELECT event_series_key_sql($1, $2)", title, venue
+            )
             assert got == expected, (title, venue)
     finally:
         await conn.close()
@@ -57,8 +59,7 @@ async def test_triggers_maintain_column_and_follow_venue_rename() -> None:
     await tx.start()
     try:
         org_id = await conn.fetchval(
-            "INSERT INTO organizers (email) VALUES "
-            "('sk-test@example.com') RETURNING id"
+            "INSERT INTO organizers (email) VALUES ('sk-test@example.com') RETURNING id"
         )
         venue_id = await conn.fetchval(
             "INSERT INTO venues (organizer_id, name) VALUES ($1, 'Old Hall') RETURNING id",
@@ -70,11 +71,17 @@ async def test_triggers_maintain_column_and_follow_venue_rename() -> None:
             venue_id,
         )
         expected = serialize_event_series_key(event_series_key("My Show", "Old Hall"))
-        assert await conn.fetchval("SELECT series_key FROM events WHERE id=$1", event_id) == expected
+        assert (
+            await conn.fetchval("SELECT series_key FROM events WHERE id=$1", event_id)
+            == expected
+        )
 
         await conn.execute("UPDATE venues SET name='New Hall' WHERE id=$1", venue_id)
         renamed = serialize_event_series_key(event_series_key("My Show", "New Hall"))
-        assert await conn.fetchval("SELECT series_key FROM events WHERE id=$1", event_id) == renamed
+        assert (
+            await conn.fetchval("SELECT series_key FROM events WHERE id=$1", event_id)
+            == renamed
+        )
     except asyncpg.PostgresError as exc:
         pytest.skip(f"schema not insertable with minimal columns: {exc}")
     finally:

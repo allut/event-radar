@@ -76,7 +76,9 @@ def _make_claim(
     return claim
 
 
-def _make_event(*, event_id: int = 42, pinned_fields: list[str] | None = None) -> MagicMock:
+def _make_event(
+    *, event_id: int = 42, pinned_fields: list[str] | None = None
+) -> MagicMock:
     return build_event(
         event_id=event_id,
         pinned_fields=pinned_fields if pinned_fields is not None else [],
@@ -102,10 +104,14 @@ async def test_list_claims_defaults_to_pending(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get("/admin/claims", auth=("admin", ""))
 
     assert resp.status_code == http.HTTPStatus.OK
@@ -115,7 +121,9 @@ async def test_list_claims_defaults_to_pending(admin_app, make_db_ctx, mock_db):
 
 
 @pytest.mark.asyncio
-async def test_list_claims_returns_total_past_the_first_page(admin_app, make_db_ctx, mock_db):
+async def test_list_claims_returns_total_past_the_first_page(
+    admin_app, make_db_ctx, mock_db
+):
     """Spec #551: the numbered pager needs an exact total on every request,
     not only at offset 0, on both tabs."""
     db = mock_db
@@ -124,13 +132,24 @@ async def test_list_claims_returns_total_past_the_first_page(admin_app, make_db_
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=admin_app), base_url="http://test") as client:
-            pending = (await client.get("/admin/claims?limit=50&offset=100", auth=("admin", ""))).json()
+        async with AsyncClient(
+            transport=ASGITransport(app=admin_app), base_url="http://test"
+        ) as client:
+            pending = (
+                await client.get(
+                    "/admin/claims?limit=50&offset=100", auth=("admin", "")
+                )
+            ).json()
             granted = (
-                await client.get("/admin/claims?status=approved&limit=50&offset=100", auth=("admin", ""))
+                await client.get(
+                    "/admin/claims?status=approved&limit=50&offset=100",
+                    auth=("admin", ""),
+                )
             ).json()
 
     assert (pending["total"], pending["limit"], pending["offset"]) == (120, 50, 100)
@@ -145,7 +164,9 @@ async def test_list_claims_returns_total_past_the_first_page(admin_app, make_db_
         ("?status=approved", "ORDER BY claims.resolved_at DESC, claims.id DESC"),
     ],
 )
-async def test_list_claims_breaks_ties_on_id(admin_app, make_db_ctx, mock_db, query, expected):
+async def test_list_claims_breaks_ties_on_id(
+    admin_app, make_db_ctx, mock_db, query, expected
+):
     """Rows sharing a sort value must keep one order across pages (spec #551)."""
     db = mock_db
     db.scalar = AsyncMock(return_value=0)
@@ -159,10 +180,14 @@ async def test_list_claims_breaks_ties_on_id(admin_app, make_db_ctx, mock_db, qu
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=admin_app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=admin_app), base_url="http://test"
+        ) as client:
             await client.get(f"/admin/claims{query}", auth=("admin", ""))
 
     sql = str(captured["list_stmt"].compile(compile_kwargs={"literal_binds": True}))
@@ -184,10 +209,14 @@ async def test_claims_list_uses_the_admin_read_bucket(admin_app, make_db_ctx, mo
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=admin_app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=admin_app), base_url="http://test"
+        ) as client:
             statuses = [
                 (await client.get("/admin/claims", auth=("admin", ""))).status_code
                 for _ in range(browse_burst + 1)
@@ -203,10 +232,15 @@ async def test_list_claims_rejects_invalid_status(admin_app, make_db_ctx, mock_d
     app = admin_app
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(mock_db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal",
+            return_value=make_db_ctx(mock_db),
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get("/admin/claims?status=revoked", auth=("admin", ""))
 
     assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
@@ -244,10 +278,14 @@ async def test_list_pending_claims_shows_dns_evidence_and_resolves_publisher_eve
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get("/admin/claims?status=pending", auth=("admin", ""))
 
     assert resp.status_code == http.HTTPStatus.OK
@@ -280,10 +318,14 @@ async def test_list_pending_claims_series_has_no_publisher_or_event(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get("/admin/claims?status=pending", auth=("admin", ""))
 
     assert resp.status_code == http.HTTPStatus.OK
@@ -323,15 +365,21 @@ async def test_list_pending_claims_shows_mailbox_mismatch_evidence(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.get("/admin/claims?status=pending", auth=("admin", ""))
 
     assert resp.status_code == http.HTTPStatus.OK
     row = resp.json()["claims"][0]
-    assert row["verification_mechanism"] == CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX
+    assert (
+        row["verification_mechanism"] == CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX
+    )
     assert row["verification_contact"] == "promoter@other.example"
     assert row["organizer"]["email"] == "organizer@example.com"
 
@@ -342,7 +390,9 @@ async def test_list_pending_claims_shows_mailbox_mismatch_evidence(
 
 
 @pytest.mark.asyncio
-async def test_grant_claim_approves_pending_claim(admin_app, make_db_ctx, mock_db, caplog):
+async def test_grant_claim_approves_pending_claim(
+    admin_app, make_db_ctx, mock_db, caplog
+):
     app = admin_app
     claim = _make_claim(claim_id=1, status=CLAIM_STATUS_PENDING)
 
@@ -354,11 +404,15 @@ async def test_grant_claim_approves_pending_claim(admin_app, make_db_ctx, mock_d
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
         caplog.at_level("INFO"),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/grant",
                 json={"resolution_note": "DNS record confirmed manually."},
@@ -368,9 +422,15 @@ async def test_grant_claim_approves_pending_claim(admin_app, make_db_ctx, mock_d
     assert resp.status_code == http.HTTPStatus.OK
     assert claim.status == CLAIM_STATUS_APPROVED
     assert claim.resolved_at is not None
-    assert resp.json() == {"id": 1, "status": CLAIM_STATUS_APPROVED, "note": "DNS record confirmed manually."}
+    assert resp.json() == {
+        "id": 1,
+        "status": CLAIM_STATUS_APPROVED,
+        "note": "DNS record confirmed manually.",
+    }
 
-    admin_action_records = [r for r in caplog.records if getattr(r, "event", None) == "admin_action"]
+    admin_action_records = [
+        r for r in caplog.records if getattr(r, "event", None) == "admin_action"
+    ]
     assert len(admin_action_records) == 1
     assert admin_action_records[0].action == ADMIN_ACTION_GRANT_CLAIM
     assert admin_action_records[0].target == 1
@@ -386,10 +446,14 @@ async def test_grant_already_resolved_claim_conflicts(admin_app, make_db_ctx, mo
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/grant",
                 json={"resolution_note": "note"},
@@ -407,10 +471,14 @@ async def test_grant_missing_claim_404s(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/999/grant",
                 json={"resolution_note": "note"},
@@ -437,12 +505,19 @@ async def test_grant_claim_sends_granted_email(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
-        patch("app.routers.admin_claims.representative_event_for_claim", new=AsyncMock(return_value=event)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
+        patch(
+            "app.routers.admin_claims.representative_event_for_claim",
+            new=AsyncMock(return_value=event),
+        ),
         patch("app.routers.admin_claims.send_claim_granted_email", new=send_mock),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/grant",
                 json={"resolution_note": "DNS record confirmed manually."},
@@ -460,10 +535,15 @@ async def test_grant_requires_nonblank_note(admin_app, make_db_ctx, mock_db):
     app = admin_app
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(mock_db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal",
+            return_value=make_db_ctx(mock_db),
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/grant",
                 json={"resolution_note": "   "},
@@ -474,7 +554,9 @@ async def test_grant_requires_nonblank_note(admin_app, make_db_ctx, mock_db):
 
 
 @pytest.mark.asyncio
-async def test_grant_claim_conflicts_when_target_already_approved(admin_app, make_db_ctx, mock_db):
+async def test_grant_claim_conflicts_when_target_already_approved(
+    admin_app, make_db_ctx, mock_db
+):
     """#431: admin_grant_claim must apply the same approved-target guard as
     the organizer-facing auto-grant path. Since migration 0048, multiple
     pending claims can coexist on one target — granting one of them, then
@@ -485,14 +567,20 @@ async def test_grant_claim_conflicts_when_target_already_approved(admin_app, mak
 
     db = mock_db
     db.get = AsyncMock(return_value=claim)
-    db.scalar = AsyncMock(return_value=1)  # an approved claim already exists on this target
+    db.scalar = AsyncMock(
+        return_value=1
+    )  # an approved claim already exists on this target
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/2/grant",
                 json={"resolution_note": "note"},
@@ -506,7 +594,9 @@ async def test_grant_claim_conflicts_when_target_already_approved(admin_app, mak
 
 
 @pytest.mark.asyncio
-async def test_grant_claim_auto_declines_other_pending_claims_on_target(admin_app, make_db_ctx, mock_db):
+async def test_grant_claim_auto_declines_other_pending_claims_on_target(
+    admin_app, make_db_ctx, mock_db
+):
     """#431: manually granting one pending claim must auto-decline every
     other still-pending claim on the same target and notify each declined
     claimant — otherwise sibling pending claims are stuck forever with no
@@ -523,12 +613,16 @@ async def test_grant_claim_auto_declines_other_pending_claims_on_target(admin_ap
 
     db = mock_db
     db.get = AsyncMock(side_effect=[claim, organizer])
-    db.scalar = AsyncMock(return_value=None)  # no existing approved claim on this target
+    db.scalar = AsyncMock(
+        return_value=None
+    )  # no existing approved claim on this target
     db.scalars.return_value = MagicMock(all=MagicMock(return_value=[loser]))
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
         patch(
             "app.routers.admin_claims.representative_event_for_claim",
             new=AsyncMock(return_value=_make_event(event_id=42)),
@@ -544,7 +638,9 @@ async def test_grant_claim_auto_declines_other_pending_claims_on_target(admin_ap
         ) as decline_mock,
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/grant",
                 json={"resolution_note": "Verified manually."},
@@ -567,7 +663,9 @@ async def test_grant_claim_auto_declines_other_pending_claims_on_target(admin_ap
 
 
 @pytest.mark.asyncio
-async def test_decline_claim_revokes_status_without_deleting_row(admin_app, make_db_ctx, mock_db, caplog):
+async def test_decline_claim_revokes_status_without_deleting_row(
+    admin_app, make_db_ctx, mock_db, caplog
+):
     app = admin_app
     claim = _make_claim(claim_id=1, status=CLAIM_STATUS_PENDING)
 
@@ -577,11 +675,15 @@ async def test_decline_claim_revokes_status_without_deleting_row(admin_app, make
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
         caplog.at_level("INFO"),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/decline",
                 json={"resolution_note": "Domain didn't match the Fienta listing."},
@@ -593,7 +695,9 @@ async def test_decline_claim_revokes_status_without_deleting_row(admin_app, make
     assert claim.resolved_at is not None
     db.delete.assert_not_called()
 
-    admin_action_records = [r for r in caplog.records if getattr(r, "event", None) == "admin_action"]
+    admin_action_records = [
+        r for r in caplog.records if getattr(r, "event", None) == "admin_action"
+    ]
     assert admin_action_records[0].action == ADMIN_ACTION_DECLINE_CLAIM
 
 
@@ -614,13 +718,20 @@ async def test_decline_claim_sends_declined_email(admin_app, make_db_ctx, mock_d
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
-        patch("app.routers.admin_claims.representative_event_for_claim", new=AsyncMock(return_value=event)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
+        patch(
+            "app.routers.admin_claims.representative_event_for_claim",
+            new=AsyncMock(return_value=event),
+        ),
         patch("app.routers.admin_claims.send_claim_declined_email", new=declined_mock),
         patch("app.routers.admin_claims.send_claim_granted_email", new=granted_mock),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/decline",
                 json={"resolution_note": "Domain didn't match the Fienta listing."},
@@ -629,13 +740,18 @@ async def test_decline_claim_sends_declined_email(admin_app, make_db_ctx, mock_d
 
     assert resp.status_code == http.HTTPStatus.OK
     declined_mock.assert_awaited_once_with(
-        "organizer@example.com", "Jazz Night", "Domain didn't match the Fienta listing.", "et"
+        "organizer@example.com",
+        "Jazz Night",
+        "Domain didn't match the Fienta listing.",
+        "et",
     )
     granted_mock.assert_not_awaited()
 
 
 @pytest.mark.asyncio
-async def test_decline_already_resolved_claim_conflicts(admin_app, make_db_ctx, mock_db):
+async def test_decline_already_resolved_claim_conflicts(
+    admin_app, make_db_ctx, mock_db
+):
     app = admin_app
     claim = _make_claim(claim_id=1, status=CLAIM_STATUS_REVOKED)
 
@@ -644,10 +760,14 @@ async def test_decline_already_resolved_claim_conflicts(admin_app, make_db_ctx, 
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/decline",
                 json={"resolution_note": "note"},
@@ -663,12 +783,16 @@ async def test_decline_already_resolved_claim_conflicts(admin_app, make_db_ctx, 
 
 
 @pytest.mark.asyncio
-async def test_revoke_claim_deletes_row_and_clears_pins(admin_app, make_db_ctx, mock_db, caplog):
+async def test_revoke_claim_deletes_row_and_clears_pins(
+    admin_app, make_db_ctx, mock_db, caplog
+):
     """clear_claim_pins() (#442) — not just the representative event's own
     pinned_fields attribute — is the thing that must run on revoke; its
     own bulk-coverage behavior is covered by tests/claims/test_pinning.py."""
     app = admin_app
-    claim = _make_claim(claim_id=1, status=CLAIM_STATUS_APPROVED, kind=CLAIM_KIND_PUBLISHER)
+    claim = _make_claim(
+        claim_id=1, status=CLAIM_STATUS_APPROVED, kind=CLAIM_KIND_PUBLISHER
+    )
     event = _make_event(event_id=42, pinned_fields=["title", "price_min"])
     clear_pins_mock = AsyncMock(return_value=[42, 43])
 
@@ -678,13 +802,20 @@ async def test_revoke_claim_deletes_row_and_clears_pins(admin_app, make_db_ctx, 
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
-        patch("app.routers.admin_claims.representative_event_for_claim", new=AsyncMock(return_value=event)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
+        patch(
+            "app.routers.admin_claims.representative_event_for_claim",
+            new=AsyncMock(return_value=event),
+        ),
         patch("app.routers.admin_claims.clear_claim_pins", new=clear_pins_mock),
         caplog.at_level("INFO"),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/revoke",
                 json={"resolution_note": "Escalated from a content report."},
@@ -702,7 +833,9 @@ async def test_revoke_claim_deletes_row_and_clears_pins(admin_app, make_db_ctx, 
         "kind": CLAIM_KIND_PUBLISHER,
     }
 
-    admin_action_records = [r for r in caplog.records if getattr(r, "event", None) == "admin_action"]
+    admin_action_records = [
+        r for r in caplog.records if getattr(r, "event", None) == "admin_action"
+    ]
     assert admin_action_records[0].action == ADMIN_ACTION_REVOKE_CLAIM
     assert admin_action_records[0].target == 1
 
@@ -712,7 +845,9 @@ async def test_revoke_claim_sends_no_resolution_email(admin_app, make_db_ctx, mo
     """#421 acceptance criteria: revoke is a distinct action from decline —
     it never fires the decline (or any other claim-resolution) email."""
     app = admin_app
-    claim = _make_claim(claim_id=1, status=CLAIM_STATUS_APPROVED, kind=CLAIM_KIND_PUBLISHER)
+    claim = _make_claim(
+        claim_id=1, status=CLAIM_STATUS_APPROVED, kind=CLAIM_KIND_PUBLISHER
+    )
     event = _make_event(event_id=42, pinned_fields=["title"])
 
     db = mock_db
@@ -723,13 +858,20 @@ async def test_revoke_claim_sends_no_resolution_email(admin_app, make_db_ctx, mo
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
-        patch("app.routers.admin_claims.representative_event_for_claim", new=AsyncMock(return_value=event)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
+        patch(
+            "app.routers.admin_claims.representative_event_for_claim",
+            new=AsyncMock(return_value=event),
+        ),
         patch("app.routers.admin_claims.send_claim_declined_email", new=declined_mock),
         patch("app.routers.admin_claims.send_claim_granted_email", new=granted_mock),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/revoke",
                 json={"resolution_note": "Escalated from a content report."},
@@ -751,10 +893,14 @@ async def test_revoke_pending_claim_conflicts(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/revoke",
                 json={"resolution_note": "note"},
@@ -765,7 +911,9 @@ async def test_revoke_pending_claim_conflicts(admin_app, make_db_ctx, mock_db):
 
 
 @pytest.mark.asyncio
-async def test_revoke_claim_with_no_resolvable_event_still_deletes(admin_app, make_db_ctx, mock_db):
+async def test_revoke_claim_with_no_resolvable_event_still_deletes(
+    admin_app, make_db_ctx, mock_db
+):
     """A claim whose target event can no longer be resolved (e.g. it was
     cancelled/deleted since granting) must still be revocable — the row
     deletion and trust-strip don't depend on a live event."""
@@ -778,11 +926,18 @@ async def test_revoke_claim_with_no_resolvable_event_still_deletes(admin_app, ma
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)),
-        patch("app.routers.admin_claims.representative_event_for_claim", new=AsyncMock(return_value=None)),
+        patch(
+            "app.routers.admin_claims.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
+        patch(
+            "app.routers.admin_claims.representative_event_for_claim",
+            new=AsyncMock(return_value=None),
+        ),
     ):
         _admin_settings(mock_settings)
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
             resp = await client.post(
                 "/admin/claims/1/revoke",
                 json={"resolution_note": "note"},

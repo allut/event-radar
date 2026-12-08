@@ -142,15 +142,20 @@ BROWSE_SORT_RELEVANCE = "relevance"
 BROWSE_SORT_DATE = "date"
 BROWSE_SORT_PRICE = "price"
 BROWSE_SORT_QUALITY = "quality"
-VALID_BROWSE_SORTS: frozenset[str] = frozenset(
-    {BROWSE_SORT_RELEVANCE, BROWSE_SORT_DATE, BROWSE_SORT_PRICE, BROWSE_SORT_QUALITY}
-)
+VALID_BROWSE_SORTS: frozenset[str] = frozenset({
+    BROWSE_SORT_RELEVANCE,
+    BROWSE_SORT_DATE,
+    BROWSE_SORT_PRICE,
+    BROWSE_SORT_QUALITY,
+})
 # Sorts expressible as pure SQL ORDER BY — reachable via Path A (_browse_sql_path)
 # when for_you=False. relevance always needs Python scoring (persona affinity),
 # so it's deliberately excluded.
-BROWSE_SQL_SORTS: frozenset[str] = frozenset(
-    {BROWSE_SORT_DATE, BROWSE_SORT_PRICE, BROWSE_SORT_QUALITY}
-)
+BROWSE_SQL_SORTS: frozenset[str] = frozenset({
+    BROWSE_SORT_DATE,
+    BROWSE_SORT_PRICE,
+    BROWSE_SORT_QUALITY,
+})
 # Sentinel for "no comparable value" in a Python sort key (e.g. missing quality_score),
 # so unranked rows always sort last regardless of ascending/descending direction.
 BROWSE_NEG_INF = float("-inf")
@@ -167,14 +172,24 @@ SIGNAL_BOOKMARK = "bookmark"
 # the partial unique index in migration 0019. "view"/"click_external" (the rest of
 # VALID_SIGNALS) are passive analytics signals that stay append-only/multi-row and
 # must never share that index — see feedback.py::record_feedback.
-PREFERENCE_SIGNALS: frozenset[str] = frozenset(
-    {SIGNAL_LIKE, SIGNAL_DISLIKE, SIGNAL_BOOKMARK}
-)
+PREFERENCE_SIGNALS: frozenset[str] = frozenset({
+    SIGNAL_LIKE,
+    SIGNAL_DISLIKE,
+    SIGNAL_BOOKMARK,
+})
 # Guard: if shared/app-config.json signals ever diverge from these sentinels, fail fast.
-assert SIGNAL_LIKE in VALID_SIGNALS, f"{SIGNAL_LIKE!r} missing from VALID_SIGNALS in shared/app-config.json"
-assert SIGNAL_DISLIKE in VALID_SIGNALS, f"{SIGNAL_DISLIKE!r} missing from VALID_SIGNALS in shared/app-config.json"
-assert SIGNAL_BOOKMARK in VALID_SIGNALS, f"{SIGNAL_BOOKMARK!r} missing from VALID_SIGNALS in shared/app-config.json"
-assert PREFERENCE_SIGNALS <= VALID_SIGNALS, "PREFERENCE_SIGNALS must be a subset of VALID_SIGNALS"
+assert SIGNAL_LIKE in VALID_SIGNALS, (
+    f"{SIGNAL_LIKE!r} missing from VALID_SIGNALS in shared/app-config.json"
+)
+assert SIGNAL_DISLIKE in VALID_SIGNALS, (
+    f"{SIGNAL_DISLIKE!r} missing from VALID_SIGNALS in shared/app-config.json"
+)
+assert SIGNAL_BOOKMARK in VALID_SIGNALS, (
+    f"{SIGNAL_BOOKMARK!r} missing from VALID_SIGNALS in shared/app-config.json"
+)
+assert PREFERENCE_SIGNALS <= VALID_SIGNALS, (
+    "PREFERENCE_SIGNALS must be a subset of VALID_SIGNALS"
+)
 # SQL predicate for the migration-0019 partial unique index over preference
 # signals. Derived from PREFERENCE_SIGNALS so the upsert's index_where can never
 # drift from the set of signals it covers. sorted() makes it deterministic;
@@ -202,16 +217,14 @@ TIME_SLOT_WEEKEND = "weekend"
 TIME_SLOT_WEEKDAY = "weekday"
 WEEKEND_START_WEEKDAY = 5  # Monday=0 … Saturday=5, Sunday=6
 
-VALID_TIMES: frozenset[str] = frozenset(
-    {
-        TIME_SLOT_LATE_NIGHT,
-        TIME_SLOT_EVENING,
-        TIME_SLOT_DAYTIME,
-        TIME_SLOT_MORNING,
-        TIME_SLOT_WEEKEND,
-        TIME_SLOT_WEEKDAY,
-    }
-)
+VALID_TIMES: frozenset[str] = frozenset({
+    TIME_SLOT_LATE_NIGHT,
+    TIME_SLOT_EVENING,
+    TIME_SLOT_DAYTIME,
+    TIME_SLOT_MORNING,
+    TIME_SLOT_WEEKEND,
+    TIME_SLOT_WEEKDAY,
+})
 TIME_LATE_NIGHT_START = 22
 TIME_EVENING_START = 18
 TIME_DAYTIME_START = 10

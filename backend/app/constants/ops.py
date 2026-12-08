@@ -14,6 +14,10 @@ DEV_DB_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "db"})
 # the server has already dropped. Works together with pool_pre_ping.
 DB_POOL_RECYCLE_SECONDS = 280
 
+# Postgres SQLSTATE for "deadlock detected": the server aborted this
+# transaction as the victim. app/db.py::is_deadlock matches on it (#723).
+PG_SQLSTATE_DEADLOCK_DETECTED = "40P01"
+
 # uvicorn's logging.access record carries a positional args tuple
 # (client_addr, method, path, http_version, status) — app/logging_config.py's
 # _AccessPathSuppressFilter reads path/status off it. Named so a future

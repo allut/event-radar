@@ -56,7 +56,10 @@ from app.constants.llm import (
     LLM_MAX_PROMPT_CHARS,
     LLM_TASK_CLASSIFY,
 )
-from app.promotions.restriction import notify_newly_restricted, parse_promotion_restriction
+from app.promotions.restriction import (
+    notify_newly_restricted,
+    parse_promotion_restriction,
+)
 from app.constants.organizer import ORGANIZER_SUBMISSION_QUALITY_SCORE_CEILING
 from app.llm.prompts import LLM_CLASSIFY_PROMPT_TEMPLATE, escape_prompt_delimiters
 from app.ingestion.pricing import (
@@ -79,7 +82,7 @@ from app.llm.router import (
 )
 from app.models.events import Event, EventClassification
 from app.ingestion.patterns import alternation_pattern
-from app.events.venue import resolve_venue_name
+from app.events.venue import resolve_venue_address, resolve_venue_name
 from app.events.queries import (
     canonical_event_filter,
     event_ended_filter,
@@ -118,6 +121,9 @@ def _build_classify_prompt(event: Event, price_context: str | None = None) -> st
         venue=escape_prompt_delimiters(
             resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK
         ),
+        venue_address=escape_prompt_delimiters(
+            resolve_venue_address(event) or LLM_CLASSIFY_VENUE_FALLBACK
+        ),
         description=escape_prompt_delimiters(desc or LLM_CLASSIFY_DESC_FALLBACK),
         important_info=escape_prompt_delimiters(
             important_info or LLM_CLASSIFY_IMPORTANT_INFO_FALLBACK
@@ -127,6 +133,7 @@ def _build_classify_prompt(event: Event, price_context: str | None = None) -> st
         price_context=escape_prompt_delimiters(price_context)
         or LLM_CLASSIFY_PRICE_CONTEXT_FALLBACK,
     )
+
 
 _LLM_URL_OR_EMAIL = re.compile(LLM_OUTPUT_URL_OR_EMAIL_RE)
 
@@ -188,7 +195,11 @@ def _parse_classification(raw: dict[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError):
         quality = None
     # max(0, min(1, nan)) is 1.0 — a NaN/Infinity quality would rank as maximum.
-    quality = max(0.0, min(1.0, quality)) if quality is not None and math.isfinite(quality) else None
+    quality = (
+        max(0.0, min(1.0, quality))
+        if quality is not None and math.isfinite(quality)
+        else None
+    )
     language = (
         str(raw.get("language", "")).strip()[:LLM_CLASSIFY_LANGUAGE_CODE_MAX_LEN]
         or None
@@ -202,7 +213,9 @@ def _parse_classification(raw: dict[str, Any]) -> dict[str, Any]:
         currency = None
 
     explicit = _llm_flag(raw, "explicit", LLM_CLASSIFY_EXPLICIT_DEFAULT, fail_safe=True)
-    non_event = _llm_flag(raw, "non_event", LLM_CLASSIFY_NON_EVENT_DEFAULT, fail_safe=True)
+    non_event = _llm_flag(
+        raw, "non_event", LLM_CLASSIFY_NON_EVENT_DEFAULT, fail_safe=True
+    )
     in_target_city = _llm_flag(
         raw, "in_target_city", LLM_CLASSIFY_IN_TARGET_CITY_DEFAULT, fail_safe=False
     )
@@ -221,7 +234,9 @@ def _parse_classification(raw: dict[str, Any]) -> dict[str, Any]:
         "price_max": price_max,
         "currency": currency,
         "explicit": explicit,
-        "promotion_restriction": parse_promotion_restriction(raw.get("promotion_restriction")),
+        "promotion_restriction": parse_promotion_restriction(
+            raw.get("promotion_restriction")
+        ),
         "non_event": non_event,
         "in_target_city": in_target_city,
         "has_free_tier": has_free_tier,
@@ -261,7 +276,9 @@ def _validate_llm_prices(
             return True
         if value == 0:
             return is_free_signaled
-        return any(abs(value - a) <= LLM_CLASSIFY_PRICE_MATCH_TOLERANCE for a in amounts)
+        return any(
+            abs(value - a) <= LLM_CLASSIFY_PRICE_MATCH_TOLERANCE for a in amounts
+        )
 
     if not _is_backed(parsed["price_min"]):
         parsed["price_min"] = None
@@ -355,7 +372,9 @@ def _reconcile_event_price_fields(event: Event, parsed: dict[str, Any]) -> None:
                 if parsed["price_max"] is None
                 else max(parsed["price_max"], hint_max)
             )
-        if (hint_min is not None or hint_max is not None) and parsed["currency"] is None:
+        if (hint_min is not None or hint_max is not None) and parsed[
+            "currency"
+        ] is None:
             parsed["currency"] = DEFAULT_CURRENCY
 
     if parsed["price_min"] is not None:
@@ -526,11 +545,16 @@ async def classify_pending(
     representative that still has a live sibling (see
     ``no_live_dedup_sibling_clause``) so that sibling isn't orphaned.
 
+    Commits twice: after the cancel and after the batch, so no ``events`` row
+    lock is held across an LLM call or a restriction email (#723).
+
     Returns a summary dict with ``attempted``, ``succeeded``, ``failed``,
-    ``cancelled`` keys. The caller must commit the session.
+    ``cancelled`` keys.
     """
     now = datetime.now(tz=TALLINN_TZ)
     cancelled = await _cancel_ended_drafts(db, now)
+    # Release the cancelled rows' locks before the LLM fan-out (#723).
+    await db.commit()
 
     rows = (
         await db.scalars(
@@ -607,8 +631,10 @@ async def classify_pending(
         else:
             failed += 1
 
+    # Commit before the emails go out, so no row lock is held across them
+    # (#723) and no notice is sent for a write that then rolls back.
+    await db.commit()
     # One bulk lookup for every event the pass newly flagged (#612).
-    await db.flush()
     await notify_newly_restricted(
         db, [(e, previous_restriction[e.id]) for e in events], now
     )

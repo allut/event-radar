@@ -56,7 +56,13 @@ async def test_query_at_max_length_is_not_rejected_by_length_validation():
     with patch(
         "app.routers.browse._browse_sql_path",
         new_callable=AsyncMock,
-        return_value={"events": [], "total": 0, "limit": 20, "offset": 0, "has_more": False},
+        return_value={
+            "events": [],
+            "total": 0,
+            "limit": 20,
+            "offset": 0,
+            "has_more": False,
+        },
     ):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"

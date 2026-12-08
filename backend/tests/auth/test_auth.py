@@ -2,6 +2,7 @@
 
 Uses AsyncMock to stub DB and email so no real DB is needed.
 """
+
 import http
 import hashlib
 from collections import namedtuple
@@ -148,11 +149,16 @@ class TestRequestMagicLink:
         mock_db.add.side_effect = _add_side_effect
         mock_db.flush = AsyncMock()
 
-        with patch("app.routers.auth.send_magic_link", new_callable=AsyncMock) as mock_send:
+        with patch(
+            "app.routers.auth.send_magic_link", new_callable=AsyncMock
+        ) as mock_send:
             body = RequestLinkBody(email="test@example.com")
             result = await request_magic_link(body, make_request(), mock_db)
 
-        assert "registered" in result["detail"].lower() or "sent" in result["detail"].lower()
+        assert (
+            "registered" in result["detail"].lower()
+            or "sent" in result["detail"].lower()
+        )
         mock_send.assert_called_once()
 
     @pytest.mark.asyncio
@@ -178,7 +184,9 @@ class TestRequestMagicLink:
         # First scalar: user found; second: cooldown check → recent link exists
         mock_db.scalar.side_effect = [existing_user, recent_link]
 
-        with patch("app.routers.auth.send_magic_link", new_callable=AsyncMock) as mock_send:
+        with patch(
+            "app.routers.auth.send_magic_link", new_callable=AsyncMock
+        ) as mock_send:
             body = RequestLinkBody(email="existing@example.com")
             result = await request_magic_link(body, make_request(), mock_db)
 
@@ -190,7 +198,9 @@ class TestRequestMagicLink:
         from app.routers.auth import request_magic_link, RequestLinkBody
 
         mock_db.scalar.side_effect = [None, None]
-        with patch("app.routers.auth.send_magic_link", side_effect=Exception("smtp down")):
+        with patch(
+            "app.routers.auth.send_magic_link", side_effect=Exception("smtp down")
+        ):
             body = RequestLinkBody(email="fail@example.com")
             result = await request_magic_link(body, make_request(), mock_db)
         assert "detail" in result  # still returns 200 with message
@@ -224,9 +234,10 @@ class TestVerifyMagicLink:
 
         # Atomic UPDATEs: first the magic-link consume, then the user
         # email_verified update — both return a row (success).
-        mock_db.execute = _mock_execute_returning_sequence(
-            [(3, None), _UserRow(3, "user@example.com", "en", 1)]
-        )
+        mock_db.execute = _mock_execute_returning_sequence([
+            (3, None),
+            _UserRow(3, "user@example.com", "en", 1),
+        ])
 
         response = Response()
         result = await verify_magic_link(
@@ -248,9 +259,10 @@ class TestVerifyMagicLink:
 
         token, _, _ = generate_magic_token(3)
 
-        mock_db.execute = _mock_execute_returning_sequence(
-            [(3, None), _UserRow(3, "user@example.com", "en", 1)]
-        )
+        mock_db.execute = _mock_execute_returning_sequence([
+            (3, None),
+            _UserRow(3, "user@example.com", "en", 1),
+        ])
 
         await verify_magic_link(
             make_request(), VerifyTokenBody(token=token), Response(), mock_db
@@ -275,9 +287,10 @@ class TestVerifyMagicLink:
 
         token, _, _ = generate_magic_token(3)
 
-        mock_db.execute = _mock_execute_returning_sequence(
-            [(3, "sub-42"), _UserRow(3, "user@example.com", "en", 1)]
-        )
+        mock_db.execute = _mock_execute_returning_sequence([
+            (3, "sub-42"),
+            _UserRow(3, "user@example.com", "en", 1),
+        ])
         mock_db.add = MagicMock()
         mock_db.commit = AsyncMock()
 
@@ -289,7 +302,9 @@ class TestVerifyMagicLink:
                 VerifyTokenBody(token=token),
                 Response(),
                 mock_db,
-                google_link_binding=generate_google_link_binding_token("sub-42", "user"),
+                google_link_binding=generate_google_link_binding_token(
+                    "sub-42", "user"
+                ),
             )
 
         added_identity = mock_db.add.call_args.args[0]
@@ -321,9 +336,10 @@ class TestVerifyMagicLink:
         from app.routers.auth import VerifyTokenBody, verify_magic_link
 
         token, _, _ = generate_magic_token(3)
-        mock_db.execute = _mock_execute_returning_sequence(
-            [(3, "sub-42"), _UserRow(3, "user@example.com", "en", 1)]
-        )
+        mock_db.execute = _mock_execute_returning_sequence([
+            (3, "sub-42"),
+            _UserRow(3, "user@example.com", "en", 1),
+        ])
         mock_db.add = MagicMock()
         mock_db.commit = AsyncMock()
         response = Response()
@@ -346,7 +362,8 @@ class TestVerifyMagicLink:
         assert any(c.startswith("session=") for c in set_cookies)
         # The one-shot binding cookie is expired either way.
         assert any(
-            c.startswith("google_link_binding=") and "Max-Age=0" in c for c in set_cookies
+            c.startswith("google_link_binding=") and "Max-Age=0" in c
+            for c in set_cookies
         )
 
     @pytest.mark.asyncio
@@ -361,9 +378,10 @@ class TestVerifyMagicLink:
 
         token, _, _ = generate_magic_token(3)
 
-        mock_db.execute = _mock_execute_returning_sequence(
-            [(3, "sub-42"), _UserRow(3, "user@example.com", "en", 1)]
-        )
+        mock_db.execute = _mock_execute_returning_sequence([
+            (3, "sub-42"),
+            _UserRow(3, "user@example.com", "en", 1),
+        ])
         mock_db.add = MagicMock()
         mock_db.commit = AsyncMock(
             side_effect=[None, IntegrityError("stmt", {}, Exception("dup"))]
@@ -378,7 +396,9 @@ class TestVerifyMagicLink:
                 VerifyTokenBody(token=token),
                 Response(),
                 mock_db,
-                google_link_binding=generate_google_link_binding_token("sub-42", "user"),
+                google_link_binding=generate_google_link_binding_token(
+                    "sub-42", "user"
+                ),
             )
 
         assert result["user"]["id"] == 3
@@ -659,22 +679,27 @@ class TestGetMe:
 class TestDetectLocale:
     def test_estonian_detected(self):
         from app.routers.auth import _detect_locale
+
         assert _detect_locale("et-EE,et;q=0.9,en;q=0.8") == "et"
 
     def test_russian_detected(self):
         from app.routers.auth import _detect_locale
+
         assert _detect_locale("ru-RU,ru;q=0.9") == "ru"
 
     def test_english_detected(self):
         from app.routers.auth import _detect_locale
+
         assert _detect_locale("en-US,en;q=0.9") == "en"
 
     def test_unsupported_falls_back_to_en(self):
         from app.routers.auth import _detect_locale
+
         assert _detect_locale("fi-FI,fi;q=0.9") == "en"
 
     def test_empty_falls_back_to_en(self):
         from app.routers.auth import _detect_locale
+
         assert _detect_locale("") == "en"
 
     @pytest.mark.asyncio
@@ -709,7 +734,9 @@ class TestRequestLinkBodyLocale:
         existing_user = make_user(user_id=5, locale="en")
         mock_db.scalar.side_effect = [existing_user, None]
 
-        with patch("app.routers.auth.send_magic_link", new_callable=AsyncMock) as mock_send:
+        with patch(
+            "app.routers.auth.send_magic_link", new_callable=AsyncMock
+        ) as mock_send:
             body = RequestLinkBody(email="existing@example.com", locale="et")
             await request_magic_link(body, make_request(), mock_db)
 
@@ -725,7 +752,9 @@ class TestRequestLinkBodyLocale:
         existing_user = make_user(user_id=5, locale="ru")
         mock_db.scalar.side_effect = [existing_user, None]
 
-        with patch("app.routers.auth.send_magic_link", new_callable=AsyncMock) as mock_send:
+        with patch(
+            "app.routers.auth.send_magic_link", new_callable=AsyncMock
+        ) as mock_send:
             body = RequestLinkBody(email="existing@example.com", locale="xx")
             await request_magic_link(body, make_request(), mock_db)
 
@@ -740,7 +769,9 @@ class TestRequestLinkBodyLocale:
         existing_user = make_user(user_id=5, locale="ru")
         mock_db.scalar.side_effect = [existing_user, None]
 
-        with patch("app.routers.auth.send_magic_link", new_callable=AsyncMock) as mock_send:
+        with patch(
+            "app.routers.auth.send_magic_link", new_callable=AsyncMock
+        ) as mock_send:
             body = RequestLinkBody(email="existing@example.com")
             await request_magic_link(body, make_request(), mock_db)
 
@@ -765,7 +796,9 @@ class TestRequestLinkBodyLocale:
         mock_db.add.side_effect = _capture_add
         mock_db.flush = AsyncMock()
 
-        with patch("app.routers.auth.send_magic_link", new_callable=AsyncMock) as mock_send:
+        with patch(
+            "app.routers.auth.send_magic_link", new_callable=AsyncMock
+        ) as mock_send:
             body = RequestLinkBody(email="newuser2@example.com", locale="ru")
             await request_magic_link(body, make_request("en-US,en;q=0.9"), mock_db)
 

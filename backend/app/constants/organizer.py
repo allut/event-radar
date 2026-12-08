@@ -90,8 +90,7 @@ ERROR_SUBMISSION_SOURCE_NOT_CONFIGURED = (
 )
 
 ERROR_IMAGE_HOST_NOT_ALLOWED = (
-    "Image URL must be uploaded via POST /organizer/events/image "
-    "(res.cloudinary.com)."
+    "Image URL must be uploaded via POST /organizer/events/image (res.cloudinary.com)."
 )
 ERROR_DAILY_SUBMISSION_LIMIT = "Daily submission limit reached. Try again tomorrow."
 ERROR_DAILY_VENUE_CREATION_LIMIT = (

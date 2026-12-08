@@ -172,11 +172,11 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
         )
         for name in by_name
     }
-    hashes: dict[str, str] = {name: content_hash(prompt) for name, prompt in prompts.items()}
+    hashes: dict[str, str] = {
+        name: content_hash(prompt) for name, prompt in prompts.items()
+    }
 
-    cached_decisions = await _prefetch_venue_extract_cache(
-        db, list(hashes.values())
-    )
+    cached_decisions = await _prefetch_venue_extract_cache(db, list(hashes.values()))
     mutated = 0
     mutated_names = 0
 
@@ -187,7 +187,9 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
     for name in by_name:
         if cached_decisions.get(hashes[name]) is None:
             if len(to_call) >= VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN:
-                log.debug("venue-extract: fresh-call budget reached, deferring %r", name)
+                log.debug(
+                    "venue-extract: fresh-call budget reached, deferring %r", name
+                )
                 continue
             to_call.append(name)
 
@@ -242,7 +244,9 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
         raw_address = decision.get("venue_address")
         raw_name = decision.get("venue_name")
 
-        new_address: str | None = (raw_address.strip() or None) if isinstance(raw_address, str) else None
+        new_address: str | None = (
+            (raw_address.strip() or None) if isinstance(raw_address, str) else None
+        )
         new_name: str | None = (
             (raw_name.strip()[:VENUE_NAME_MAX_LEN] or None)
             if isinstance(raw_name, str)
@@ -275,5 +279,9 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
         mutated_names += 1
 
     if mutated:
-        log.info("venue-extract: mutated %d event(s) across %d distinct name(s)", mutated, mutated_names)
+        log.info(
+            "venue-extract: mutated %d event(s) across %d distinct name(s)",
+            mutated,
+            mutated_names,
+        )
     return mutated

@@ -1,4 +1,5 @@
 """Tests for organizer profile (routers/organizer_profile.py, #175)."""
+
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -6,12 +7,16 @@ import pytest
 
 class TestGetOwnProfile:
     @pytest.mark.asyncio
-    async def test_returns_serialized_profile(self, mock_db, make_request, make_organizer):
+    async def test_returns_serialized_profile(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_profile import get_own_profile
 
         organizer = make_organizer(organizer_id=5, name="Tallinn Live", verified=True)
         unlinked_result = MagicMock()
-        unlinked_result.scalars.return_value = MagicMock(first=MagicMock(return_value=None))
+        unlinked_result.scalars.return_value = MagicMock(
+            first=MagicMock(return_value=None)
+        )
         mock_db.execute = AsyncMock(return_value=unlinked_result)
 
         result = await get_own_profile(
@@ -86,7 +91,9 @@ class TestUpdateOwnProfile:
 
         organizer = make_organizer(organizer_id=5)
         unlinked_result = MagicMock()
-        unlinked_result.scalars.return_value = MagicMock(first=MagicMock(return_value=None))
+        unlinked_result.scalars.return_value = MagicMock(
+            first=MagicMock(return_value=None)
+        )
         mock_db.execute = AsyncMock(return_value=unlinked_result)
 
         result = await update_own_profile(
@@ -120,7 +127,9 @@ class TestUpdateOwnProfile:
         assert organizer.name == "Tallinn Live"
 
     @pytest.mark.asyncio
-    async def test_blank_name_clears_to_none(self, mock_db, make_request, make_organizer):
+    async def test_blank_name_clears_to_none(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_profile import (
             OrganizerProfilePatchBody,
             update_own_profile,
@@ -171,7 +180,9 @@ class TestUpdateOwnProfile:
 
         organizer = make_organizer(organizer_id=5, name="Existing Name")
         unlinked_result = MagicMock()
-        unlinked_result.scalars.return_value = MagicMock(first=MagicMock(return_value=None))
+        unlinked_result.scalars.return_value = MagicMock(
+            first=MagicMock(return_value=None)
+        )
         mock_db.execute = AsyncMock(return_value=unlinked_result)
 
         result = await update_own_profile(
@@ -192,6 +203,7 @@ class TestUpdateOwnProfile:
 
         with pytest.raises(ValidationError):
             OrganizerProfilePatchBody(name="x" * (ORGANIZER_NAME_MAX_LEN + 1))
+
 
 class TestUnlinkOwnIdentity:
     @pytest.mark.asyncio
@@ -224,12 +236,16 @@ class TestUnlinkOwnIdentity:
         assert result == {"detail": "Identity unlinked."}
         assert organizer.session_token_version == 2
         set_cookie = response.headers["set-cookie"]
-        assert_hardened_cookie(set_cookie, name="organizer_session", path="/api/organizer")
+        assert_hardened_cookie(
+            set_cookie, name="organizer_session", path="/api/organizer"
+        )
         cookie_value = set_cookie.split("organizer_session=", 1)[1].split(";", 1)[0]
         assert verify_organizer_session_token(cookie_value) == (5, 2)
 
     @pytest.mark.asyncio
-    async def test_no_linked_identity_raises_404(self, mock_db, make_request, make_organizer):
+    async def test_no_linked_identity_raises_404(
+        self, mock_db, make_request, make_organizer
+    ):
         from fastapi import HTTPException, Response
 
         from app.routers.organizer_profile import unlink_own_identity
@@ -242,7 +258,9 @@ class TestUnlinkOwnIdentity:
         with pytest.raises(HTTPException) as exc_info:
             await unlink_own_identity(
                 "google",
-                make_request(method="DELETE", path="/organizer/profile/identities/google"),
+                make_request(
+                    method="DELETE", path="/organizer/profile/identities/google"
+                ),
                 Response(),
                 organizer,
                 mock_db,
@@ -251,7 +269,9 @@ class TestUnlinkOwnIdentity:
         mock_db.commit.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_scoped_to_calling_organizer_only(self, mock_db, make_request, make_organizer):
+    async def test_scoped_to_calling_organizer_only(
+        self, mock_db, make_request, make_organizer
+    ):
         """The DELETE query filters on organizer_id == current_organizer.id —
         this asserts that predicate is actually present, not just trusted."""
         from fastapi import Response

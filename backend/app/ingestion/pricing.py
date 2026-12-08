@@ -27,6 +27,7 @@ from app.constants.ingestion import (
 )
 from app.constants.llm import PRICE_CONTEXT_INPUT_MAX_CHARS, PRICE_CONTEXT_MAX_CHARS
 
+
 def normalize_currency(raw: Any, has_price: bool) -> str | None:
     """Coerce a raw currency value; fall back to DEFAULT_CURRENCY only when a price exists.
 
@@ -90,9 +91,8 @@ def parse_price_from_string(
     if not value:
         return (None, None, None, False)
     text = value.strip()
-    has_free = (
-        text.lower() == PRICE_FROM_STRING_FREE_TOKEN
-        or text.lower().endswith(PRICE_FROM_STRING_FREE_SUFFIX)
+    has_free = text.lower() == PRICE_FROM_STRING_FREE_TOKEN or text.lower().endswith(
+        PRICE_FROM_STRING_FREE_SUFFIX
     )
     m = _PRICE_FROM_STRING_RE.search(text)
     if not m:
@@ -110,7 +110,9 @@ _CURRENCY_AMOUNT_RE = re.compile(CURRENCY_AMOUNT_RE, re.IGNORECASE)
 
 _PRICE_FEE_CLAUSE_RE = re.compile(
     PRICE_FEE_CLAUSE_RE.format(
-        keywords="|".join(re.escape(kw) for kw in sorted(PRICE_FEE_KEYWORDS, key=len, reverse=True))
+        keywords="|".join(
+            re.escape(kw) for kw in sorted(PRICE_FEE_KEYWORDS, key=len, reverse=True)
+        )
     ),
     re.IGNORECASE,
 )

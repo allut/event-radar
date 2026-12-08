@@ -28,7 +28,11 @@ def test_docstring_revises_matches_down_revision() -> None:
         assert match, f"{rev.revision}: docstring has no 'Revises:' line"
         documented = match.group(1).strip()
         actual = rev.down_revision or ""
-        assert not isinstance(actual, tuple), f"{rev.revision}: merge revision, check by hand"
+        assert not isinstance(actual, tuple), (
+            f"{rev.revision}: merge revision, check by hand"
+        )
         if documented != actual:
-            mismatches.append(f"{rev.revision}: docstring '{documented}' vs down_revision '{actual}'")
+            mismatches.append(
+                f"{rev.revision}: docstring '{documented}' vs down_revision '{actual}'"
+            )
     assert not mismatches, "\n".join(mismatches)

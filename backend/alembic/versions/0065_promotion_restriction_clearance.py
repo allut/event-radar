@@ -15,9 +15,17 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("promotions", sa.Column("restriction_cleared", sa.String(length=16), nullable=True))
-    op.add_column("promotions", sa.Column("restriction_clearance_by", sa.String(length=16), nullable=True))
-    op.add_column("promotions", sa.Column("restriction_clearance_note", sa.Text(), nullable=True))
+    op.add_column(
+        "promotions",
+        sa.Column("restriction_cleared", sa.String(length=16), nullable=True),
+    )
+    op.add_column(
+        "promotions",
+        sa.Column("restriction_clearance_by", sa.String(length=16), nullable=True),
+    )
+    op.add_column(
+        "promotions", sa.Column("restriction_clearance_note", sa.Text(), nullable=True)
+    )
     op.add_column(
         "promotions",
         sa.Column("restriction_cleared_at", sa.DateTime(timezone=True), nullable=True),

@@ -47,9 +47,10 @@ async def send_restriction_flagged_notice(
             "subject": PROMOTION_RESTRICTION_NOTIFY_SUBJECT.format(
                 restriction=restriction, title=title
             ),
-            "html": PROMOTION_RESTRICTION_NOTIFY_HTML.format(
-                **{**fields, "title": html.escape(title)}
-            ),
+            "html": PROMOTION_RESTRICTION_NOTIFY_HTML.format(**{
+                **fields,
+                "title": html.escape(title),
+            }),
             "text": PROMOTION_RESTRICTION_NOTIFY_TEXT.format(**fields),
         },
         http_client=http_client,
@@ -84,10 +85,16 @@ async def send_request_notice(
     )
 
 
-async def send_payment_notice(headline: str, detail: str, promotion_id: int | None) -> None:
+async def send_payment_notice(
+    headline: str, detail: str, promotion_id: int | None
+) -> None:
     """Admin notice for a paid checkout, a refunded late payment or a dispute.
     `promotion_id` is None when a dispute matches no Promotion."""
-    path = f"{ADMIN_PROMOTIONS_PATH}/{promotion_id}" if promotion_id is not None else ADMIN_PROMOTIONS_PATH
+    path = (
+        f"{ADMIN_PROMOTIONS_PATH}/{promotion_id}"
+        if promotion_id is not None
+        else ADMIN_PROMOTIONS_PATH
+    )
     href = f"{settings.FRONTEND_URL}{path}"
     await send_resend_email(
         {
@@ -96,7 +103,9 @@ async def send_payment_notice(headline: str, detail: str, promotion_id: int | No
             "html": PROMOTION_PAYMENT_NOTIFY_HTML.format(
                 headline=html.escape(headline), detail=html.escape(detail), href=href
             ),
-            "text": PROMOTION_PAYMENT_NOTIFY_TEXT.format(headline=headline, detail=detail, href=href),
+            "text": PROMOTION_PAYMENT_NOTIFY_TEXT.format(
+                headline=headline, detail=detail, href=href
+            ),
         },
         log_label="promotion payment notice",
         log_ref=f"promotion_id={promotion_id}",

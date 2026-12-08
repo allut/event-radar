@@ -9,7 +9,9 @@ import pytest
 from fastapi import HTTPException
 
 
-def _make_source(event_id: int = 42, source_id: int = 1, publisher_id: int | None = 99) -> MagicMock:
+def _make_source(
+    event_id: int = 42, source_id: int = 1, publisher_id: int | None = 99
+) -> MagicMock:
     es = MagicMock()
     es.id = source_id
     es.event_id = event_id
@@ -19,7 +21,9 @@ def _make_source(event_id: int = 42, source_id: int = 1, publisher_id: int | Non
 
 class TestSearchClaimableEvents(object):
     @pytest.mark.asyncio
-    async def test_query_too_short_rejected(self, mock_db, make_request, make_organizer):
+    async def test_query_too_short_rejected(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_claim_search import search_claimable_events
 
         with pytest.raises(HTTPException) as exc:
@@ -33,7 +37,9 @@ class TestSearchClaimableEvents(object):
         assert exc.value.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
 
     @pytest.mark.asyncio
-    async def test_publisher_claimed_events_excluded_in_sql(self, mock_db, make_event, make_request, make_organizer):
+    async def test_publisher_claimed_events_excluded_in_sql(
+        self, mock_db, make_event, make_request, make_organizer
+    ):
         """An event whose Publisher already has an *approved* claim (#441)
         is excluded by the candidate query itself (NOT EXISTS), so the
         LIMIT window is never spent on already-claimed rows."""
@@ -56,7 +62,10 @@ class TestSearchClaimableEvents(object):
         from sqlalchemy.dialects import postgresql
 
         compiled = str(
-            mock_db.execute.call_args_list[0].args[0].compile(dialect=postgresql.dialect())
+            mock_db.execute
+            .call_args_list[0]
+            .args[0]
+            .compile(dialect=postgresql.dialect())
         )
         assert "NOT (EXISTS" in compiled
         assert "claims.publisher_id = event_sources.publisher_id" in compiled
@@ -67,7 +76,9 @@ class TestSearchClaimableEvents(object):
         assert "claims.status" in compiled
 
     @pytest.mark.asyncio
-    async def test_excludes_series_claimed_event(self, mock_db, make_event, make_request, make_organizer):
+    async def test_excludes_series_claimed_event(
+        self, mock_db, make_event, make_request, make_organizer
+    ):
         """A publisher-less event whose Series key has an approved claim is
         filtered in Python (the key uses the resolved venue name)."""
         from app.claims.lifecycle import resolve_claim_target
@@ -77,10 +88,15 @@ class TestSearchClaimableEvents(object):
         claimed_event.sources = [_make_source(event_id=1, publisher_id=None)]
         open_event = make_event(event_id=2, title="Jazz Brunch")
         open_event.sources = [_make_source(event_id=2, publisher_id=None)]
-        key = resolve_claim_target(claimed_event, claimed_event.sources[0]).event_series_key
+        key = resolve_claim_target(
+            claimed_event, claimed_event.sources[0]
+        ).event_series_key
 
         candidates_result = MagicMock()
-        candidates_result.scalars.return_value.all.return_value = [claimed_event, open_event]
+        candidates_result.scalars.return_value.all.return_value = [
+            claimed_event,
+            open_event,
+        ]
         claim_keys_result = MagicMock()
         claim_keys_result.all.return_value = [MagicMock(event_series_key=key)]
         mock_db.execute.side_effect = [candidates_result, claim_keys_result]
@@ -96,7 +112,9 @@ class TestSearchClaimableEvents(object):
         assert [e["id"] for e in result["events"]] == [2]
 
     @pytest.mark.asyncio
-    async def test_includes_pending_only_claim_event(self, mock_db, make_event, make_request, make_organizer):
+    async def test_includes_pending_only_claim_event(
+        self, mock_db, make_event, make_request, make_organizer
+    ):
         """(#441) A Publisher target with only a *pending* claim must still
         surface in search — a rival claimant needs a product path to start
         proving ownership."""
@@ -124,7 +142,9 @@ class TestSearchClaimableEvents(object):
         assert [e["id"] for e in result["events"]] == [1]
 
     @pytest.mark.asyncio
-    async def test_event_with_no_source_excluded(self, mock_db, make_event, make_request, make_organizer):
+    async def test_event_with_no_source_excluded(
+        self, mock_db, make_event, make_request, make_organizer
+    ):
         """An organizer's own direct submission (no EventSource at all) has
         nothing to claim against and must not appear."""
         from app.routers.organizer_claim_search import search_claimable_events
@@ -179,7 +199,9 @@ class TestSearchClaimableEvents(object):
 
 class TestSuggestedClaimableEvents:
     @pytest.mark.asyncio
-    async def test_free_email_domain_returns_no_suggestions(self, mock_db, make_request, make_organizer):
+    async def test_free_email_domain_returns_no_suggestions(
+        self, mock_db, make_request, make_organizer
+    ):
         from app.routers.organizer_claim_search import suggested_claimable_events
 
         organizer = make_organizer()
@@ -196,7 +218,9 @@ class TestSuggestedClaimableEvents:
         mock_db.execute.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_matches_event_url_domain(self, mock_db, make_event, make_request, make_organizer):
+    async def test_matches_event_url_domain(
+        self, mock_db, make_event, make_request, make_organizer
+    ):
         from app.routers.organizer_claim_search import suggested_claimable_events
 
         organizer = make_organizer()

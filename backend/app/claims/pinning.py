@@ -58,7 +58,11 @@ async def claim_event_for_id(
             )
         )
     representative = await representative_event_for_claim(db, claim)
-    if event_id is not None and representative is not None and representative.id != event_id:
+    if (
+        event_id is not None
+        and representative is not None
+        and representative.id != event_id
+    ):
         # Series claim: the path/body id must name the one resolved event —
         # never silently edit a different row than the caller addressed.
         return None
@@ -78,7 +82,9 @@ def series_claim_event_filter() -> ColumnElement[bool]:
     )
 
 
-async def representative_event_for_claim(db: AsyncSession, claim: Claim) -> Event | None:
+async def representative_event_for_claim(
+    db: AsyncSession, claim: Claim
+) -> Event | None:
     """The single Event row this claim's edits land on. A Publisher claim
     reuses the same "freshest traced-back listing" lookup recheck_claim
     already relies on. A Series claim has no FK to walk (Claim carries only
@@ -123,7 +129,9 @@ async def bulk_resolve_series_events(
             .order_by(Event.series_key, Event.starts_at, Event.id)
         )
     ).all()
-    return {event.series_key: event for event in candidates if event.series_key is not None}
+    return {
+        event.series_key: event for event in candidates if event.series_key is not None
+    }
 
 
 async def clear_claim_pins(db: AsyncSession, claim: Claim) -> list[int]:
@@ -164,12 +172,14 @@ async def clear_claim_pins(db: AsyncSession, claim: Claim) -> list[int]:
             ).all()
         )
     if event_ids:
-        await db.execute(update(Event).where(Event.id.in_(event_ids)).values(pinned_fields=[]))
+        await db.execute(
+            update(Event).where(Event.id.in_(event_ids)).values(pinned_fields=[])
+        )
     return event_ids
 
 
 def pin_key(field: str, locale: str | None = None) -> str:
-    """"<field>" or "<field>:<locale>" — the entry format Event.pinned_fields
+    """ "<field>" or "<field>:<locale>" — the entry format Event.pinned_fields
     stores (events.py docstring)."""
     return f"{field}:{locale}" if locale else field
 
@@ -236,7 +246,8 @@ def scaled_claim_edit_cap(covered_event_count: int) -> int:
     extra_events = max(0, covered_event_count - 1)
     return min(
         ORGANIZER_CLAIM_EDIT_CAP_CEILING,
-        ORGANIZER_DAILY_CLAIM_EDIT_CAP + extra_events * ORGANIZER_CLAIM_EDIT_CAP_PER_EVENT,
+        ORGANIZER_DAILY_CLAIM_EDIT_CAP
+        + extra_events * ORGANIZER_CLAIM_EDIT_CAP_PER_EVENT,
     )
 
 
@@ -248,7 +259,9 @@ class FreshPrice:
     has_free_tier: bool
 
 
-async def fetch_fresh_price(client: httpx.AsyncClient, event: Event) -> FreshPrice | None:
+async def fetch_fresh_price(
+    client: httpx.AsyncClient, event: Event
+) -> FreshPrice | None:
     """Re-fetch `event.url`'s detail page and read its schema.org offers —
     the same JSON-LD parse refetch_event_details() uses, but read-only (no
     row mutation): the claim-editing surface only ever writes price fields
@@ -266,12 +279,24 @@ async def fetch_fresh_price(client: httpx.AsyncClient, event: Event) -> FreshPri
         return None
     soup = BeautifulSoup(response.text, HTML_PARSER)
     jsonld_items = parse_jsonld_event_items(soup)
-    price_min, price_max, currency, has_free_tier = offers_from_jsonld_items(jsonld_items)
-    if price_min is None and price_max is None and currency is None and not has_free_tier:
+    price_min, price_max, currency, has_free_tier = offers_from_jsonld_items(
+        jsonld_items
+    )
+    if (
+        price_min is None
+        and price_max is None
+        and currency is None
+        and not has_free_tier
+    ):
         fallback = PRICE_FALLBACK_EXTRACTORS.get(normalized_hostname(event.url))
         if fallback is not None:
             price_min, price_max, currency, has_free_tier = fallback(soup)
-    if price_min is None and price_max is None and currency is None and not has_free_tier:
+    if (
+        price_min is None
+        and price_max is None
+        and currency is None
+        and not has_free_tier
+    ):
         return None
     return FreshPrice(price_min, price_max, currency, has_free_tier)
 

@@ -144,7 +144,9 @@ async def load_dedup_candidate_events(
     quality-rank tie-break) is fetched separately by ``load_description_lengths``
     — a `func.length()` projection, not the TEXT itself (Big-O audit M3).
     """
-    lookahead_cutoff = datetime.now(tz=TALLINN_TZ) + timedelta(days=DEDUP_LOOKAHEAD_DAYS)
+    lookahead_cutoff = datetime.now(tz=TALLINN_TZ) + timedelta(
+        days=DEDUP_LOOKAHEAD_DAYS
+    )
     rows = await db.scalars(
         select(Event)
         .where(Event.status != EVENT_STATUS_CANCELLED)
@@ -283,7 +285,9 @@ async def run_dedup_pass(db: AsyncSession) -> dict:
         claimed_event_ids=frozenset(claims_by_event_id),
     )
 
-    dormant_ids, reactivate_ids = resolve_claim_dormancy(assignments, claims_by_event_id)
+    dormant_ids, reactivate_ids = resolve_claim_dormancy(
+        assignments, claims_by_event_id
+    )
     await apply_claim_dormancy(db, dormant_ids, reactivate_ids)
 
     updated = await bulk_assign_dedup_groups(db, events, assignments)

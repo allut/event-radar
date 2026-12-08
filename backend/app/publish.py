@@ -139,9 +139,7 @@ async def publish_pending(
         EventClassification.quality_score >= PUBLISH_MIN_QUALITY_SCORE
     )
     # FAQ #first-event-not-live describes this behaviour — update the copy (all locales) if it changes
-    unverified_organizer_ids = select(Organizer.id).where(
-        Organizer.verified == false()
-    )
+    unverified_organizer_ids = select(Organizer.id).where(Organizer.verified == false())
     # NULL-safe: a non-organizer event's submitted_by_organizer_id is NULL, and
     # "NULL NOT IN (...)" evaluates to SQL NULL (not TRUE) regardless of the
     # subquery's contents, which would silently exclude every non-organizer
@@ -197,9 +195,7 @@ async def publish_pending(
             func.sum(case((Event.is_out_of_area == true(), 1), else_=0)).label(
                 "fail_out_of_area"
             ),
-            func.sum(case((event_ended_filter(now), 1), else_=0)).label(
-                "fail_ended"
-            ),
+            func.sum(case((event_ended_filter(now), 1), else_=0)).label("fail_ended"),
             func.sum(
                 case(
                     (
@@ -226,19 +222,17 @@ async def publish_pending(
         )
     )
     reject_row = (await db.execute(reject_stmt)).one()
-    summary.update(
-        {
-            "unpublished": reject_row.unpublished or 0,
-            "fail_quality": reject_row.fail_quality or 0,
-            "fail_explicit": reject_row.fail_explicit or 0,
-            "fail_non_event": reject_row.fail_non_event or 0,
-            "fail_out_of_area": reject_row.fail_out_of_area or 0,
-            "fail_unverified_organizer": reject_row.fail_unverified_organizer or 0,
-            "fail_ended": reject_row.fail_ended or 0,
-            "fail_no_title": reject_row.fail_no_title or 0,
-            "fail_coords_bbox": reject_row.fail_coords_bbox or 0,
-        }
-    )
+    summary.update({
+        "unpublished": reject_row.unpublished or 0,
+        "fail_quality": reject_row.fail_quality or 0,
+        "fail_explicit": reject_row.fail_explicit or 0,
+        "fail_non_event": reject_row.fail_non_event or 0,
+        "fail_out_of_area": reject_row.fail_out_of_area or 0,
+        "fail_unverified_organizer": reject_row.fail_unverified_organizer or 0,
+        "fail_ended": reject_row.fail_ended or 0,
+        "fail_no_title": reject_row.fail_no_title or 0,
+        "fail_coords_bbox": reject_row.fail_coords_bbox or 0,
+    })
     if event_ids is None:
         await _stamp_missing_fienta_publishers(db, now)
     return summary

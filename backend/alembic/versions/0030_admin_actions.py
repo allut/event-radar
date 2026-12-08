@@ -30,9 +30,7 @@ def upgrade() -> None:
             server_default=sa.func.now(),
         ),
     )
-    op.create_index(
-        "ix_admin_actions_created_at", "admin_actions", ["created_at"]
-    )
+    op.create_index("ix_admin_actions_created_at", "admin_actions", ["created_at"])
 
 
 def downgrade() -> None:

@@ -43,13 +43,11 @@ async def _reports(db: AsyncSession, since: datetime) -> dict[str, dict[str, int
     days of its window, up to the early end), plus Promotions the report
     takedown ended. Both periods in one statement."""
     report_day = cast(func.timezone(TALLINN_TZ.key, EventReport.created_at), Date)
-    on_promoted = (
-        and_(
-            Promotion.status.in_((PROMOTION_STATUS_PAID, PROMOTION_STATUS_ENDED_EARLY)),
-            report_day >= Promotion.start_date,
-            report_day <= Promotion.end_date,
-            or_(Promotion.ended_at.is_(None), EventReport.created_at <= Promotion.ended_at),
-        )
+    on_promoted = and_(
+        Promotion.status.in_((PROMOTION_STATUS_PAID, PROMOTION_STATUS_ENDED_EARLY)),
+        report_day >= Promotion.start_date,
+        report_day <= Promotion.end_date,
+        or_(Promotion.ended_at.is_(None), EventReport.created_at <= Promotion.ended_at),
     )
     reports = (
         await db.execute(
@@ -103,7 +101,10 @@ async def _consent(db: AsyncSession, since: datetime) -> dict[str, dict[str, Any
         )
     ).all()
     out: dict[str, dict[str, Any]] = {}
-    for column, period in ((2, PROMOTION_TRUST_PERIOD_LAUNCH), (3, PROMOTION_TRUST_PERIOD_ROLLING)):
+    for column, period in (
+        (2, PROMOTION_TRUST_PERIOD_LAUNCH),
+        (3, PROMOTION_TRUST_PERIOD_ROLLING),
+    ):
         by_source = dict.fromkeys(sorted(VALID_CONSENT_SOURCES), 0)
         granted = 0
         for row in rows:
@@ -138,19 +139,33 @@ async def _delivery(db: AsyncSession, window_start: date) -> dict[str, dict[str,
                 *(func.coalesce(func.sum(c), 0) for c in columns),
                 *(
                     func.coalesce(
-                        func.sum(case((PromotionDailyStat.day >= window_start, c), else_=0)), 0
+                        func.sum(
+                            case((PromotionDailyStat.day >= window_start, c), else_=0)
+                        ),
+                        0,
                     )
                     for c in columns
                 ),
             )
         )
     ).one()
-    keys = ("explore_served", "daily5_placed", "digest_sent", "web_opens", "slot_dislikes")
+    keys = (
+        "explore_served",
+        "daily5_placed",
+        "digest_sent",
+        "web_opens",
+        "slot_dislikes",
+    )
     out: dict[str, dict[str, Any]] = {}
-    for offset, period in ((0, PROMOTION_TRUST_PERIOD_LAUNCH), (len(keys), PROMOTION_TRUST_PERIOD_ROLLING)):
+    for offset, period in (
+        (0, PROMOTION_TRUST_PERIOD_LAUNCH),
+        (len(keys), PROMOTION_TRUST_PERIOD_ROLLING),
+    ):
         values = {k: int(row[offset + i]) for i, k in enumerate(keys)}
         out[period] = {
-            "slots_served": values["explore_served"] + values["daily5_placed"] + values["digest_sent"],
+            "slots_served": values["explore_served"]
+            + values["daily5_placed"]
+            + values["digest_sent"],
             "slots_served_by_surface": {
                 "explore": values["explore_served"],
                 "daily5": values["daily5_placed"],
@@ -170,7 +185,9 @@ async def _complaints(
     is_complaint = AdminAction.action == ADMIN_ACTION_PROMOTION_COMPLAINT
     total, rolling = (
         await db.execute(
-            select(func.count(), _count_in(since, AdminAction.created_at)).where(is_complaint)
+            select(func.count(), _count_in(since, AdminAction.created_at)).where(
+                is_complaint
+            )
         )
     ).one()
     recent = (
@@ -217,7 +234,10 @@ async def trust_panel(db: AsyncSession, now: datetime) -> dict[str, Any]:
                     Promotion.end_date >= today,
                 )
                 .scalar_subquery(),
-                select(func.count()).select_from(User).where(User.email_ad_consent.is_(True)).scalar_subquery(),
+                select(func.count())
+                .select_from(User)
+                .where(User.email_ad_consent.is_(True))
+                .scalar_subquery(),
             )
         )
     ).one()
@@ -233,7 +253,10 @@ async def trust_panel(db: AsyncSession, now: datetime) -> dict[str, Any]:
                 **delivery[period],
                 "complaints": complaint_counts[period],
             }
-            for period in (PROMOTION_TRUST_PERIOD_ROLLING, PROMOTION_TRUST_PERIOD_LAUNCH)
+            for period in (
+                PROMOTION_TRUST_PERIOD_ROLLING,
+                PROMOTION_TRUST_PERIOD_LAUNCH,
+            )
         },
         "recent_complaints": recent,
     }

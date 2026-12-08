@@ -22,7 +22,9 @@ from tests.promotions.conftest import NOW, at_tallinn, d
 LATER = at_tallinn(2090, 1, 5, 12)
 
 
-async def make_request(db, make, org=None, start=10, end=14, ev=None, **ev_kw) -> PromotionRequest:
+async def make_request(
+    db, make, org=None, start=10, end=14, ev=None, **ev_kw
+) -> PromotionRequest:
     org = org or await make.organizer()
     ev = ev or await make.event(submitted_by=org, **ev_kw)
     return await create_request(
@@ -68,7 +70,9 @@ def declined_mail(monkeypatch) -> list[tuple]:
 
 
 @pytest.mark.asyncio
-async def test_queue_lists_pending_with_count_reason_and_restriction(client, db, make) -> None:
+async def test_queue_lists_pending_with_count_reason_and_restriction(
+    client, db, make
+) -> None:
     ok = await make_request(db, make, promotion_restriction="alcohol")
     owner_lost = await make_request(db, make)
     ev = await db.get(Event, owner_lost.event_id)
@@ -93,14 +97,20 @@ async def test_queue_lists_pending_with_count_reason_and_restriction(client, db,
 async def test_queue_flags_requests_whose_dates_are_sold_out(client, db, make) -> None:
     for _ in range(PROMOTION_LIVE_CAP):
         other = await make.event(submitted_by=await make.organizer())
-        await grant_promotion(db, other, GrantRequest(d(10), d(14), "X OÜ", "12345678"), NOW)
+        await grant_promotion(
+            db, other, GrantRequest(d(10), d(14), "X OÜ", "12345678"), NOW
+        )
     asked = await make_request(db, make, start=20, end=24)
     # Fill the days after the request was made.
     for _ in range(PROMOTION_LIVE_CAP):
         other = await make.event(submitted_by=await make.organizer())
-        await grant_promotion(db, other, GrantRequest(d(20), d(24), "X OÜ", "12345678"), NOW)
+        await grant_promotion(
+            db, other, GrantRequest(d(20), d(24), "X OÜ", "12345678"), NOW
+        )
     data = (await client.get("/admin/promotion-requests")).json()
-    assert {r["id"]: r["not_eligible_reason"] for r in data["requests"]}[asked.id] == "cap_exceeded"
+    assert {r["id"]: r["not_eligible_reason"] for r in data["requests"]}[
+        asked.id
+    ] == "cap_exceeded"
 
 
 @pytest.mark.asyncio
@@ -117,7 +127,9 @@ async def test_queue_reasons_cost_a_fixed_number_of_queries(db, make) -> None:
 
     clash = await make_request(db, make, start=10, end=14)
     clash_event = await db.get(Event, clash.event_id)
-    await grant_promotion(db, clash_event, GrantRequest(d(12), d(16), "X OÜ", "12345678"), NOW)
+    await grant_promotion(
+        db, clash_event, GrantRequest(d(12), d(16), "X OÜ", "12345678"), NOW
+    )
     await make_request(db, make, start=20, end=24)
     few, reasons = await queue_statements()
     for _ in range(4):
@@ -130,7 +142,9 @@ async def test_queue_reasons_cost_a_fixed_number_of_queries(db, make) -> None:
 
 
 @pytest.mark.asyncio
-async def test_grant_creates_promotion_marks_granted_and_audits(client, db, make) -> None:
+async def test_grant_creates_promotion_marks_granted_and_audits(
+    client, db, make
+) -> None:
     req = await make_request(db, make)
     resp = await client.post(
         f"/admin/promotion-requests/{req.id}/grant",
@@ -149,7 +163,9 @@ async def test_grant_creates_promotion_marks_granted_and_audits(client, db, make
     assert promotion.source_request_id == req.id
     rows = (
         await db.scalars(
-            select(AdminAction).where(AdminAction.action == ADMIN_ACTION_PROMOTION_REQUEST_GRANT)
+            select(AdminAction).where(
+                AdminAction.action == ADMIN_ACTION_PROMOTION_REQUEST_GRANT
+            )
         )
     ).all()
     mine = [r for r in rows if r.target == str(req.id)]
@@ -158,19 +174,28 @@ async def test_grant_creates_promotion_marks_granted_and_audits(client, db, make
 
 
 @pytest.mark.asyncio
-async def test_refused_grant_leaves_request_pending_and_writes_nothing(client, db, make) -> None:
+async def test_refused_grant_leaves_request_pending_and_writes_nothing(
+    client, db, make
+) -> None:
     req = await make_request(db, make)
     await db.commit()
     resp = await client.post(
-        f"/admin/promotion-requests/{req.id}/grant", json=grant_body(1, 2)  # too short, too early
+        f"/admin/promotion-requests/{req.id}/grant",
+        json=grant_body(1, 2),  # too short, too early
     )
     assert resp.status_code == 422
     await db.refresh(req)
     assert req.status == "pending"
-    assert (await db.scalars(select(Promotion).where(Promotion.event_id == req.event_id))).all() == []
+    assert (
+        await db.scalars(select(Promotion).where(Promotion.event_id == req.event_id))
+    ).all() == []
     assert not [
         r
-        for r in (await db.scalars(select(AdminAction).where(AdminAction.target == str(req.id)))).all()
+        for r in (
+            await db.scalars(
+                select(AdminAction).where(AdminAction.target == str(req.id))
+            )
+        ).all()
     ]
 
 
@@ -179,10 +204,16 @@ async def test_grant_refused_when_not_pending_or_unknown(client, db, make) -> No
     req = await make_request(db, make)
     req.status = "declined"
     await db.commit()
-    resp = await client.post(f"/admin/promotion-requests/{req.id}/grant", json=grant_body())
+    resp = await client.post(
+        f"/admin/promotion-requests/{req.id}/grant", json=grant_body()
+    )
     assert resp.status_code == 409
     assert resp.json()["detail"]["code"] == "request_not_pending"
-    assert (await client.post("/admin/promotion-requests/999999999/grant", json=grant_body())).status_code == 404
+    assert (
+        await client.post(
+            "/admin/promotion-requests/999999999/grant", json=grant_body()
+        )
+    ).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -193,7 +224,9 @@ async def test_decline_needs_reason_emails_organizer_and_audits(
     org.locale = "ru"
     req = await make_request(db, make, org=org)
     await db.commit()
-    blank = await client.post(f"/admin/promotion-requests/{req.id}/decline", json={"reason": "  "})
+    blank = await client.post(
+        f"/admin/promotion-requests/{req.id}/decline", json={"reason": "  "}
+    )
     assert blank.status_code == 422
     assert blank.json()["detail"]["code"] == "reason_required"
     await db.refresh(req)
@@ -201,7 +234,8 @@ async def test_decline_needs_reason_emails_organizer_and_audits(
     assert declined_mail == []
 
     resp = await client.post(
-        f"/admin/promotion-requests/{req.id}/decline", json={"reason": "Not a registered business"}
+        f"/admin/promotion-requests/{req.id}/decline",
+        json={"reason": "Not a registered business"},
     )
     assert resp.status_code == 200, resp.text
     await db.refresh(req)
@@ -210,7 +244,9 @@ async def test_decline_needs_reason_emails_organizer_and_audits(
     assert declined_mail == [(org.email, "Not a registered business", "ru")]
     rows = (
         await db.scalars(
-            select(AdminAction).where(AdminAction.action == ADMIN_ACTION_PROMOTION_REQUEST_DECLINE)
+            select(AdminAction).where(
+                AdminAction.action == ADMIN_ACTION_PROMOTION_REQUEST_DECLINE
+            )
         )
     ).all()
     assert [r.result["reason"] for r in rows if r.target == str(req.id)] == [
@@ -251,7 +287,9 @@ async def test_request_expires_at_its_start_date_not_before(db, make) -> None:
 
 
 @pytest.mark.asyncio
-async def test_request_stays_pending_through_dormant_claim_and_shrunk_event(db, make) -> None:
+async def test_request_stays_pending_through_dormant_claim_and_shrunk_event(
+    db, make
+) -> None:
     org = await make.organizer()
     ev = await make.event()
     claim = await make.publisher_claim(ev, org)
@@ -279,7 +317,9 @@ async def test_expiry_sends_no_email(db, make, monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_grant_takes_the_cap_lock_before_the_request_row_lock(db, make, monkeypatch) -> None:
+async def test_grant_takes_the_cap_lock_before_the_request_row_lock(
+    db, make, monkeypatch
+) -> None:
     """The sweep locks the cap, then pending request rows; a grant that locked
     the row first could deadlock against it. Pin the documented order."""
     from app.promotions import requests as requests_module
@@ -299,5 +339,7 @@ async def test_grant_takes_the_cap_lock_before_the_request_row_lock(db, make, mo
     monkeypatch.setattr(requests_module, "lock_cap", lock_cap_spy)
     monkeypatch.setattr(requests_module, "_load_locked", load_spy)
     request = await make_request(db, make)
-    await grant_request(db, request.id, GrantRequest(d(10), d(14), "Acme OÜ", "90000009"), NOW)
+    await grant_request(
+        db, request.id, GrantRequest(d(10), d(14), "Acme OÜ", "90000009"), NOW
+    )
     assert order[:2] == ["cap", "row"]

@@ -32,7 +32,9 @@ async def test_success_posts_expected_content(patch_client, monkeypatch, make_ev
     monkeypatch.setattr(
         report_reporter.settings, "CONTACT_TO_ADDRESS", "owner@radar.example"
     )
-    monkeypatch.setattr(report_reporter.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        report_reporter.settings, "FRONTEND_URL", "https://radar.example"
+    )
 
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)
@@ -65,7 +67,9 @@ async def test_success_posts_expected_content(patch_client, monkeypatch, make_ev
 @pytest.mark.asyncio
 async def test_blank_note_uses_fallback(patch_client, monkeypatch, make_event):
     monkeypatch.setattr(report_reporter.settings, "RESEND_API_KEY", "re_key")
-    monkeypatch.setattr(report_reporter.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        report_reporter.settings, "FRONTEND_URL", "https://radar.example"
+    )
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)
 
@@ -80,7 +84,9 @@ async def test_blank_note_uses_fallback(patch_client, monkeypatch, make_event):
 
 @pytest.mark.asyncio
 async def test_renders_per_locale(monkeypatch, make_event):
-    monkeypatch.setattr(report_reporter.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        report_reporter.settings, "FRONTEND_URL", "https://radar.example"
+    )
     event = make_event(10, title="Concert")
 
     et_html = report_reporter.build_report_outcome_html(event, "Fine.", "et")
@@ -121,7 +127,9 @@ async def test_non_2xx_logs_error(patch_client, monkeypatch, caplog, make_event)
     ("locale", "prefix"), [("et", ""), ("en", "/en"), ("ru", "/ru")]
 )
 def test_event_link_carries_locale_prefix(monkeypatch, make_event, locale, prefix):
-    monkeypatch.setattr(report_reporter.settings, "FRONTEND_URL", "https://radar.example")
+    monkeypatch.setattr(
+        report_reporter.settings, "FRONTEND_URL", "https://radar.example"
+    )
     event = make_event(42, title="Concert")
 
     html = report_reporter.build_report_outcome_html(event, "Fine.", locale)

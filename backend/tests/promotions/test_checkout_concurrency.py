@@ -45,7 +45,10 @@ async def test_two_simultaneous_checkouts_for_the_last_cap_day_leave_exactly_one
                 created_orgs.append(org.id)
                 created_events.append(ev.id)
                 await grant_promotion(
-                    setup, ev, GrantRequest(window[0], window[1], "Acme OÜ", "12345678"), NOW
+                    setup,
+                    ev,
+                    GrantRequest(window[0], window[1], "Acme OÜ", "12345678"),
+                    NOW,
                 )
             racers: list[tuple[int, int]] = []
             for _ in range(2):
@@ -88,7 +91,9 @@ async def test_two_simultaneous_checkouts_for_the_last_cap_day_leave_exactly_one
         assert len(gateway.sessions) == 1  # the loser never reached Stripe
         async with sessionmaker_for() as check:
             held = await check.scalar(
-                select(func.count()).select_from(Promotion).where(
+                select(func.count())
+                .select_from(Promotion)
+                .where(
                     Promotion.event_id.in_(created_events),
                     Promotion.start_date <= window[1],
                     Promotion.end_date >= window[0],
@@ -97,7 +102,11 @@ async def test_two_simultaneous_checkouts_for_the_last_cap_day_leave_exactly_one
         assert held == PROMOTION_LIVE_CAP
     finally:
         async with sessionmaker_for() as cleanup:
-            await cleanup.execute(delete(Promotion).where(Promotion.event_id.in_(created_events)))
+            await cleanup.execute(
+                delete(Promotion).where(Promotion.event_id.in_(created_events))
+            )
             await cleanup.execute(delete(Event).where(Event.id.in_(created_events)))
-            await cleanup.execute(delete(Organizer).where(Organizer.id.in_(created_orgs)))
+            await cleanup.execute(
+                delete(Organizer).where(Organizer.id.in_(created_orgs))
+            )
             await cleanup.commit()

@@ -73,10 +73,14 @@ def main() -> int:
     head_ref = sys.argv[2] if len(sys.argv) == 3 else "HEAD"
     base = test_names(sys.argv[1])
     head = test_names(head_ref)
-    lost = {name: count - head[name] for name, count in base.items() if count > head[name]}
+    lost = {
+        name: count - head[name] for name, count in base.items() if count > head[name]
+    }
     for name, count in sorted(lost.items()):
         print(f"missing x{count}: {name}")
-    print(f"{len(base)} distinct names on {sys.argv[1]}, {len(lost)} lost on {head_ref}")
+    print(
+        f"{len(base)} distinct names on {sys.argv[1]}, {len(lost)} lost on {head_ref}"
+    )
     return 1 if lost else 0
 
 

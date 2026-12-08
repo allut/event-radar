@@ -112,7 +112,9 @@ async def _invoice_info(gateway: PaymentGateway, invoice_id: str | None) -> Invo
         return await gateway.retrieve_invoice(invoice_id)
     except PaymentProviderError:
         # The payment is real; don't leave the Organizer unpaid over a missing link.
-        log.error("Stripe invoice lookup failed (invoice=%s)", invoice_id, exc_info=True)
+        log.error(
+            "Stripe invoice lookup failed (invoice=%s)", invoice_id, exc_info=True
+        )
         return InvoiceInfo(None, None)
 
 
@@ -135,7 +137,9 @@ async def _mark_paid(
     promotion.invoice_url = invoice.hosted_url
     event = await db.get(Event, promotion.event_id)
     assert event is not None
-    await take_snapshot(db, promotion, event, now, PROMOTION_SNAPSHOT_TRIGGER_CHECKOUT_PAID)
+    await take_snapshot(
+        db, promotion, event, now, PROMOTION_SNAPSHOT_TRIGGER_CHECKOUT_PAID
+    )
     record_system_action(
         db, promotion, ADMIN_ACTION_PROMOTION_SYSTEM_PAID, invoice_number=invoice.number
     )
@@ -149,7 +153,11 @@ async def _mark_paid(
     promotion_id = promotion.id
     return WebhookOutcome(
         STRIPE_WEBHOOK_STATUS_OK,
-        [lambda: send_payment_notice(PAYMENT_NOTICE_PAID_SUBJECT, detail, promotion_id)],
+        [
+            lambda: send_payment_notice(
+                PAYMENT_NOTICE_PAID_SUBJECT, detail, promotion_id
+            )
+        ],
     )
 
 
@@ -175,7 +183,9 @@ async def _refund_late_payment(
             vat_cents=vat,
             tax_rate_id=settings.STRIPE_TAX_RATE_ID,
             reason=PROMOTION_LATE_REFUND_NOTE,
-            idempotency_key=PROMOTION_LATE_REFUND_IDEMPOTENCY_KEY.format(promotion_id=promotion.id),
+            idempotency_key=PROMOTION_LATE_REFUND_IDEMPOTENCY_KEY.format(
+                promotion_id=promotion.id
+            ),
             metadata={"promotion_id": str(promotion.id)},
         )
     )
@@ -196,9 +206,13 @@ async def _refund_late_payment(
     organizer = await db.get(Organizer, promotion.organizer_id)
     event = await db.get(Event, promotion.event_id)
     promotion_id = promotion.id
-    detail = PAYMENT_NOTICE_LATE_REFUND_DETAIL.format(promotion_id=promotion_id, cents=net + vat)
+    detail = PAYMENT_NOTICE_LATE_REFUND_DETAIL.format(
+        promotion_id=promotion_id, cents=net + vat
+    )
     after: list[AfterCommit] = [
-        lambda: send_payment_notice(PAYMENT_NOTICE_LATE_REFUND_SUBJECT, detail, promotion_id)
+        lambda: send_payment_notice(
+            PAYMENT_NOTICE_LATE_REFUND_SUBJECT, detail, promotion_id
+        )
     ]
     if organizer is not None and event is not None:
         to_email, locale = organizer.email, organizer.locale
@@ -226,7 +240,9 @@ async def _on_completed(
     return WebhookOutcome(STRIPE_WEBHOOK_STATUS_IGNORED)  # already paid or ended
 
 
-async def _on_expired(db: AsyncSession, session: dict[str, Any], now: datetime) -> WebhookOutcome:
+async def _on_expired(
+    db: AsyncSession, session: dict[str, Any], now: datetime
+) -> WebhookOutcome:
     promotion = await _locked_by_session(db, str(session.get("id", "")))
     if promotion is None or promotion.status != PROMOTION_STATUS_UNPAID:
         return WebhookOutcome(STRIPE_WEBHOOK_STATUS_IGNORED)
@@ -248,7 +264,9 @@ async def _on_dispute(db: AsyncSession, dispute: dict[str, Any]) -> WebhookOutco
     promotion_id = None
     if payment_intent:
         promotion_id = await db.scalar(
-            select(Promotion.id).where(Promotion.stripe_payment_intent_id == payment_intent)
+            select(Promotion.id).where(
+                Promotion.stripe_payment_intent_id == payment_intent
+            )
         )
     match = (
         PAYMENT_NOTICE_DISPUTE_MATCHED.format(promotion_id=promotion_id)
@@ -264,7 +282,11 @@ async def _on_dispute(db: AsyncSession, dispute: dict[str, Any]) -> WebhookOutco
     )
     return WebhookOutcome(
         STRIPE_WEBHOOK_STATUS_OK,
-        [lambda: send_payment_notice(PAYMENT_NOTICE_DISPUTE_SUBJECT, detail, promotion_id)],
+        [
+            lambda: send_payment_notice(
+                PAYMENT_NOTICE_DISPUTE_SUBJECT, detail, promotion_id
+            )
+        ],
     )
 
 

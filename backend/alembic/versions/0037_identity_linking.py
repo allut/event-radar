@@ -44,9 +44,7 @@ def upgrade() -> None:
         ),
         sa.UniqueConstraint("provider", "provider_sub"),
     )
-    op.create_index(
-        "ix_user_identities_user_id", "user_identities", ["user_id"]
-    )
+    op.create_index("ix_user_identities_user_id", "user_identities", ["user_id"])
 
     op.create_table(
         "organizer_identities",
@@ -75,7 +73,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_organizer_identities_organizer_id", table_name="organizer_identities")
+    op.drop_index(
+        "ix_organizer_identities_organizer_id", table_name="organizer_identities"
+    )
     op.drop_table("organizer_identities")
 
     op.drop_index("ix_user_identities_user_id", table_name="user_identities")

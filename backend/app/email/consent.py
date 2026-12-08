@@ -71,7 +71,9 @@ async def reset_consent_for_wording_change(db: AsyncSession) -> int:
         select(User.id, User.email_ad_consent_version)
         .where(
             User.email_ad_consent.is_(True),
-            User.email_ad_consent_version.is_distinct_from(EMAIL_AD_CONSENT_WORDING_VERSION),
+            User.email_ad_consent_version.is_distinct_from(
+                EMAIL_AD_CONSENT_WORDING_VERSION
+            ),
         )
         .cte("stale_consent")
     )

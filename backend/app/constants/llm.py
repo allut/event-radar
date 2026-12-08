@@ -32,16 +32,27 @@ LLM_FAILURE_BAD_SHAPE = "bad_shape"
 LLM_STATS_DATABASE_URL_ENV = "LLM_STATS_DATABASE_URL"
 LLM_STATS_DEFAULT_DAYS = 7
 LLM_STATS_PEAK_MINUTES_SHOWN = 5  # busiest-minute rows printed by the stats script
-# Leading chars of an unparseable response kept in the failure log.
-LLM_LOG_CONTENT_SNIPPET_CHARS = 120
+# Leading and trailing chars of an unparseable response kept in the failure log.
+LLM_LOG_CONTENT_EXCERPT_CHARS = 120
+# scripts/llm_provider_probe.py: response headers kept (lowercase substrings),
+# where a separate reasoning answer lands, and how much of an error body to print.
+LLM_PROBE_LIMIT_HEADER_MARKERS: tuple[str, ...] = ("ratelimit", "retry-after")
+LLM_PROBE_REASONING_FIELDS: tuple[str, ...] = ("reasoning_content", "reasoning")
+LLM_PROBE_BODY_EXCERPT_CHARS = 300
 # Min gap between Mistral fallback calls: the 5-wide fan-out lands all its
 # fallbacks at once, and Mistral answered 429 to every one last week (#636).
 # The tier allows 20k tokens/min and 1 req/s; a classify call costs ~2.2k tokens
 # (max 2.5k, llm_calls 14d, #638), so 8s keeps it under ~19k tokens/min.
 LLM_MISTRAL_MIN_INTERVAL_SECONDS = 8.0
-LLM_MISTRAL_TOKENS_PER_MINUTE = 20_000  # account tier limit, read from the console 2026-10-25
-LLM_CLASSIFY_CALL_MAX_TOKENS = 2_500  # worst prompt+completion seen in llm_calls (14d, #638)
-LLM_BATCH_FANOUT_CONCURRENCY = 5  # bounded in-flight LLM calls for classify/dedup/venue-extract batches
+LLM_MISTRAL_TOKENS_PER_MINUTE = (
+    20_000  # account tier limit, read from the console 2026-10-25
+)
+LLM_CLASSIFY_CALL_MAX_TOKENS = (
+    2_500  # worst prompt+completion seen in llm_calls (14d, #638)
+)
+LLM_BATCH_FANOUT_CONCURRENCY = (
+    5  # bounded in-flight LLM calls for classify/dedup/venue-extract batches
+)
 
 LLM_DEDUP_TITLE_MAX_LEN = 200
 LLM_DEDUP_VENUE_MAX_LEN = 100
@@ -93,21 +104,19 @@ LLM_TASK_CLASSIFY = "classify"
 LLM_TASK_VENUE_EXTRACT = "venue_extract"
 # et/en direction markers that flag a venue_name as likely containing an address or
 # being a pure direction phrase rather than a real venue name.
-VENUE_NAME_DIRECTION_KEYWORDS: frozenset[str] = frozenset(
-    {
-        "algus",
-        "kõrval",
-        "asuv",
-        "ees",
-        "vastas",
-        "juures",
-        "taga",
-        "meeting point",
-        "in front of",
-        "next to",
-        "near",
-    }
-)
+VENUE_NAME_DIRECTION_KEYWORDS: frozenset[str] = frozenset({
+    "algus",
+    "kõrval",
+    "asuv",
+    "ees",
+    "vastas",
+    "juures",
+    "taga",
+    "meeting point",
+    "in front of",
+    "next to",
+    "near",
+})
 # A venue_name longer than this is treated as suspect (direction phrases run long).
 VENUE_NAME_SUSPECT_MAX_LEN = 40
 # Fresh (cache-miss) LLM call budget per geocode run for venue extraction.

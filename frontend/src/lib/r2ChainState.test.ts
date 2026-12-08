@@ -271,3 +271,27 @@ describe('client memoization', () => {
     expect(clientCtor).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('missing-config notices', () => {
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+    vi.restoreAllMocks();
+  });
+
+  it('logs each missing-config notice once per run, not once per call', async () => {
+    vi.resetModules();
+    const fresh = await import('./r2ChainState');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    process.env = { ...ORIGINAL_ENV };
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    delete process.env.R2_BUCKET_NAME;
+
+    await fresh.getR2Object('a');
+    await fresh.putR2Object('b', 'x', 'text/plain');
+    await fresh.getR2Object('c');
+
+    const notices = log.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('not set'));
+    expect(notices).toHaveLength(2);
+    expect(new Set(notices).size).toBe(2);
+  });
+});

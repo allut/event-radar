@@ -44,9 +44,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(
-        "ix_venues_organizer_id", "venues", ["organizer_id"], unique=False
-    )
+    op.create_index("ix_venues_organizer_id", "venues", ["organizer_id"], unique=False)
 
 
 def downgrade() -> None:

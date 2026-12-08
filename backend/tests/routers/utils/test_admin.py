@@ -29,7 +29,9 @@ class TestStreamAdminJob:
         with patch("app.routers.utils.admin.log_admin_action") as mock_log:
             gen = stream_admin_job("Test", "test", "test_action", "target", slow_job())
             first = asyncio.ensure_future(gen.__anext__())
-            await asyncio.sleep(0.01)  # let the runner task start; job is still sleeping
+            await asyncio.sleep(
+                0.01
+            )  # let the runner task start; job is still sleeping
             first.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await first
@@ -46,8 +48,20 @@ class TestStreamAdminJob:
             return {"processed": 3}
 
         with patch("app.routers.utils.admin.log_admin_action") as mock_log:
-            lines = [line async for line in stream_admin_job("Test", "test", "test_action", "target", job())]
+            lines = [
+                line
+                async for line in stream_admin_job(
+                    "Test", "test", "test_action", "target", job()
+                )
+            ]
 
         assert len(lines) == 1
-        assert json.loads(lines[0]) == {"stage": "test", "status": "ok", "result": {"processed": 3}, "error": None}
-        mock_log.assert_called_once_with(None, "test_action", "target", {"processed": 3})
+        assert json.loads(lines[0]) == {
+            "stage": "test",
+            "status": "ok",
+            "result": {"processed": 3},
+            "error": None,
+        }
+        mock_log.assert_called_once_with(
+            None, "test_action", "target", {"processed": 3}
+        )

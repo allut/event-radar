@@ -72,7 +72,9 @@ def _resolve_organizer_node(
 
     organizer_ref: str | None = None
     for item in items:
-        if item.get(JSONLD_TYPE_KEY) == JSONLD_EVENT_TYPE and isinstance(item.get("organizer"), dict):
+        if item.get(JSONLD_TYPE_KEY) == JSONLD_EVENT_TYPE and isinstance(
+            item.get("organizer"), dict
+        ):
             organizer_ref = item["organizer"].get(JSONLD_ID_KEY)
             break
     if not organizer_ref:
@@ -99,7 +101,9 @@ def resolve_promoter_url(html: str, event_page_url: str) -> str | None:
     return resolved[0] if resolved is not None else None
 
 
-def resolve_promoter_identity(html: str, event_page_url: str) -> PromoterIdentity | None:
+def resolve_promoter_identity(
+    html: str, event_page_url: str
+) -> PromoterIdentity | None:
     """(#427) The event page's promoter as a claim-target identity — the
     profile URL plus its schema.org ``name``, or None when the promoter
     reference doesn't resolve (see `_resolve_organizer_node`)."""

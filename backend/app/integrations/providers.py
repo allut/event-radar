@@ -2,7 +2,11 @@
 override them with fakes."""
 
 from app.integrations.payments import PaymentGateway, StripeGateway
-from app.integrations.registry import AriregisterLookup, CachedRegistryLookup, RegistryLookup
+from app.integrations.registry import (
+    AriregisterLookup,
+    CachedRegistryLookup,
+    RegistryLookup,
+)
 
 _registry = CachedRegistryLookup(AriregisterLookup())
 _payments = StripeGateway()

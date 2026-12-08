@@ -5,6 +5,7 @@ Run from backend/ with the venv active:
     python scripts/clear_foreign_claim_images.py          # dry run: rolls back
     python scripts/clear_foreign_claim_images.py --yes    # clear
 """
+
 import argparse
 import asyncio
 import sys
@@ -34,7 +35,9 @@ async def main(confirm: bool) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Clear claimant-pinned non-Cloudinary images.")
+    parser = argparse.ArgumentParser(
+        description="Clear claimant-pinned non-Cloudinary images."
+    )
     parser.add_argument("--yes", action="store_true", help="Confirm and clear.")
     args = parser.parse_args()
     asyncio.run(main(confirm=args.yes))

@@ -43,7 +43,11 @@ class TestOrganizerFromJsonldItems:
     def test_falls_back_to_url_when_no_id(self):
         event = {
             "@type": "Event",
-            "organizer": {"@type": "Organization", "name": "Acme", "url": "https://acme.example"},
+            "organizer": {
+                "@type": "Organization",
+                "name": "Acme",
+                "url": "https://acme.example",
+            },
         }
         soup = _soup(event)
         result = organizer_from_jsonld_items(parse_jsonld_event_items(soup))
@@ -67,7 +71,10 @@ class TestOrganizerFromJsonldItems:
         assert organizer_from_jsonld_items(parse_jsonld_event_items(soup)) is None
 
     def test_name_only_no_id_or_url(self):
-        event = {"@type": "Event", "organizer": {"@type": "Organization", "name": "Acme"}}
+        event = {
+            "@type": "Event",
+            "organizer": {"@type": "Organization", "name": "Acme"},
+        }
         soup = _soup(event)
         result = organizer_from_jsonld_items(parse_jsonld_event_items(soup))
 

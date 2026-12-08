@@ -27,7 +27,9 @@ def upgrade() -> None:
         "ix_event_reports_event_created", "event_reports", ["event_id", "created_at"]
     )
 
-    op.create_index("ix_auth_magic_links_expires_at", "auth_magic_links", ["expires_at"])
+    op.create_index(
+        "ix_auth_magic_links_expires_at", "auth_magic_links", ["expires_at"]
+    )
     op.create_index(
         "ix_organizer_magic_links_expires_at", "organizer_magic_links", ["expires_at"]
     )

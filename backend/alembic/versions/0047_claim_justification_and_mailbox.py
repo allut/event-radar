@@ -18,7 +18,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("claims", sa.Column("verification_contact", sa.String(320), nullable=True))
+    op.add_column(
+        "claims", sa.Column("verification_contact", sa.String(320), nullable=True)
+    )
     op.add_column("claims", sa.Column("justification", sa.Text(), nullable=True))
 
 

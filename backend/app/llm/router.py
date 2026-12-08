@@ -32,7 +32,7 @@ from app.constants.llm import (
     LLM_FAILURE_RATE_LIMITED,
     LLM_FAILURE_TRUNCATED,
     LLM_FINISH_REASON_LENGTH,
-    LLM_LOG_CONTENT_SNIPPET_CHARS,
+    LLM_LOG_CONTENT_EXCERPT_CHARS,
     LLM_MAX_TOKENS,
     LLM_PROVIDERS,
     LLM_REQUEST_TIMEOUT_SECONDS,
@@ -106,6 +106,18 @@ def _parse_json_content(content: str) -> dict[str, Any]:
             raise exc from None
 
 
+def _content_excerpt(content: str) -> tuple[str, str]:
+    """``(head, tail)`` of an unparseable response for the failure log.
+
+    The tail shows whether an answer followed leaked reasoning or the text
+    just stopped (#727). Content short enough to log whole is the head alone.
+    """
+    n = LLM_LOG_CONTENT_EXCERPT_CHARS
+    if len(content) <= 2 * n:
+        return content, ""
+    return content[:n], content[-n:]
+
+
 def content_hash(text: str) -> str:
     """Public delegate for ``_content_hash`` — lets other modules derive the
     identical cache key ``llm_json`` stores in ``llm_calls.content_hash``."""
@@ -127,7 +139,12 @@ async def prefetch_llm_cache(
     for i in range(0, len(hashes), SQL_IN_CHUNK_SIZE):
         rows = (
             await db.execute(
-                select(LlmCall.content_hash, LlmCall.response_json, LlmCall.provider, LlmCall.model)
+                select(
+                    LlmCall.content_hash,
+                    LlmCall.response_json,
+                    LlmCall.provider,
+                    LlmCall.model,
+                )
                 .where(
                     LlmCall.content_hash.in_(hashes[i : i + SQL_IN_CHUNK_SIZE]),
                     LlmCall.response_json.is_not(None),
@@ -147,6 +164,27 @@ def _provider_base_url(provider: dict[str, Any]) -> str:
     if attr:
         return str(getattr(settings, attr, ""))
     return str(provider["base_url"])
+
+
+def provider_request(
+    provider: dict[str, Any], prompt: str
+) -> tuple[str, dict[str, str], dict[str, Any]] | None:
+    """``(url, headers, json_body)`` of one chat call to ``provider``, or None
+    when its key or base URL is unset. ``scripts/llm_provider_probe.py`` sends
+    the same request, so a probe answer is what ``llm_json`` would get."""
+    api_key: str = getattr(settings, provider["key_attr"], "")
+    base_url = _provider_base_url(provider)
+    if not api_key or not base_url:
+        return None
+    payload: dict[str, Any] = {
+        "model": provider["model"],
+        "messages": [{"role": "user", "content": prompt}],
+        "response_format": {"type": "json_object"},
+        "max_tokens": provider.get("max_tokens", LLM_MAX_TOKENS),
+    }
+    payload.update(provider.get("params", {}))
+    headers = {AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"}
+    return f"{base_url}/chat/completions", headers, payload
 
 
 def llm_http_client() -> httpx.AsyncClient:
@@ -216,7 +254,9 @@ async def llm_json(
     if prefetched_cache is not None:
         hit = prefetched_cache.get(content_hash)
         if hit is not None:
-            log.debug("llm cache hit (prefetched): task=%s hash=%.8s", task, content_hash)
+            log.debug(
+                "llm cache hit (prefetched): task=%s hash=%.8s", task, content_hash
+            )
             return hit
     else:
         # Cache lookup — only consider rows with a successful response; newest first
@@ -242,10 +282,10 @@ async def llm_json(
         errors.append(msg)
 
     for provider in LLM_PROVIDERS:
-        api_key: str = getattr(settings, provider["key_attr"], "")
-        base_url = _provider_base_url(provider)
-        if not api_key or not base_url:
+        request = provider_request(provider, prompt)
+        if request is None:
             continue
+        url, headers, payload = request
 
         record = LlmCall(
             task=task,
@@ -254,14 +294,6 @@ async def llm_json(
             provider=provider["name"],
             model=provider["model"],
         )
-
-        payload: dict[str, Any] = {
-            "model": provider["model"],
-            "messages": [{"role": "user", "content": prompt}],
-            "response_format": {"type": "json_object"},
-            "max_tokens": provider.get("max_tokens", LLM_MAX_TOKENS),
-        }
-        payload.update(provider.get("params", {}))
 
         limiter = _provider_limiter(provider)
         if limiter is not None:
@@ -274,25 +306,21 @@ async def llm_json(
             # fight the chain by delaying the fallback to the next one instead
             # of failing fast into it.
             if http_client is not None:
-                resp = await http_client.post(
-                    f"{base_url}/chat/completions",
-                    headers={AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"},
-                    json=payload,
-                )
+                resp = await http_client.post(url, headers=headers, json=payload)
             else:
-                async with httpx.AsyncClient(timeout=LLM_REQUEST_TIMEOUT_SECONDS) as client:
-                    resp = await client.post(
-                        f"{base_url}/chat/completions",
-                        headers={AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"},
-                        json=payload,
-                    )
+                async with httpx.AsyncClient(
+                    timeout=LLM_REQUEST_TIMEOUT_SECONDS
+                ) as client:
+                    resp = await client.post(url, headers=headers, json=payload)
 
             if resp.status_code == http.HTTPStatus.TOO_MANY_REQUESTS:
                 log.warning(
                     "llm rate-limited: provider=%s task=%s", provider["name"], task
                 )
                 _record_attempt_failure(
-                    record, LLM_FAILURE_RATE_LIMITED, f"{provider['name']}: 429 rate-limited"
+                    record,
+                    LLM_FAILURE_RATE_LIMITED,
+                    f"{provider['name']}: 429 rate-limited",
                 )
                 continue
 
@@ -312,14 +340,16 @@ async def llm_json(
             try:
                 result: dict[str, Any] = _parse_json_content(content)
             except json.JSONDecodeError as exc:
-                snippet = content[:LLM_LOG_CONTENT_SNIPPET_CHARS]
+                head, tail = _content_excerpt(content)
                 log.warning(
                     "llm response parse failed: provider=%s finish_reason=%s "
-                    "error=%s content=%r",
+                    "error=%s len=%d head=%r tail=%r",
                     provider["name"],
                     finish_reason,
                     exc,
-                    snippet,
+                    len(content),
+                    head,
+                    tail,
                 )
                 if truncated:
                     raise _TruncatedResponse(str(exc)) from exc
@@ -368,7 +398,9 @@ async def llm_json(
                 "llm network error: provider=%s error=%s", provider["name"], exc
             )
             _record_attempt_failure(
-                record, LLM_FAILURE_NETWORK_ERROR, f"{provider['name']}: network error — {exc}"
+                record,
+                LLM_FAILURE_NETWORK_ERROR,
+                f"{provider['name']}: network error — {exc}",
             )
         except (KeyError, IndexError) as exc:
             log.warning(

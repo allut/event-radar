@@ -30,7 +30,9 @@ from app.constants.security import (
 )
 from app.ingestion.selectors import CFEMAIL_HREF_MARKER
 
-_MULTI_BR_RE = re.compile(HTML_MULTI_BR_TEMPLATE_RE % (HTML_SANITIZE_MAX_CONSECUTIVE_BR + 1))
+_MULTI_BR_RE = re.compile(
+    HTML_MULTI_BR_TEMPLATE_RE % (HTML_SANITIZE_MAX_CONSECUTIVE_BR + 1)
+)
 _BR_TAG_RE = re.compile(HTML_BR_TAG_RE)
 # ASCII-only: bare .strip() would also eat an intentional U+00A0 (see below).
 _ASCII_WS = " \t\n\r\f\v"
@@ -141,7 +143,7 @@ def _strip_edge_brs(html: str) -> str:
         m = _BR_TAG_RE.match(html)
         if m is None:
             break
-        html = html[m.end():].lstrip(_ASCII_WS)
+        html = html[m.end() :].lstrip(_ASCII_WS)
     while html.endswith(">"):
         idx = html.rfind("<br")
         if idx == -1 or _BR_TAG_RE.fullmatch(html, idx) is None:

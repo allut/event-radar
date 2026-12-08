@@ -4,6 +4,7 @@ Run from backend/ with the venv active:
     python scripts/reset_events.py            # dry run: shows target + counts
     python scripts/reset_events.py --yes      # actually truncate
 """
+
 import argparse
 import asyncio
 import sys
@@ -31,14 +32,10 @@ WIPE_TABLES = (
 )
 
 _TRUNCATE_SQL = text(
-    "TRUNCATE TABLE "
-    + ", ".join(WIPE_TABLES)
-    + " RESTART IDENTITY CASCADE"
+    "TRUNCATE TABLE " + ", ".join(WIPE_TABLES) + " RESTART IDENTITY CASCADE"
 )
 
-_RESET_SOURCES_SQL = text(
-    "UPDATE sources SET last_run_at = NULL, last_status = NULL"
-)
+_RESET_SOURCES_SQL = text("UPDATE sources SET last_run_at = NULL, last_status = NULL")
 
 
 async def _counts(conn: AsyncConnection) -> dict[str, int]:

@@ -62,9 +62,7 @@ class TestEventNotEndedFilter:
     def test_compiles_to_sargable_coalesce_form(self):
         now = datetime(2026, 6, 25, tzinfo=timezone.utc)
         compiled = str(
-            event_not_ended_filter(now).compile(
-                compile_kwargs={"literal_binds": True}
-            )
+            event_not_ended_filter(now).compile(compile_kwargs={"literal_binds": True})
         )
         # Live if ends_at hasn't passed yet, falling back to starts_at when
         # ends_at is unset — written via coalesce() so it's sargable against
@@ -98,11 +96,15 @@ class TestResolveVenue:
     once venue_id is set — #176)."""
 
     def test_name_prefers_joined_venue_when_linked(self, make_event, make_venue):
-        venue = make_venue(name="Telliskivi Creative City", name_en="Telliskivi Loomelinnak")
+        venue = make_venue(
+            name="Telliskivi Creative City", name_en="Telliskivi Loomelinnak"
+        )
         event = make_event(venue_id=1, venue=venue, venue_name=None)
         assert resolve_venue_name(event, "et") == "Telliskivi Creative City"
         assert resolve_venue_name(event, "en") == "Telliskivi Loomelinnak"
-        assert resolve_venue_name(event, "ru") == "Telliskivi Creative City"  # falls back to base
+        assert (
+            resolve_venue_name(event, "ru") == "Telliskivi Creative City"
+        )  # falls back to base
 
     def test_name_falls_back_to_event_column_when_unlinked(self, make_event):
         event = make_event(venue_id=None, venue=None, venue_name="Free-typed Venue")
@@ -114,15 +116,21 @@ class TestResolveVenue:
         assert resolve_venue_address(event) == "Telliskivi 60a"
 
     def test_address_falls_back_to_event_column_when_unlinked(self, make_event):
-        event = make_event(venue_id=None, venue=None, venue_address="Free-typed Street 1")
+        event = make_event(
+            venue_id=None, venue=None, venue_address="Free-typed Street 1"
+        )
         assert resolve_venue_address(event) == "Free-typed Street 1"
 
-    def test_coords_prefer_venue_geocode_when_linked_and_present(self, make_event, make_venue):
+    def test_coords_prefer_venue_geocode_when_linked_and_present(
+        self, make_event, make_venue
+    ):
         venue = make_venue(lat=59.44, lng=24.74)
         event = make_event(venue_id=1, venue=venue, lat=None, lng=None)
         assert resolve_venue_coords(event) == (59.44, 24.74)
 
-    def test_coords_fall_back_to_event_when_venue_ungeocoded(self, make_event, make_venue):
+    def test_coords_fall_back_to_event_when_venue_ungeocoded(
+        self, make_event, make_venue
+    ):
         venue = make_venue(lat=None, lng=None)
         event = make_event(venue_id=1, venue=venue, lat=58.0, lng=25.0)
         assert resolve_venue_coords(event) == (58.0, 25.0)
@@ -138,7 +146,9 @@ class TestCollapseSeriesDuplicatesVenueLinked:
     column collapses two genuinely different venue-linked events sharing a
     title into one series."""
 
-    def test_same_title_different_linked_venues_stay_distinct(self, make_event, make_venue):
+    def test_same_title_different_linked_venues_stay_distinct(
+        self, make_event, make_venue
+    ):
         venue_a = make_venue(venue_id=1, name="Telliskivi Creative City")
         venue_b = make_venue(venue_id=2, name="Fotografiska")
         event_a = make_event(
@@ -147,6 +157,9 @@ class TestCollapseSeriesDuplicatesVenueLinked:
         event_b = make_event(
             event_id=2, title="Jazz Night", venue_id=2, venue=venue_b, venue_name=None
         )
-        collapsed, series_key_by_event_id = collapse_series_duplicates([event_a, event_b])
+        collapsed, series_key_by_event_id = collapse_series_duplicates([
+            event_a,
+            event_b,
+        ])
         assert len(collapsed) == 2
         assert series_key_by_event_id[1] != series_key_by_event_id[2]

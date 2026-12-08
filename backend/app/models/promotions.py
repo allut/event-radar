@@ -104,7 +104,9 @@ class Promotion(Base):
     # Restriction clearance (#612): the Promotion restriction an admin
     # deliberately reviewed and cleared. It covers only that restriction.
     restriction_cleared: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    restriction_clearance_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    restriction_clearance_by: Mapped[str | None] = mapped_column(
+        String(16), nullable=True
+    )
     restriction_clearance_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     restriction_cleared_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -115,12 +117,18 @@ class Promotion(Base):
     # The Promotion request an admin granted this from (#615); NULL for a
     # direct grant.
     source_request_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("promotion_requests.id", ondelete="SET NULL"), nullable=True
+        BigInteger,
+        ForeignKey("promotion_requests.id", ondelete="SET NULL"),
+        nullable=True,
     )
     # Card checkout (#618). A manual or complimentary Promotion leaves all NULL.
     stripe_customer_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    stripe_checkout_session_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    stripe_payment_intent_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    stripe_checkout_session_id: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    stripe_payment_intent_id: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
     stripe_invoice_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     checkout_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -130,7 +138,9 @@ class Promotion(Base):
     content_policy_attested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    content_policy_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    content_policy_version: Mapped[str | None] = mapped_column(
+        String(16), nullable=True
+    )
     # The Organizer's statement that the registry code is its own business, at
     # card checkout. A Promotion granted from a request keeps it on that request
     # (source_request_id); a direct grant and an older checkout leave it NULL.
@@ -164,7 +174,9 @@ class PromotionRequest(Base):
             "status IN ('pending', 'granted', 'declined', 'withdrawn', 'expired')",
             name="ck_promotion_requests_status",
         ),
-        CheckConstraint("end_date >= start_date", name="ck_promotion_requests_window_order"),
+        CheckConstraint(
+            "end_date >= start_date", name="ck_promotion_requests_window_order"
+        ),
         Index(
             "uq_promotion_requests_one_pending_per_event",
             "event_id",
@@ -220,7 +232,9 @@ class StripeCustomer(Base):
 
     __tablename__ = "stripe_customers"
     __table_args__ = (
-        UniqueConstraint("organizer_id", "registry_code", name="uq_stripe_customers_organizer_code"),
+        UniqueConstraint(
+            "organizer_id", "registry_code", name="uq_stripe_customers_organizer_code"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -258,7 +272,9 @@ class PromotionDailyStat(Base):
 
     __tablename__ = "promotion_daily_stats"
     __table_args__ = (
-        UniqueConstraint("promotion_id", "day", name="uq_promotion_daily_stats_promotion_day"),
+        UniqueConstraint(
+            "promotion_id", "day", name="uq_promotion_daily_stats_promotion_day"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -268,12 +284,22 @@ class PromotionDailyStat(Base):
     day: Mapped[date] = mapped_column(Date, nullable=False)
     gate_outcome: Mapped[str | None] = mapped_column(String(16), nullable=True)
     gate_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    explore_served: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    daily5_placed: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    digest_sent: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    explore_served: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    daily5_placed: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    digest_sent: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
     web_opens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    digest_opens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    slot_dislikes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    digest_opens: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    slot_dislikes: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
 
 
 class DailySponsoredSlot(Base):
@@ -285,7 +311,9 @@ class DailySponsoredSlot(Base):
 
     __tablename__ = "daily_sponsored_slots"
     __table_args__ = (
-        UniqueConstraint("user_id", "slot_date", name="uq_daily_sponsored_slots_user_date"),
+        UniqueConstraint(
+            "user_id", "slot_date", name="uq_daily_sponsored_slots_user_date"
+        ),
         Index("ix_daily_sponsored_slots_slot_date", "slot_date"),
         Index("ix_daily_sponsored_slots_promotion_id", "promotion_id"),
     )

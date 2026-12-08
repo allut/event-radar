@@ -32,7 +32,7 @@ from app._generated.shared_constants import (
 )
 from app.auth.dependencies import get_optional_user
 from app.config import settings
-from app.constants.promotions import PROMOTION_STATUS_PAID, PROMOTION_STATUS_UNPAID
+from app.constants.promotions import PROMOTION_STATUS_UNPAID
 from app.db import get_db
 from app.events.queries import facet_conditions
 from app.constants.ranking import SIGNAL_BOOKMARK, SIGNAL_DISLIKE, SIGNAL_LIKE
@@ -44,7 +44,7 @@ from app.promotions.fill import evaluate_gate, gate_closed_reason
 from app.rate_limit import limiter
 from app.routers import browse
 from tests.conftest import count_statements
-from tests.conftest import EVENT_END, EVENT_START
+from tests.conftest import EVENT_END, EVENT_START, Factory
 from tests.promotions.conftest import NOW, at_tallinn, d
 
 TOKEN = "zqx603"
@@ -77,7 +77,9 @@ async def client(db) -> AsyncIterator[AsyncClient]:
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_optional_user] = lambda: Viewer.user
     Viewer.user = None
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c
 
 
@@ -94,24 +96,10 @@ async def classified(make, i: int = 0, *, org=None, **kw: Any):
 
 async def promote(db, event, org, **kw: Any) -> Promotion:
     fields: dict[str, Any] = dict(
-        event_id=event.id,
-        organizer_id=org.id,
-        status=PROMOTION_STATUS_PAID,
-        start_date=d(1),
-        end_date=d(5),
-        days=5,
-        net_price_cents=0,
-        vat_rate_percent=24,
-        is_complimentary=True,
-        complimentary_note="pilot",
-        advertiser_legal_name=f"{org.name} OÜ",
-        advertiser_registry_code="12345678",
+        start=d(1), end=d(5), is_complimentary=True, complimentary_note="pilot"
     )
     fields.update(kw)
-    p = Promotion(**fields)
-    db.add(p)
-    await db.flush()
-    return p
+    return await Factory(db).promotion(event, org, **fields)
 
 
 async def clear(db, event, restriction: str | None = "none") -> None:
@@ -119,7 +107,9 @@ async def clear(db, event, restriction: str | None = "none") -> None:
     await db.flush()
 
 
-async def get(client, *, offset: int = 0, slot: bool = True, ua: str | None = None, **params: Any) -> dict:
+async def get(
+    client, *, offset: int = 0, slot: bool = True, ua: str | None = None, **params: Any
+) -> dict:
     query: dict[str, Any] = {
         "q": TOKEN,
         "for_you": "false",
@@ -150,7 +140,9 @@ async def world(db, make, n: int = 30):
 
 
 @pytest.mark.asyncio
-async def test_page_one_carries_slot_at_tile_four_with_23_organic(client, db, make) -> None:
+async def test_page_one_carries_slot_at_tile_four_with_23_organic(
+    client, db, make
+) -> None:
     org, events = await world(db, make)
     await promote(db, events[-1], org)
     page = await get(client)
@@ -165,7 +157,9 @@ async def test_page_one_carries_slot_at_tile_four_with_23_organic(client, db, ma
 
 
 @pytest.mark.asyncio
-async def test_without_promotion_page_one_is_24_and_flag_false(client, db, make) -> None:
+async def test_without_promotion_page_one_is_24_and_flag_false(
+    client, db, make
+) -> None:
     await world(db, make)
     page = await get(client)
     assert len(page["events"]) == PAGE
@@ -240,7 +234,9 @@ async def test_six_organic_on_page_one_is_the_floor(client, db, make) -> None:
 async def test_flag_off_and_bots_get_no_slot(client, db, make, monkeypatch) -> None:
     org, events = await world(db, make)
     await promote(db, events[-1], org)
-    assert (await get(client, ua="Mozilla/5.0 (compatible; Googlebot/2.1)"))["page1_has_slot"] is False
+    assert (await get(client, ua="Mozilla/5.0 (compatible; Googlebot/2.1)"))[
+        "page1_has_slot"
+    ] is False
     assert len((await get(client, ua="curl/8"))["events"]) == PAGE - 1
     monkeypatch.setattr(settings, "PROMOTIONS_SLOTS_ENABLED", False)
     page = await get(client)
@@ -268,11 +264,15 @@ async def test_every_facet_and_q_gate_the_slot(client, db, make) -> None:
     assert (await get(client, free="true"))["page1_has_slot"] is False
     assert (await get(client, date_to="2089-12-31"))["page1_has_slot"] is False
     assert (await get(client, q="nomatch"))["page1_has_slot"] is False
-    assert (await get(client, date_from="2090-01-01", date_to="2090-12-31"))["page1_has_slot"] is True
+    assert (await get(client, date_from="2090-01-01", date_to="2090-12-31"))[
+        "page1_has_slot"
+    ] is True
 
 
 @pytest.mark.asyncio
-async def test_event_already_on_page_one_is_not_repeated_as_the_slot(client, db, make) -> None:
+async def test_event_already_on_page_one_is_not_repeated_as_the_slot(
+    client, db, make
+) -> None:
     org, events = await world(db, make)
     await clear(db, events[0])
     await promote(db, events[0], org)  # first in date order: organic tile #1
@@ -286,8 +286,12 @@ async def test_series_sibling_on_page_one_excludes_the_slot(client, db, make) ->
     org = await make.organizer("Acme")
     for i in range(29):
         await classified(make, i, org=org, title=f"{TOKEN} s{i}")
-    same_series = await classified(make, 0, org=org, title=f"{TOKEN} series", venue_name="Hall A")
-    promoted = await classified(make, 40, org=org, title=f"{TOKEN} series", venue_name="Hall A")
+    same_series = await classified(
+        make, 0, org=org, title=f"{TOKEN} series", venue_name="Hall A"
+    )
+    promoted = await classified(
+        make, 40, org=org, title=f"{TOKEN} series", venue_name="Hall A"
+    )
     promoted.title_orig = same_series.title_orig
     await db.flush()
     await db.refresh(promoted)  # series_key is trigger-maintained
@@ -337,7 +341,9 @@ async def test_page_two_status_ignores_which_promotion_a_random_pick_would_choos
 class TestGateReasons:
     """Each failing clause is named; evaluate_gate is the one place they live."""
 
-    async def reason(self, db, make, *, now=NOW, facet=None, **setup: Any) -> str | None:
+    async def reason(
+        self, db, make, *, now=NOW, facet=None, **setup: Any
+    ) -> str | None:
         org = await make.organizer("Acme")
         owner = setup.pop("owner", org)
         ev_kw = setup.pop("event", {})
@@ -354,12 +360,15 @@ class TestGateReasons:
 
     @pytest.mark.asyncio
     async def test_unpaid(self, db, make) -> None:
-        assert await self.reason(db, make, status=PROMOTION_STATUS_UNPAID) == PROMOTION_NOT_SHOWING_NOT_PAID
+        assert (
+            await self.reason(db, make, status=PROMOTION_STATUS_UNPAID)
+            == PROMOTION_NOT_SHOWING_NOT_PAID
+        )
 
     @pytest.mark.asyncio
     async def test_outside_window(self, db, make) -> None:
         assert (
-            await self.reason(db, make, start_date=d(2), end_date=d(5))
+            await self.reason(db, make, start=d(2), end=d(5))
             == PROMOTION_NOT_SHOWING_OUTSIDE_WINDOW
         )
 
@@ -385,12 +394,18 @@ class TestGateReasons:
     @pytest.mark.asyncio
     async def test_ended(self, db, make) -> None:
         late = at_tallinn(2090, 3, 1)
-        assert await self.reason(db, make, now=late, start_date=d(1, 3), end_date=d(5, 3)) == PROMOTION_NOT_SHOWING_EVENT_ENDED
+        assert (
+            await self.reason(db, make, now=late, start=d(1, 3), end=d(5, 3))
+            == PROMOTION_NOT_SHOWING_EVENT_ENDED
+        )
 
     @pytest.mark.asyncio
     async def test_not_owned(self, db, make) -> None:
         stranger = await make.organizer("Stranger")
-        assert await self.reason(db, make, owner=stranger) == PROMOTION_NOT_SHOWING_NOT_OWNED
+        assert (
+            await self.reason(db, make, owner=stranger)
+            == PROMOTION_NOT_SHOWING_NOT_OWNED
+        )
 
     @pytest.mark.asyncio
     async def test_dormant_claim_pauses(self, db, make) -> None:
@@ -416,7 +431,10 @@ class TestGateReasons:
     @pytest.mark.asyncio
     async def test_facet_mismatch(self, db, make) -> None:
         conds = facet_conditions([], [], False, "nomatch", None, None, NOW)
-        assert await self.reason(db, make, facet=conds) == PROMOTION_NOT_SHOWING_FILTERS_MISMATCH
+        assert (
+            await self.reason(db, make, facet=conds)
+            == PROMOTION_NOT_SHOWING_FILTERS_MISMATCH
+        )
 
     def test_slots_flag_and_bot(self, monkeypatch) -> None:
         assert gate_closed_reason("Mozilla/5.0") is None
@@ -435,10 +453,14 @@ async def test_gate_query_count_is_fixed(db, make) -> None:
         await clear(db, ev)
         made.append(await promote(db, ev, org))
     with count_statements(db) as statements:
-        await evaluate_gate(db, made[:1], NOW, facet_conditions([], [], False, None, None, None, NOW))
+        await evaluate_gate(
+            db, made[:1], NOW, facet_conditions([], [], False, None, None, None, NOW)
+        )
         one = len(statements)
         statements.clear()
-        await evaluate_gate(db, made, NOW, facet_conditions([], [], False, None, None, None, NOW))
+        await evaluate_gate(
+            db, made, NOW, facet_conditions([], [], False, None, None, None, NOW)
+        )
         many = len(statements)
     assert one == many
 
@@ -464,17 +486,26 @@ async def two_promoted(db, make):
 
 
 def mark(db, user, event, signal: str) -> None:
-    db.add(UserEventFeedback(user_id=user.id, event_id=event.id, signal=signal, created_at=NOW))
+    db.add(
+        UserEventFeedback(
+            user_id=user.id, event_id=event.id, signal=signal, created_at=NOW
+        )
+    )
 
 
 async def duplicate_of(make, event):
     return await make.event(
-        title=f"{TOKEN} dup", dedup_group_id=event.id, starts_at=EVENT_START, ends_at=EVENT_END
+        title=f"{TOKEN} dup",
+        dedup_group_id=event.id,
+        starts_at=EVENT_START,
+        ends_at=EVENT_END,
     )
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("kind", ["dislike", "dislike_duplicate", "report", "bookmark", "like"])
+@pytest.mark.parametrize(
+    "kind", ["dislike", "dislike_duplicate", "report", "bookmark", "like"]
+)
 async def test_each_exclusion_falls_through_to_the_next_in_rotation(
     client, db, make, kind
 ) -> None:
@@ -499,7 +530,9 @@ async def test_each_exclusion_falls_through_to_the_next_in_rotation(
 
 
 @pytest.mark.asyncio
-async def test_slot_collapses_when_every_promotion_is_excluded(client, db, make) -> None:
+async def test_slot_collapses_when_every_promotion_is_excluded(
+    client, db, make
+) -> None:
     _, a, b = await two_promoted(db, make)
     user = await viewer(db)
     mark(db, user, a, SIGNAL_LIKE)
@@ -550,7 +583,9 @@ async def test_pick_is_an_equal_share_and_blind_to_feedback(client, db, make) ->
     assert min(Counter(picks.values()).values()) >= 8  # equal share across seeds
     # Liking an unrelated event moves nobody's pick.
     for uid in picks:
-        db.add(UserEventFeedback(user_id=uid, event_id=unrelated.id, signal=SIGNAL_LIKE))
+        db.add(
+            UserEventFeedback(user_id=uid, event_id=unrelated.id, signal=SIGNAL_LIKE)
+        )
     await db.flush()
     for uid, expected in picks.items():
         Viewer.user = await db.get(User, uid)
@@ -558,7 +593,9 @@ async def test_pick_is_an_equal_share_and_blind_to_feedback(client, db, make) ->
 
 
 @pytest.mark.asyncio
-async def test_explore_query_count_is_independent_of_live_promotions(client, db, make) -> None:
+async def test_explore_query_count_is_independent_of_live_promotions(
+    client, db, make
+) -> None:
     org, events = await world(db, make, n=40)
     user = await viewer(db)
     for e in events[-2:]:

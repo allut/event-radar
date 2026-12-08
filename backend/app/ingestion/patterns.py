@@ -36,4 +36,3 @@ def sql_alternation_pattern(keywords: frozenset[str]) -> str:
     themselves, so the match doesn't depend on the database's collation."""
     body = "|".join("".join(_sql_case_fold_char(ch) for ch in kw) for kw in keywords)
     return f"{SQL_REGEX_WORD_BOUNDARY}(?:{body}){SQL_REGEX_WORD_BOUNDARY}"
-

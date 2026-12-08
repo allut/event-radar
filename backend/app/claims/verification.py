@@ -30,6 +30,7 @@ from app.constants.claims import (
 from app.constants.ingestion import SINGLE_INSTITUTION_SOURCES
 from app.auth.utils import normalize_email
 
+
 @dataclass(frozen=True)
 class VerificationResult:
     mechanism: str
@@ -62,7 +63,9 @@ async def verify_fienta_publisher_claim(
     verified = await verify_fienta_token(
         client, base_url, organizer_external_id, event_external_id, token
     )
-    return VerificationResult(CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN, _outcome_for(verified))
+    return VerificationResult(
+        CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN, _outcome_for(verified)
+    )
 
 
 async def verify_institutional_publisher_claim(
@@ -109,7 +112,9 @@ async def verify_piletilevi_claim(
             _outcome_for(verified),
             domain=contact.domain,
         )
-    matched = contact.email is not None and contact.email == normalize_email(claimant_email)
+    matched = contact.email is not None and contact.email == normalize_email(
+        claimant_email
+    )
     return VerificationResult(
         CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
         _outcome_for(matched),

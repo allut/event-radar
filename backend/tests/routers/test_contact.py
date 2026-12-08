@@ -1,4 +1,5 @@
 """Tests for POST /contact (app/routers/contact.py)."""
+
 from unittest.mock import AsyncMock
 
 import pytest
@@ -26,7 +27,10 @@ class TestSubmitContact:
         monkeypatch.setattr("app.routers.contact.send_contact_message", mock_send)
 
         body = ContactBody(
-            name="Bot", email="bot@example.com", message="spam", website="http://spam.example"
+            name="Bot",
+            email="bot@example.com",
+            message="spam",
+            website="http://spam.example",
         )
         result = await submit_contact(body, make_request(method="POST"))
 

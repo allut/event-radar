@@ -29,9 +29,7 @@ branch_labels = None
 depends_on = None
 
 # Frozen: characters str.split() treats as whitespace, as an ARE bracket body.
-WHITESPACE_CLASS = (
-    r"[ \t\n\r\f\v\x1c-\x1f\x85\xa0  -     　]+"
-)
+WHITESPACE_CLASS = r"[ \t\n\r\f\v\x1c-\x1f\x85\xa0  -     　]+"
 
 _NORMALIZE_FN = "event_title_key_sql"
 _KEY_FN = "event_series_key_sql"
@@ -115,7 +113,9 @@ def upgrade() -> None:
         )
         """
     )
-    op.execute("CREATE INDEX ix_events_series_key_starts_at ON events (series_key, starts_at)")
+    op.execute(
+        "CREATE INDEX ix_events_series_key_starts_at ON events (series_key, starts_at)"
+    )
 
 
 def downgrade() -> None:

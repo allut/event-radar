@@ -39,7 +39,10 @@ def upgrade() -> None:
         sa.Column("day", sa.Date(), nullable=False),
         sa.Column("gate_outcome", sa.String(length=16), nullable=True),
         sa.Column("gate_reason", sa.String(length=40), nullable=True),
-        *[sa.Column(c, sa.Integer(), nullable=False, server_default="0") for c in _COUNTERS],
+        *[
+            sa.Column(c, sa.Integer(), nullable=False, server_default="0")
+            for c in _COUNTERS
+        ],
         sa.UniqueConstraint(
             "promotion_id", "day", name="uq_promotion_daily_stats_promotion_day"
         ),

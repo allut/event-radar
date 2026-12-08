@@ -109,18 +109,24 @@ async def sweep_promotions(db: AsyncSession, now: datetime | None = None) -> dic
         await db.execute(
             select(Promotion, Event)
             .join(Event, Event.id == Promotion.event_id)
-            .where(Promotion.status == PROMOTION_STATUS_PAID, Promotion.end_date >= today)
+            .where(
+                Promotion.status == PROMOTION_STATUS_PAID, Promotion.end_date >= today
+            )
             .with_for_update(of=Promotion)
             .execution_options(populate_existing=True)
         )
     ).all()
-    active = [event for promotion, event in rows if event.status != EVENT_STATUS_CANCELLED]
+    active = [
+        event for promotion, event in rows if event.status != EVENT_STATUS_CANCELLED
+    ]
     owners = await resolve_owner_ids(db, active, include_dormant=True) if active else {}
 
     ended: list[tuple[Promotion, Event, str]] = []
     for promotion, event in rows:
         if event.status == EVENT_STATUS_CANCELLED:
-            reason = event.cancellation_reason or PROMOTION_END_REASON_CANCELLATION_FALLBACK
+            reason = (
+                event.cancellation_reason or PROMOTION_END_REASON_CANCELLATION_FALLBACK
+            )
             if reason not in PROMOTION_AUTO_END_NOTES:
                 reason = PROMOTION_END_REASON_CANCELLATION_FALLBACK
         elif owners.get(event.id) != promotion.organizer_id:
@@ -137,7 +143,11 @@ async def sweep_promotions(db: AsyncSession, now: datetime | None = None) -> dic
         organizer_ids = {promotion.organizer_id for promotion, _, _ in to_email}
         organizers = {
             o.id: o
-            for o in (await db.scalars(select(Organizer).where(Organizer.id.in_(organizer_ids))))
+            for o in (
+                await db.scalars(
+                    select(Organizer).where(Organizer.id.in_(organizer_ids))
+                )
+            )
         }
     requests_expired = await expire_requests(db, now)
     await db.commit()
@@ -175,4 +185,8 @@ async def sweep_promotions(db: AsyncSession, now: datetime | None = None) -> dic
                 *(_send_one(p, e, r, http_client) for p, e, r in to_email),
                 return_exceptions=True,
             )
-    return {"voided": len(unpaid), "ended": len(ended), "requests_expired": requests_expired}
+    return {
+        "voided": len(unpaid),
+        "ended": len(ended),
+        "requests_expired": requests_expired,
+    }

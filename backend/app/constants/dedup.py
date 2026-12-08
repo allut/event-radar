@@ -40,9 +40,12 @@ DEDUP_CANDIDATE_PAIR_MAX = 50_000
 # work done during that pass — summing them across passes would inflate them
 # by roughly a factor of `passes`. _aggregate_summaries (jobs.py) reports the
 # last pass's value for these instead of summing.
-AGGREGATE_LAST_VALUE_FIELDS = frozenset(
-    {"total", "candidate_pairs", "grouped", "groups"}
-)
+AGGREGATE_LAST_VALUE_FIELDS = frozenset({
+    "total",
+    "candidate_pairs",
+    "grouped",
+    "groups",
+})
 
 # Rows per bulk UPDATE ... FROM (VALUES ...) in dedup/passes.py::bulk_assign_dedup_groups
 # — 2 bind params per row, well under asyncpg's 32767-parameter cap.

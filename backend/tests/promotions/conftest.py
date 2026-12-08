@@ -96,5 +96,7 @@ async def client(db, monkeypatch) -> AsyncIterator[AsyncClient]:
     for module in modules:
         app.include_router(module.router)
     app.dependency_overrides[get_current_admin] = lambda: None
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c

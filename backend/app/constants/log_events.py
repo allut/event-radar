@@ -11,7 +11,9 @@ LOG_EVENT_LLM_DEGRADED = "llm_degraded"  # provider chain exhausted / backlog de
 LOG_EVENT_AUTH_FAILED = "auth_failed"  # magic-link / admin auth reject
 LOG_EVENT_WEBHOOK_REJECTED = "webhook_rejected"  # inbound-mail signature / body reject
 LOG_EVENT_EMAIL_SEND_FAILED = "email_send_failed"  # Resend magic-link / digest failure
-LOG_EVENT_CONTACT_HONEYPOT = "contact_honeypot_block"  # contact-form honeypot field tripped
+LOG_EVENT_CONTACT_HONEYPOT = (
+    "contact_honeypot_block"  # contact-form honeypot field tripped
+)
 LOG_EVENT_HOST_REJECTED = "host_rejected"  # HostCheckMiddleware Host-header reject
 LOG_EVENT_REPORT_SUBMITTED = "report_submitted"  # POST /reports success
 LOG_EVENT_ADMIN_ACTION = "admin_action"  # /admin/auth/* login/logout (issue #154)
@@ -30,7 +32,9 @@ LOG_EVENT_GOOGLE_SIGNIN_DEGRADED = "google_signin_degraded"
 LOG_EVENT_IDENTITY_LINKED = "identity_linked"  # provider identity row created
 # DELETE .../profile/identities/{provider} or .../users/me/identities/{provider}
 LOG_EVENT_IDENTITY_UNLINKED = "identity_unlinked"
-LOG_EVENT_SCHEMA_DRIFT = "schema_drift"  # boot-time alembic-head mismatch (see ERROR_SCHEMA_DRIFT)
+LOG_EVENT_SCHEMA_DRIFT = (
+    "schema_drift"  # boot-time alembic-head mismatch (see ERROR_SCHEMA_DRIFT)
+)
 
 # GET /explore scored path: the candidate query overflowed BROWSE_RELEVANCE_CEILING
 # (carries `ceiling`), so only the soonest events were ranked.

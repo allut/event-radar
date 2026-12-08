@@ -19,7 +19,9 @@ from app.claims.piletilevi_promoter import (
 _EVENT_URL = "https://www.piletilevi.ee/en/tickets/VG7HG4DQLY/some-event"
 
 
-def _event_page_with_promoter(promoter_url="/en/promoters/00-00-0001/example-circus-ou"):
+def _event_page_with_promoter(
+    promoter_url="/en/promoters/00-00-0001/example-circus-ou",
+):
     graph = {
         "@context": "https://schema.org",
         "@graph": [
@@ -27,7 +29,9 @@ def _event_page_with_promoter(promoter_url="/en/promoters/00-00-0001/example-cir
                 "@id": f"{_EVENT_URL}#event",
                 "@type": "Event",
                 "name": "Some Event",
-                "organizer": {"@id": "https://www.piletilevi.ee/#/schema/organization/1"},
+                "organizer": {
+                    "@id": "https://www.piletilevi.ee/#/schema/organization/1"
+                },
             },
             {
                 "@id": "https://www.piletilevi.ee/#/schema/organization/1",
@@ -73,8 +77,8 @@ def _event_page_no_specific_promoter():
 def _promoter_page(mailto="mailto:examplecircus@own-domain.example"):
     return (
         "<html><body>"
-        '<h3>Contacts and additional details</h3>'
-        '<div><span>Example Circus OÜ</span>'
+        "<h3>Contacts and additional details</h3>"
+        "<div><span>Example Circus OÜ</span>"
         f'<a href="{mailto}">contact</a></div>'
         "</body></html>"
     )
@@ -86,7 +90,10 @@ class TestResolvePromoterUrl:
 
         result = resolve_promoter_url(html, _EVENT_URL)
 
-        assert result == "https://www.piletilevi.ee/en/promoters/00-00-0001/example-circus-ou"
+        assert (
+            result
+            == "https://www.piletilevi.ee/en/promoters/00-00-0001/example-circus-ou"
+        )
 
     def test_organizer_resolving_to_site_identity_returns_none(self):
         html = _event_page_no_specific_promoter()
@@ -149,7 +156,9 @@ class TestResolvePromoterContact:
     @pytest.mark.asyncio
     async def test_resolving_promoter_returns_controllable_domain(self):
         async def handler(request):
-            return httpx.Response(200, text=_promoter_page("mailto:info@own-domain.example"))
+            return httpx.Response(
+                200, text=_promoter_page("mailto:info@own-domain.example")
+            )
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             result = await resolve_promoter_contact(
@@ -180,6 +189,7 @@ class TestResolvePromoterContact:
     async def test_promoter_page_with_only_free_email_has_no_domain_but_has_email(self):
         """(#428) A free-provider mailbox carries no DNS-provable domain, but
         the raw address survives as mailbox-match evidence."""
+
         async def handler(request):
             return httpx.Response(200, text=_promoter_page("mailto:info@gmail.com"))
 

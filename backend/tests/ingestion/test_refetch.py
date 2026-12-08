@@ -64,7 +64,9 @@ def _event_html(
         if name is not None:
             loc.append(f'"name":{_q(name)}')
         if lat is not None and lng is not None:
-            loc.append(f'"geo":{{"@type":"GeoCoordinates","latitude":{lat},"longitude":{lng}}}')
+            loc.append(
+                f'"geo":{{"@type":"GeoCoordinates","latitude":{lat},"longitude":{lng}}}'
+            )
         addr: list[str] = []
         if street is not None:
             addr.append(f'"streetAddress":{_q(street)}')
@@ -127,7 +129,9 @@ async def _run(mock_db, event, html) -> dict:
     """Drive refetch_event_details with one candidate event and a stubbed detail page."""
     mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
     with (
-        patch("app.ingestion.refetch.http_get", new=AsyncMock(return_value=_resp(html))),
+        patch(
+            "app.ingestion.refetch.http_get", new=AsyncMock(return_value=_resp(html))
+        ),
         patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
     ):
         return await refetch_event_details(mock_db)
@@ -137,7 +141,9 @@ async def _run(mock_db, event, html) -> dict:
 
 
 class TestIsEmptyVenueName:
-    @pytest.mark.parametrize("name", [None, "", "   ", "TBD", "tba", "---", "N/A", "unknown"])
+    @pytest.mark.parametrize(
+        "name", [None, "", "   ", "TBD", "tba", "---", "N/A", "unknown"]
+    )
     def test_empty_or_placeholder(self, name):
         assert _is_empty_venue_name(name) is True
 
@@ -176,7 +182,9 @@ class TestPriceReconcile:
     async def test_no_offers_leaves_stored_price(self, mock_db):
         event = _future_event(price_min=Decimal("9.00"), price_max=Decimal("9.00"))
         # Detail has a location but no offers — must not clobber the stored price.
-        summary = await _run(mock_db, event, _event_html(name="Test Venue", street="Old Street 1"))
+        summary = await _run(
+            mock_db, event, _event_html(name="Test Venue", street="Old Street 1")
+        )
         assert event.price_min == Decimal("9.00")
         assert summary["price_changed"] == 0
 
@@ -206,13 +214,16 @@ class TestPriceReconcile:
         assert event.has_free_tier is True
 
     @pytest.mark.asyncio
-    async def test_kumu_falls_back_to_selector_price_when_no_jsonld_offers(self, mock_db):
+    async def test_kumu_falls_back_to_selector_price_when_no_jsonld_offers(
+        self, mock_db
+    ):
         """KUMU pages (#424) carry no Event/offers JSON-LD at all — the
         reconciliation must fall back to the selector-based price hint
         instead of leaving price_min untouched forever."""
         event = _future_event(
             url="https://kumu.ekm.ee/en/syndmus/some-event/",
-            price_min=None, price_max=None,
+            price_min=None,
+            price_max=None,
         )
         html = (
             "<html><body>"
@@ -232,13 +243,16 @@ class TestPriceReconcile:
         assert event.price_min is None
         assert summary["price_changed"] == 0
 
-
     @pytest.mark.asyncio
     async def test_piletilevi_fills_price_from_store_api_when_unpriced(self, mock_db):
         """Piletilevi pages carry no JSON-LD offers (#535); an unpriced event
         gets its price from the store API once the sale opens."""
         event = _future_event(url="https://www.piletilevi.ee/en/tickets/EIHT67B2EC/x")
-        payload = {"eventSections": [{"priceZones": [{"ticketTypes": [{"price": 26.9}, {"price": 36.9}]}]}]}
+        payload = {
+            "eventSections": [
+                {"priceZones": [{"ticketTypes": [{"price": 26.9}, {"price": 36.9}]}]}
+            ]
+        }
         store_resp = MagicMock()
         store_resp.json.return_value = payload
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
@@ -265,7 +279,10 @@ class TestPriceReconcile:
         refetch_get = AsyncMock(return_value=_resp("<html></html>"))
         with (
             patch("app.ingestion.refetch.http_get", new=refetch_get),
-            patch("app.ingestion.sources.piletilevi.http_get", new=AsyncMock(side_effect=err)),
+            patch(
+                "app.ingestion.sources.piletilevi.http_get",
+                new=AsyncMock(side_effect=err),
+            ),
             patch("app.ingestion.sources.piletilevi.http_post", new=AsyncMock()),
             patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
         ):
@@ -275,11 +292,16 @@ class TestPriceReconcile:
 
     @pytest.mark.asyncio
     async def test_piletilevi_priced_event_skips_store_api(self, mock_db):
-        event = _future_event(url="https://www.piletilevi.ee/en/tickets/EIHT67B2EC/x", price_min=10.0)
+        event = _future_event(
+            url="https://www.piletilevi.ee/en/tickets/EIHT67B2EC/x", price_min=10.0
+        )
         store_get = AsyncMock()
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
         with (
-            patch("app.ingestion.refetch.http_get", new=AsyncMock(return_value=_resp("<html></html>"))),
+            patch(
+                "app.ingestion.refetch.http_get",
+                new=AsyncMock(return_value=_resp("<html></html>")),
+            ),
             patch("app.ingestion.sources.piletilevi.http_get", new=store_get),
             patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
         ):
@@ -294,7 +316,9 @@ class TestTallinnBboxGate:
     @pytest.mark.asyncio
     async def test_in_area_event_ignores_estonia_only_coords(self, mock_db):
         # Tartu: inside Estonia, outside TALLINN_REGION_BBOX. Self-heal would NULL it.
-        event = _future_event(venue_address="Same Street 1, Tallinn", lat=None, lng=None)
+        event = _future_event(
+            venue_address="Same Street 1, Tallinn", lat=None, lng=None
+        )
         summary = await _run(
             mock_db, event, _event_html(street="Same Street 1", lat=58.378, lng=26.729)
         )
@@ -305,7 +329,10 @@ class TestTallinnBboxGate:
     @pytest.mark.asyncio
     async def test_out_of_area_event_keeps_estonia_gate(self, mock_db):
         event = _future_event(
-            venue_address="Same Street 1, Tallinn", lat=None, lng=None, is_out_of_area=True
+            venue_address="Same Street 1, Tallinn",
+            lat=None,
+            lng=None,
+            is_out_of_area=True,
         )
         summary = await _run(
             mock_db, event, _event_html(street="Same Street 1", lat=58.378, lng=26.729)
@@ -322,8 +349,11 @@ class TestAddressCoordsCoupling:
     async def test_address_change_with_coords_updates_triple(self, mock_db):
         event = _future_event(venue_address="Old Street 1, Tallinn")
         summary = await _run(
-            mock_db, event,
-            _event_html(name="Heldeke!", street="Tööstuse tänav 13", lat=59.44, lng=24.75),
+            mock_db,
+            event,
+            _event_html(
+                name="Heldeke!", street="Tööstuse tänav 13", lat=59.44, lng=24.75
+            ),
         )
         assert event.venue_address == "Tööstuse tänav 13, Tallinn"
         assert event.lat == 59.44
@@ -333,9 +363,7 @@ class TestAddressCoordsCoupling:
 
     @pytest.mark.asyncio
     async def test_address_change_without_coords_nulls_coords(self, mock_db):
-        event = _future_event(
-            venue_address="Old Street 1, Tallinn", lat=59.0, lng=24.0
-        )
+        event = _future_event(venue_address="Old Street 1, Tallinn", lat=59.0, lng=24.0)
         summary = await _run(
             mock_db, event, _event_html(name="New Place", street="New Street 5")
         )
@@ -349,7 +377,9 @@ class TestAddressCoordsCoupling:
     async def test_neither_reported_preserves_sibling_triple(self, mock_db):
         # A sibling-copied (address, lat, lng) triple; detail page reports only a name.
         event = _future_event(
-            venue_address="Sibling Addr 9, Tallinn", lat=59.1, lng=24.2,
+            venue_address="Sibling Addr 9, Tallinn",
+            lat=59.1,
+            lng=24.2,
             venue_name="Test Venue",
         )
         summary = await _run(mock_db, event, _event_html(name="Test Venue"))
@@ -364,10 +394,12 @@ class TestAddressCoordsCoupling:
         # Same address; coords differ only in sub-meter float noise → no change.
         event = _future_event(
             venue_address="Same Street 1, Tallinn",
-            lat=59.43793509999999, lng=24.7379351,
+            lat=59.43793509999999,
+            lng=24.7379351,
         )
         summary = await _run(
-            mock_db, event,
+            mock_db,
+            event,
             _event_html(street="Same Street 1", lat=59.4379351, lng=24.73793509999999),
         )
         assert summary["coords_changed"] == 0
@@ -379,7 +411,8 @@ class TestAddressCoordsCoupling:
             venue_address="Same Street 1, Tallinn", lat=59.1, lng=24.1
         )
         summary = await _run(
-            mock_db, event,
+            mock_db,
+            event,
             _event_html(street="Same Street 1", lat=59.5, lng=24.5),
         )
         assert event.venue_address == "Same Street 1, Tallinn"
@@ -405,7 +438,8 @@ class TestAddressCoordsCoupling:
     async def test_fills_empty_address_and_coords(self, mock_db):
         event = _future_event(venue_address=None, lat=None, lng=None)
         summary = await _run(
-            mock_db, event,
+            mock_db,
+            event,
             _event_html(street="Filled Street 2", lat=59.4, lng=24.7),
         )
         assert event.venue_address == "Filled Street 2, Tallinn"
@@ -445,7 +479,9 @@ class TestVenueNameGuard:
     async def test_online_name_left_intact(self, mock_db):
         # Online event: real "MamaOnline" name, no physical address. Same name on
         # the detail page → untouched; address stays empty.
-        event = _future_event(venue_name="MamaOnline", venue_address=None, lat=None, lng=None)
+        event = _future_event(
+            venue_name="MamaOnline", venue_address=None, lat=None, lng=None
+        )
         summary = await _run(mock_db, event, _event_html(name="MamaOnline", price=0.0))
         assert event.venue_name == "MamaOnline"
         assert event.venue_address is None
@@ -515,12 +551,19 @@ class TestThrottleBump:
     @pytest.mark.asyncio
     async def test_unchanged_still_bumps_counters(self, mock_db):
         event = _future_event(
-            venue_name="Test Venue", venue_address="Old Street 1, Tallinn",
-            lat=59.1, lng=24.1, price_min=Decimal("12.00"), price_max=Decimal("12.00"),
+            venue_name="Test Venue",
+            venue_address="Old Street 1, Tallinn",
+            lat=59.1,
+            lng=24.1,
+            price_min=Decimal("12.00"),
+            price_max=Decimal("12.00"),
         )
         summary = await _run(
-            mock_db, event,
-            _event_html(name="Test Venue", street="Old Street 1", lat=59.1, lng=24.1, price=12.0),
+            mock_db,
+            event,
+            _event_html(
+                name="Test Venue", street="Old Street 1", lat=59.1, lng=24.1, price=12.0
+            ),
         )
         assert summary["unchanged"] == 1
         assert event.detail_refetch_count == 1
@@ -556,13 +599,18 @@ class TestRunDeadline:
         # check, commit-interval check, [event2] deadline check (>= deadline
         # this time -> break before event2 is ever touched).
         with (
-            patch("app.ingestion.refetch.http_get", new=AsyncMock(return_value=_resp(html))),
+            patch(
+                "app.ingestion.refetch.http_get",
+                new=AsyncMock(return_value=_resp(html)),
+            ),
             patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
             # Patch the module's `time` name, not time.monotonic globally —
             # the event loop (gather's tasks) reads the global clock too.
             patch(
                 "app.ingestion.refetch.time",
-                MagicMock(monotonic=MagicMock(side_effect=[0.0, 0.0, 0.0, 1.0, 9999.0])),
+                MagicMock(
+                    monotonic=MagicMock(side_effect=[0.0, 0.0, 0.0, 1.0, 9999.0])
+                ),
             ),
         ):
             summary = await refetch_event_details(mock_db)
@@ -612,7 +660,10 @@ class TestPerHostParallelism:
         real_sleep = asyncio.sleep
         with (
             patch("app.ingestion.refetch.http_get", new=fake_get),
-            patch("app.ingestion.refetch.asyncio.sleep", new=lambda *_a, **_k: real_sleep(0)),
+            patch(
+                "app.ingestion.refetch.asyncio.sleep",
+                new=lambda *_a, **_k: real_sleep(0),
+            ),
         ):
             summary = await refetch_event_details(mock_db)
 
@@ -633,9 +684,13 @@ class TestSsrfHostGuard:
     async def test_non_allowlisted_host_is_blocked_not_crashed(self, mock_db):
         good = _future_event(id=1, url="https://fienta.com/good-event")
         evil = _future_event(
-            id=2, url="http://169.254.169.254/latest/meta-data/", detail_refetched_at=None
+            id=2,
+            url="http://169.254.169.254/latest/meta-data/",
+            detail_refetched_at=None,
         )
-        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[good, evil]))
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=[good, evil])
+        )
 
         good_html = _event_html(name="Real Venue", street="Main St 1")
 
@@ -668,9 +723,7 @@ class TestOrganizerSubmissionExcludedFromCandidates:
     the SSRF host allowlist (see adapter.py::insert_normalized_event)."""
 
     @pytest.mark.asyncio
-    async def test_submitted_by_organizer_excluded_from_candidate_query(
-        self, mock_db
-    ):
+    async def test_submitted_by_organizer_excluded_from_candidate_query(self, mock_db):
         captured: dict = {}
 
         def _capture(stmt):
@@ -728,10 +781,14 @@ def test_min_interval_is_one_day() -> None:
 # --- localized text backfill -------------------------------------------------
 
 
-def _hreflang_html(base_url: str, en_url: str, et_url: str, og_title: str = "", desc_text: str = "") -> str:
+def _hreflang_html(
+    base_url: str, en_url: str, et_url: str, og_title: str = "", desc_text: str = ""
+) -> str:
     """Build a page with hreflang alternates and optional og:title + .single__content-dynamic."""
     og = f'<meta property="og:title" content="{og_title}"/>' if og_title else ""
-    desc = f'<div class="single__content-dynamic">{desc_text}</div>' if desc_text else ""
+    desc = (
+        f'<div class="single__content-dynamic">{desc_text}</div>' if desc_text else ""
+    )
     return f"""<html><head>
 {og}
 <link rel="alternate" hreflang="en" href="{en_url}"/>
@@ -794,10 +851,15 @@ class TestLocalizedTextBackfill:
             description_localized=None,
         )
         # JSON-LD Event block with name — should be extracted
-        ld_html = _ld_script('{"@type":"Event","name":"Jazz Night","location":{"@type":"Place"}}')
+        ld_html = _ld_script(
+            '{"@type":"Event","name":"Jazz Night","location":{"@type":"Place"}}'
+        )
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
         with (
-            patch("app.ingestion.refetch.http_get", new=AsyncMock(return_value=_resp(ld_html))),
+            patch(
+                "app.ingestion.refetch.http_get",
+                new=AsyncMock(return_value=_resp(ld_html)),
+            ),
             patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
         ):
             summary = await refetch_event_details(mock_db)
@@ -961,7 +1023,9 @@ class TestPinnedFieldsRespected:
         ("https://example.com/de/event", LOCALIZED_TEXT_FIENTA_LOCALES, None),
     ],
 )
-def test_locale_from_url_path(url: str, locales: frozenset[str], expected: str | None) -> None:
+def test_locale_from_url_path(
+    url: str, locales: frozenset[str], expected: str | None
+) -> None:
     assert locale_from_url_path(url, locales) == expected
 
 
@@ -1012,7 +1076,9 @@ def test_kumu_localized_text_homepage_title_rejected() -> None:
 
 
 def test_kumu_localized_text_valid_event() -> None:
-    soup = _make_soup(f"Näitus: Maailm{KUMU_SITE_TITLE_SUFFIX}", "Some description text")
+    soup = _make_soup(
+        f"Näitus: Maailm{KUMU_SITE_TITLE_SUFFIX}", "Some description text"
+    )
     title, desc = kumu_localized_text(soup)
     assert title == "Näitus: Maailm"
     assert desc == "Some description text"
@@ -1025,7 +1091,9 @@ def test_kumu_localized_text_site_name_prefix_with_separator_rejected() -> None:
 
 
 def test_kumu_localized_text_genitive_prefix_not_rejected() -> None:
-    soup = _make_soup(f"Kumu kunstimuuseumi 100. aastapäeva näitus{KUMU_SITE_TITLE_SUFFIX}")
+    soup = _make_soup(
+        f"Kumu kunstimuuseumi 100. aastapäeva näitus{KUMU_SITE_TITLE_SUFFIX}"
+    )
     title, desc = kumu_localized_text(soup)
     assert title == "Kumu kunstimuuseumi 100. aastapäeva näitus"
 
@@ -1062,7 +1130,9 @@ async def test_refetch_per_locale_merge_keeps_existing(mock_db: MagicMock) -> No
       <div class="single__content-dynamic">Event description ET</div>
     </body></html>"""
 
-    def make_response(text: str, url: str = "https://kumu.ekm.ee/en/syndmus/test-event-4/") -> MagicMock:
+    def make_response(
+        text: str, url: str = "https://kumu.ekm.ee/en/syndmus/test-event-4/"
+    ) -> MagicMock:
         resp = MagicMock(spec=httpx.Response)
         resp.text = text
         resp.url = httpx.URL(url)
@@ -1207,7 +1277,9 @@ class TestSourceGone:
 
     @pytest.mark.asyncio
     async def test_cancelled_after_threshold(self, mock_db):
-        since = datetime.now(TALLINN_TZ) - timedelta(days=REFETCH_GONE_CANCEL_AFTER_DAYS)
+        since = datetime.now(TALLINN_TZ) - timedelta(
+            days=REFETCH_GONE_CANCEL_AFTER_DAYS
+        )
         event = _future_event(source_gone_since=since)
         summary, cancel, emails = await _run_failing(mock_db, event, _status_error(404))
         cancel.assert_awaited_once()
@@ -1220,7 +1292,9 @@ class TestSourceGone:
 
     @pytest.mark.asyncio
     async def test_not_cancelled_before_threshold(self, mock_db):
-        since = datetime.now(TALLINN_TZ) - timedelta(days=REFETCH_GONE_CANCEL_AFTER_DAYS - 1)
+        since = datetime.now(TALLINN_TZ) - timedelta(
+            days=REFETCH_GONE_CANCEL_AFTER_DAYS - 1
+        )
         event = _future_event(source_gone_since=since)
         summary, cancel, _ = await _run_failing(mock_db, event, _status_error(404))
         cancel.assert_not_awaited()
@@ -1228,7 +1302,9 @@ class TestSourceGone:
 
     @pytest.mark.asyncio
     async def test_dedup_representative_with_live_sibling_spared(self, mock_db):
-        since = datetime.now(TALLINN_TZ) - timedelta(days=REFETCH_GONE_CANCEL_AFTER_DAYS + 1)
+        since = datetime.now(TALLINN_TZ) - timedelta(
+            days=REFETCH_GONE_CANCEL_AFTER_DAYS + 1
+        )
         event = _future_event(source_gone_since=since)
         summary, cancel, _ = await _run_failing(
             mock_db, event, _status_error(404), spared={event.id}
@@ -1254,7 +1330,10 @@ class TestSourceGone:
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
         emails = AsyncMock(side_effect=lambda *a, **k: order.append("email"))
         with (
-            patch("app.ingestion.refetch.http_get", new=AsyncMock(side_effect=_status_error(410))),
+            patch(
+                "app.ingestion.refetch.http_get",
+                new=AsyncMock(side_effect=_status_error(410)),
+            ),
             patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
             patch(
                 "app.ingestion.refetch._ids_without_live_sibling",
@@ -1264,14 +1343,18 @@ class TestSourceGone:
                 "app.ingestion.refetch.cancel_events_and_resolve_reports",
                 new=AsyncMock(return_value=[(event, [report])]),
             ),
-            patch("app.ingestion.refetch.send_report_resolution_emails_bulk", new=emails),
+            patch(
+                "app.ingestion.refetch.send_report_resolution_emails_bulk", new=emails
+            ),
         ):
             await refetch_event_details(mock_db)
         assert order[-2:] == ["commit", "email"]
 
     @pytest.mark.asyncio
     async def test_success_clears_marker(self, mock_db):
-        event = _future_event(source_gone_since=datetime.now(TALLINN_TZ) - timedelta(days=1))
+        event = _future_event(
+            source_gone_since=datetime.now(TALLINN_TZ) - timedelta(days=1)
+        )
         await _run(mock_db, event, "<html><body>no jsonld here</body></html>")
         assert event.source_gone_since is None
 

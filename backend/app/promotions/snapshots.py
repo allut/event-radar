@@ -17,7 +17,9 @@ from app.models.promotions import Promotion, PromotionSnapshot
 
 
 def label_text(promotion: Promotion) -> str:
-    return PROMOTION_LABEL_TEXT_TEMPLATE.format(advertiser=promotion.advertiser_legal_name)
+    return PROMOTION_LABEL_TEXT_TEMPLATE.format(
+        advertiser=promotion.advertiser_legal_name
+    )
 
 
 def description_excerpt(event: Event) -> str | None:
@@ -53,7 +55,9 @@ async def take_snapshot(
     return snapshot
 
 
-async def list_snapshots(db: AsyncSession, promotion_id: int) -> list[PromotionSnapshot]:
+async def list_snapshots(
+    db: AsyncSession, promotion_id: int
+) -> list[PromotionSnapshot]:
     """Newest first."""
     return list(
         (
@@ -80,8 +84,12 @@ def serialize_snapshot(snapshot: PromotionSnapshot) -> dict:
         "description_excerpt": snapshot.description_excerpt,
         "image_url": snapshot.image_url,
         "venue_name": snapshot.venue_name,
-        "event_starts_at": snapshot.event_starts_at.isoformat() if snapshot.event_starts_at else None,
-        "event_ends_at": snapshot.event_ends_at.isoformat() if snapshot.event_ends_at else None,
+        "event_starts_at": snapshot.event_starts_at.isoformat()
+        if snapshot.event_starts_at
+        else None,
+        "event_ends_at": snapshot.event_ends_at.isoformat()
+        if snapshot.event_ends_at
+        else None,
         "start_date": snapshot.start_date.isoformat(),
         "end_date": snapshot.end_date.isoformat(),
         "net_price_cents": snapshot.net_price_cents,

@@ -6,7 +6,9 @@ from app.i18n import t
 
 class TestBuildMagicLinkHtml:
     def test_starts_with_doctype(self):
-        html = build_magic_link_html("https://example.com/auth/verify?token=abc", 15, "en")
+        html = build_magic_link_html(
+            "https://example.com/auth/verify?token=abc", 15, "en"
+        )
         assert html.startswith("<!DOCTYPE html>")
 
     def test_verify_url_escaped_in_cta_href(self):

@@ -1,4 +1,5 @@
 """Tests for POST /reports."""
+
 import http
 from unittest.mock import AsyncMock, patch
 
@@ -171,9 +172,7 @@ class TestSubmitReport:
         assert insert_values["detail"] is None
 
     @pytest.mark.asyncio
-    async def test_non_public_event_returns_404(
-        self, mock_db, make_user, make_request
-    ):
+    async def test_non_public_event_returns_404(self, mock_db, make_user, make_request):
         """public_event_filter() enforcement — draft/internal events must 404,
         not leak existence via a distinct error."""
         from app.routers.reports import ReportBody, submit_report
@@ -280,9 +279,7 @@ class TestFirstReportNotification:
             "app.routers.reports.send_report_notification", new=AsyncMock()
         ) as mock_send:
             await submit_report(
-                body=ReportBody(
-                    event_id=10, reason="spam_or_scam", detail="typo fix"
-                ),
+                body=ReportBody(event_id=10, reason="spam_or_scam", detail="typo fix"),
                 request=make_request(method="POST", path="/reports"),
                 current_user=make_user(),
                 db=mock_db,

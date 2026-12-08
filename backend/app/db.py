@@ -6,6 +6,7 @@ from pathlib import Path
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -17,6 +18,7 @@ from app.constants.ops import (
     ALEMBIC_DIR_NAME,
     DB_POOL_RECYCLE_SECONDS,
     ERROR_SCHEMA_DRIFT,
+    PG_SQLSTATE_DEADLOCK_DETECTED,
 )
 
 log = logging.getLogger(__name__)
@@ -98,6 +100,16 @@ async def run_in_session(
         except Exception:
             await db.rollback()
             raise
+
+
+def is_deadlock(exc: BaseException) -> bool:
+    """True when ``exc`` is Postgres aborting the transaction as a deadlock
+    victim. The whole transaction rolled back, so re-running it from the top is
+    safe for a job that re-reads its own work list."""
+    return (
+        isinstance(exc, DBAPIError)
+        and getattr(exc.orig, "sqlstate", None) == PG_SQLSTATE_DEADLOCK_DETECTED
+    )
 
 
 def mask_db_url(url: str) -> str:

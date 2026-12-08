@@ -1,4 +1,5 @@
 """Tests for organizer venue CRUD (routers/organizer_venues.py)."""
+
 import http
 from unittest.mock import MagicMock
 
@@ -122,7 +123,10 @@ class TestCreateVenue:
 
         body = VenueBody(name="Test Venue", address="Test Street 1")
         result = await create_venue(
-            body, make_request(method="POST", path="/organizer/venues"), organizer, mock_db
+            body,
+            make_request(method="POST", path="/organizer/venues"),
+            organizer,
+            mock_db,
         )
 
         mock_db.add.assert_called_once()

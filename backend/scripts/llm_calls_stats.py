@@ -11,6 +11,7 @@ Run from backend/ with the venv active:
     python scripts/llm_calls_stats.py            # last 7 days
     python scripts/llm_calls_stats.py --days 30
 """
+
 import argparse
 import asyncio
 import os
@@ -83,7 +84,7 @@ def normalize_url(url: str) -> str:
     and rejects libpq-only params such as channel_binding."""
     for prefix in ("postgresql://", "postgres://"):
         if url.startswith(prefix):
-            url = "postgresql+asyncpg://" + url[len(prefix):]
+            url = "postgresql+asyncpg://" + url[len(prefix) :]
     parts = urlsplit(url)
     query = [
         ("ssl" if k == "sslmode" else k, v)
@@ -120,7 +121,9 @@ async def main(days: int) -> int:
         async with engine.connect() as conn:
             tokens = (await conn.execute(TOKENS_SQL, {"days": days})).all()
             peaks = (
-                await conn.execute(PEAK_MINUTES_SQL, {"days": days, "limit": PEAK_MINUTES_SHOWN})
+                await conn.execute(
+                    PEAK_MINUTES_SQL, {"days": days, "limit": PEAK_MINUTES_SHOWN}
+                )
             ).all()
             failures = (await conn.execute(FAILURES_SQL, {"days": days})).all()
     finally:
@@ -128,11 +131,28 @@ async def main(days: int) -> int:
 
     print_table(
         "completion_tokens and prompt_tokens, successful calls",
-        ["provider", "task", "count", "p50", "p95", "max", "prompt p50", "prompt p95", "prompt max"],
+        [
+            "provider",
+            "task",
+            "count",
+            "p50",
+            "p95",
+            "max",
+            "prompt p50",
+            "prompt p95",
+            "prompt max",
+        ],
         [
             [
-                r.provider, r.task, r.n, round(r.p50), round(r.p95), r.max_tokens,
-                round(r.prompt_p50), round(r.prompt_p95), r.prompt_max,
+                r.provider,
+                r.task,
+                r.n,
+                round(r.p50),
+                round(r.p95),
+                r.max_tokens,
+                round(r.prompt_p50),
+                round(r.prompt_p95),
+                r.prompt_max,
             ]
             for r in tokens
         ],
@@ -140,7 +160,10 @@ async def main(days: int) -> int:
     print_table(
         f"busiest minutes (top {PEAK_MINUTES_SHOWN} by total tokens, all attempts)",
         ["provider", "minute", "calls", "tokens"],
-        [[r.provider, r.minute.strftime("%Y-%m-%d %H:%M"), r.calls, r.tokens] for r in peaks],
+        [
+            [r.provider, r.minute.strftime("%Y-%m-%d %H:%M"), r.calls, r.tokens]
+            for r in peaks
+        ],
     )
     print_table(
         "failures by reason",

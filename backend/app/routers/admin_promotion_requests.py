@@ -194,7 +194,8 @@ async def admin_grant_promotion_request(
 
 
 @router.post(
-    "/promotion-requests/{request_id}/decline", dependencies=[Depends(get_current_admin)]
+    "/promotion-requests/{request_id}/decline",
+    dependencies=[Depends(get_current_admin)],
 )
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_decline_promotion_request(
@@ -217,7 +218,9 @@ async def admin_decline_promotion_request(
         now = now_tallinn()
         async with AsyncSessionLocal() as db:
             try:
-                promotion_request = await decline_promotion_request(db, request_id, reason, now)
+                promotion_request = await decline_promotion_request(
+                    db, request_id, reason, now
+                )
             except RequestNotFound:
                 await db.rollback()
                 raise HTTPException(

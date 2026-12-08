@@ -26,6 +26,8 @@ jobs:
         working-directory: backend
       - run: python -m ruff check . ../scripts
         working-directory: backend
+      - run: python -m ruff format --check . ../scripts
+        working-directory: backend
       - run: python -m mypy app ../scripts
         working-directory: backend
       - run: npm ci

@@ -47,7 +47,9 @@ async def client(db) -> AsyncIterator[AsyncClient]:
 
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_current_user] = lambda: Viewer.user
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c
 
 
@@ -56,13 +58,19 @@ async def setup_user(db, make, n_promos: int = 1):
     events = await organic(make)
     (user,) = await users(db, 1)
     Viewer.user = user
-    db.add(DailyFeed(user_id=user.id, feed_date=today(), event_ids=[e.id for e in events[:5]]))
+    db.add(
+        DailyFeed(
+            user_id=user.id, feed_date=today(), event_ids=[e.id for e in events[:5]]
+        )
+    )
     promos = []
     for i in range(n_promos):
         ev, promo = await promoted(make, await make.organizer(f"Org{i}"))
         promos.append((ev, promo))
     db.add(
-        DailySponsoredSlot(user_id=user.id, slot_date=today(), promotion_id=promos[0][1].id)
+        DailySponsoredSlot(
+            user_id=user.id, slot_date=today(), promotion_id=promos[0][1].id
+        )
     )
     await db.flush()
     return user, events[:5], promos
@@ -71,7 +79,8 @@ async def setup_user(db, make, n_promos: int = 1):
 async def stored(db, user) -> DailySponsoredSlot:
     return await db.scalar(
         select(DailySponsoredSlot).where(
-            DailySponsoredSlot.user_id == user.id, DailySponsoredSlot.slot_date == today()
+            DailySponsoredSlot.user_id == user.id,
+            DailySponsoredSlot.slot_date == today(),
         )
     )
 
@@ -89,7 +98,9 @@ async def test_feed_returns_the_stored_slot_after_the_five(client, db, make) -> 
 
 
 @pytest.mark.asyncio
-async def test_five_is_identical_with_and_without_a_slot(client, db, make, monkeypatch) -> None:
+async def test_five_is_identical_with_and_without_a_slot(
+    client, db, make, monkeypatch
+) -> None:
     await setup_user(db, make)
     with_slot = (await client.get("/feed")).json()
     monkeypatch.setattr(settings, "PROMOTIONS_SLOTS_ENABLED", False)
@@ -114,7 +125,9 @@ async def test_bot_user_agent_gets_no_slot(client, db, make) -> None:
 
 
 @pytest.mark.asyncio
-async def test_failing_stored_pick_is_swapped_once_stored_and_sticks(client, db, make) -> None:
+async def test_failing_stored_pick_is_swapped_once_stored_and_sticks(
+    client, db, make
+) -> None:
     user, _, promos = await setup_user(db, make, n_promos=2)
     first_ev, first = promos[0]
     second_ev, second = promos[1]
@@ -133,7 +146,8 @@ async def test_failing_stored_pick_is_swapped_once_stored_and_sticks(client, db,
     await counters.flush(db)
     stat = await db.scalar(
         select(PromotionDailyStat).where(
-            PromotionDailyStat.promotion_id == second.id, PromotionDailyStat.day == today()
+            PromotionDailyStat.promotion_id == second.id,
+            PromotionDailyStat.day == today(),
         )
     )
     assert getattr(stat, PROMOTION_STAT_DAILY5_PLACED) == 1
@@ -154,7 +168,11 @@ async def test_swap_collapses_when_nothing_is_left_and_sticks(client, db, make) 
     await db.flush()
     assert "sponsored_slot" not in (await client.get("/feed")).json()
     row = await stored(db, user)
-    assert (row.promotion_id, row.is_swap, row.replaced_promotion_id) == (None, True, promo.id)
+    assert (row.promotion_id, row.is_swap, row.replaced_promotion_id) == (
+        None,
+        True,
+        promo.id,
+    )
     ev.promotion_restriction = "none"
     await db.flush()
     assert "sponsored_slot" not in (await client.get("/feed")).json()
@@ -168,7 +186,9 @@ async def test_swap_never_repeats_the_cooldown_or_a_viewer_excluded_promotion(
     # The only replacement was shown to this user two days ago.
     db.add(
         DailySponsoredSlot(
-            user_id=user.id, slot_date=today() - timedelta(days=2), promotion_id=promos[1][1].id
+            user_id=user.id,
+            slot_date=today() - timedelta(days=2),
+            promotion_id=promos[1][1].id,
         )
     )
     promos[0][0].promotion_restriction = "gambling"

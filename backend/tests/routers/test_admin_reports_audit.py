@@ -15,7 +15,11 @@ from app.constants.admin import (
     ADMIN_ACTION_TAKEDOWN_REPORTED_EVENT,
 )
 from app.constants.core import APP_ENV_DEVELOPMENT
-from tests.routers.conftest import admin_action_calls, patch_admin_settings, scalars_returning
+from tests.routers.conftest import (
+    admin_action_calls,
+    patch_admin_settings,
+    scalars_returning,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -41,7 +45,9 @@ async def test_resolve_reports_writes_one_admin_action_row(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
         patch("app.events.cancellation.send_report_outcome_email", new=AsyncMock()),
     ):
         mock_settings.ADMIN_PASSWORD = ""
@@ -73,7 +79,9 @@ async def test_resolve_reports_writes_no_admin_action_row_when_not_found(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -114,7 +122,9 @@ async def test_takedown_writes_one_admin_action_row(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
         patch("app.events.cancellation.send_report_outcome_email", new=AsyncMock()),
     ):
         mock_settings.ADMIN_PASSWORD = ""
@@ -146,7 +156,9 @@ async def test_takedown_writes_no_admin_action_row_when_not_found(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT

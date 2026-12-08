@@ -22,7 +22,9 @@ async def test_no_api_key_logs_and_skips_send(patch_client, monkeypatch):
 @pytest.mark.asyncio
 async def test_success_posts_expected_payload(patch_client, monkeypatch):
     monkeypatch.setattr(contact.settings, "RESEND_API_KEY", "re_key")
-    monkeypatch.setattr(contact.settings, "RESEND_FROM_ADDRESS", "noreply@radar.example")
+    monkeypatch.setattr(
+        contact.settings, "RESEND_FROM_ADDRESS", "noreply@radar.example"
+    )
     monkeypatch.setattr(contact.settings, "CONTACT_TO_ADDRESS", "owner@radar.example")
 
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
@@ -49,7 +51,9 @@ async def test_multiline_name_collapsed_in_subject(patch_client, monkeypatch):
     resp = MagicMock(status_code=httpx.codes.OK, text="ok")
     post = patch_client(resend, resp)
 
-    await contact.send_contact_message("Jane\nSubject: hijacked", "jane@example.com", "hi")
+    await contact.send_contact_message(
+        "Jane\nSubject: hijacked", "jane@example.com", "hi"
+    )
 
     body = post.call_args.kwargs["json"]
     assert "\n" not in body["subject"]

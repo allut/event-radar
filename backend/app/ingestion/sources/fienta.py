@@ -159,7 +159,11 @@ def _merge_location(detail: dict[str, Any]) -> tuple[float | None, float | None]
     if detail:
         d_lat: float | None = detail.get("lat")
         d_lng: float | None = detail.get("lng")
-        if d_lat is not None and d_lng is not None and coords_in_event_area(d_lat, d_lng, out_of_area=False):
+        if (
+            d_lat is not None
+            and d_lng is not None
+            and coords_in_event_area(d_lat, d_lng, out_of_area=False)
+        ):
             return d_lat, d_lng
     return None, None
 
@@ -191,8 +195,12 @@ def _merge_price(
             detail_price_max if detail_price_max is not None else listing_price_max
         )
     else:
-        price_min = detail_price_min if detail_price_min is not None else listing_price_min
-        price_max = detail_price_max if detail_price_max is not None else listing_price_max
+        price_min = (
+            detail_price_min if detail_price_min is not None else listing_price_min
+        )
+        price_max = (
+            detail_price_max if detail_price_max is not None else listing_price_max
+        )
 
     currency: str | None = listing_currency or (detail.get("currency") or None)
     return price_min, price_max, currency, has_free_tier
@@ -307,8 +315,7 @@ class FientaAdapter(SourceAdapter):
             semaphore = asyncio.Semaphore(DETAIL_FETCH_CONCURRENCY)
 
             new_items = [
-                item for item in all_events
-                if str(item.get("id", "")) not in known_ids
+                item for item in all_events if str(item.get("id", "")) not in known_ids
             ]
             if len(new_items) > FIENTA_MAX_DETAIL_FETCHES:
                 log.warning(
@@ -458,7 +465,9 @@ class FientaAdapter(SourceAdapter):
                     # is authoritative for its description, with JSON-LD plain
                     # text as fallback when the API field is absent.
                     loc_name, jsonld_desc = text_from_jsonld_items(jsonld_items, soup)
-                    html_desc = sanitize_html(item.get("description")) or sanitize_html(jsonld_desc)
+                    html_desc = sanitize_html(item.get("description")) or sanitize_html(
+                        jsonld_desc
+                    )
                     if loc_name:
                         loc_titles[primary_locale] = loc_name
                     if html_desc:

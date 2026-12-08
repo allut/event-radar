@@ -22,7 +22,10 @@ def _modules() -> list[tuple[str, ast.Module]]:
     found = []
     for path in sorted(APP_DIR.rglob("*.py")):
         name = ".".join(("app", *path.relative_to(APP_DIR).with_suffix("").parts))
-        found.append((name.removesuffix(".__init__"), ast.parse(path.read_text(encoding="utf-8"))))
+        found.append((
+            name.removesuffix(".__init__"),
+            ast.parse(path.read_text(encoding="utf-8")),
+        ))
     return found
 
 

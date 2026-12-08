@@ -140,7 +140,13 @@ class Settings(BaseSettings):
         "times": {"evening": 0.9, "weekend": 0.7, "late_night": 0.4},
     }
     PERSONA_ROMANCE_SEEKER_AFFINITY: dict[str, Any] = {
-        "categories": {"romantic": 1.0, "food_drink": 0.7, "music": 0.5, "cinema": 0.5, "theater": 0.4},
+        "categories": {
+            "romantic": 1.0,
+            "food_drink": 0.7,
+            "music": 0.5,
+            "cinema": 0.5,
+            "theater": 0.4,
+        },
         "vibes": {"intimate": 1.0, "trendy": 0.5, "casual": 0.4},
         "times": {"evening": 0.9, "weekend": 0.7},
     }
@@ -156,13 +162,13 @@ class Settings(BaseSettings):
     EDGE_SHARED_SECRET: str = ""
 
     # Admin / internal security
-    ADMIN_USERNAME: str = ADMIN_USERNAME_DEFAULT  # Basic-auth username for /admin/* endpoints
+    ADMIN_USERNAME: str = (
+        ADMIN_USERNAME_DEFAULT  # Basic-auth username for /admin/* endpoints
+    )
     ADMIN_PASSWORD: str = (
         ""  # Basic-auth password for /admin/* endpoints; empty = disabled (dev only)
     )
-    ADMIN_TOTP_SECRET: str = (
-        ""  # RFC 6238 base32 TOTP secret for POST /admin/auth/login; empty = disabled (dev only)
-    )
+    ADMIN_TOTP_SECRET: str = ""  # RFC 6238 base32 TOTP secret for POST /admin/auth/login; empty = disabled (dev only)
     ADMIN_SESSION_EPOCH: str = (
         ""  # Bump (any new value) to invalidate every outstanding admin session on
         # the next deploy — see generate_admin_session_token/verify_admin_session_token.
@@ -175,7 +181,9 @@ class Settings(BaseSettings):
         ""  # Resend API key for transactional email; empty = log-only (dev)
     )
     RESEND_FROM_ADDRESS: str = "Event Radar <noreply@send.eventradar.ee>"
-    CONTACT_TO_ADDRESS: str = "contact@eventradar.ee"  # owner inbox for contact-form mail
+    CONTACT_TO_ADDRESS: str = (
+        "contact@eventradar.ee"  # owner inbox for contact-form mail
+    )
     FRONTEND_URL: str = "http://localhost:5173"  # Base URL for magic-link verification
     BACKEND_URL: str = "http://localhost:8000"  # Absolute API host — needed by the
     # RFC 8058 List-Unsubscribe email header, which mail providers call server-side
@@ -226,9 +234,7 @@ class Settings(BaseSettings):
 
     # Logging
     LOG_LEVEL: str = LOG_LEVEL_DEFAULT
-    LOG_SHIP_URL: str = (
-        ""  # e.g. https://api.axiom.co/v1/datasets/event-radar/ingest ; empty = no shipping
-    )
+    LOG_SHIP_URL: str = ""  # e.g. https://api.axiom.co/v1/datasets/event-radar/ingest ; empty = no shipping
     LOG_SHIP_TOKEN: str = ""  # Bearer token for the log drain (Axiom ingest token)
 
     @field_validator("LOG_LEVEL")

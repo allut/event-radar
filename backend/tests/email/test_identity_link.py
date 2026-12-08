@@ -19,8 +19,12 @@ VERIFY_URL = "https://app.example.com/auth/verify?token=abc&x=1"
 
 @pytest.mark.parametrize("locale", ["en", "et", "ru"])
 def test_confirmation_names_the_address_and_carries_the_link(locale):
-    html = build_google_link_confirmation_html(VERIFY_URL, 15, "person@yahoo.com", locale)
-    text = build_google_link_confirmation_text(VERIFY_URL, 15, "person@yahoo.com", locale)
+    html = build_google_link_confirmation_html(
+        VERIFY_URL, 15, "person@yahoo.com", locale
+    )
+    text = build_google_link_confirmation_text(
+        VERIFY_URL, 15, "person@yahoo.com", locale
+    )
 
     assert "person@yahoo.com" in html
     assert "person@yahoo.com" in text
@@ -82,7 +86,9 @@ async def test_send_google_link_confirmation_never_logs_token_without_api_key(
     await email.send_google_link_confirmation("person@yahoo.com", "tok123")
 
     post.assert_not_awaited()
-    assert all("tok123" not in r.getMessage() for r in caplog.records if r.levelno >= 30)
+    assert all(
+        "tok123" not in r.getMessage() for r in caplog.records if r.levelno >= 30
+    )
 
 
 @pytest.mark.asyncio
@@ -112,7 +118,9 @@ async def test_send_identity_linked_notice_skips_without_api_key(
 
 
 def test_notice_headers_carry_brand_mark():
-    confirmation = build_google_link_confirmation_html(VERIFY_URL, 15, "a@b.example", "en")
+    confirmation = build_google_link_confirmation_html(
+        VERIFY_URL, 15, "a@b.example", "en"
+    )
     notice = build_identity_linked_html("a@b.example", "en")
 
     assert "cid:event-radar-mark" in confirmation

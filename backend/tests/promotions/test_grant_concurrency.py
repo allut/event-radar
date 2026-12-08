@@ -82,7 +82,9 @@ async def test_two_concurrent_grants_for_the_last_cap_day_leave_exactly_one(
         assert sorted(results) == [False, True]
         async with sessionmaker_for() as check:
             held = await check.scalar(
-                select(func.count()).select_from(Promotion).where(
+                select(func.count())
+                .select_from(Promotion)
+                .where(
                     Promotion.event_id.in_(created_events),
                     Promotion.start_date <= day[1],
                     Promotion.end_date >= day[0],
@@ -91,9 +93,13 @@ async def test_two_concurrent_grants_for_the_last_cap_day_leave_exactly_one(
         assert held == PROMOTION_LIVE_CAP
     finally:
         async with sessionmaker_for() as cleanup:
-            await cleanup.execute(delete(Promotion).where(Promotion.event_id.in_(created_events)))
+            await cleanup.execute(
+                delete(Promotion).where(Promotion.event_id.in_(created_events))
+            )
             await cleanup.execute(delete(Event).where(Event.id.in_(created_events)))
-            await cleanup.execute(delete(Organizer).where(Organizer.id.in_(created_orgs)))
+            await cleanup.execute(
+                delete(Organizer).where(Organizer.id.in_(created_orgs))
+            )
             await cleanup.commit()
 
 
@@ -125,10 +131,16 @@ async def test_a_grant_and_an_edit_racing_for_the_last_cap_day_leave_exactly_one
 
             for _ in range(PROMOTION_LIVE_CAP - 1):
                 await grant_promotion(
-                    setup, await new_event(), GrantRequest(d(21), d(23), "A", "12345678"), NOW
+                    setup,
+                    await new_event(),
+                    GrantRequest(d(21), d(23), "A", "12345678"),
+                    NOW,
                 )
             editor = await grant_promotion(
-                setup, await new_event(), GrantRequest(d(18), d(20), "A", "12345678"), NOW
+                setup,
+                await new_event(),
+                GrantRequest(d(18), d(20), "A", "12345678"),
+                NOW,
             )
             editor_id = editor.id
             grantee_id = (await new_event()).id
@@ -139,7 +151,9 @@ async def test_a_grant_and_an_edit_racing_for_the_last_cap_day_leave_exactly_one
                 ev = await s.get(Event, grantee_id)
                 assert ev is not None
                 try:
-                    await grant_promotion(s, ev, GrantRequest(d(21), d(23), "A", "12345678"), NOW)
+                    await grant_promotion(
+                        s, ev, GrantRequest(d(21), d(23), "A", "12345678"), NOW
+                    )
                 except PromotionRefused:
                     await s.rollback()
                     return False
@@ -161,7 +175,9 @@ async def test_a_grant_and_an_edit_racing_for_the_last_cap_day_leave_exactly_one
         assert sorted(results) == [False, True]
         async with sessionmaker_for() as check:
             held = await check.scalar(
-                select(func.count()).select_from(Promotion).where(
+                select(func.count())
+                .select_from(Promotion)
+                .where(
                     Promotion.event_id.in_(created_events),
                     Promotion.start_date <= d(22),
                     Promotion.end_date >= d(22),
@@ -171,8 +187,14 @@ async def test_a_grant_and_an_edit_racing_for_the_last_cap_day_leave_exactly_one
     finally:
         async with sessionmaker_for() as cleanup:
             ids = select(Promotion.id).where(Promotion.event_id.in_(created_events))
-            await cleanup.execute(delete(PromotionSnapshot).where(PromotionSnapshot.promotion_id.in_(ids)))
-            await cleanup.execute(delete(Promotion).where(Promotion.event_id.in_(created_events)))
+            await cleanup.execute(
+                delete(PromotionSnapshot).where(PromotionSnapshot.promotion_id.in_(ids))
+            )
+            await cleanup.execute(
+                delete(Promotion).where(Promotion.event_id.in_(created_events))
+            )
             await cleanup.execute(delete(Event).where(Event.id.in_(created_events)))
-            await cleanup.execute(delete(Organizer).where(Organizer.id.in_(created_orgs)))
+            await cleanup.execute(
+                delete(Organizer).where(Organizer.id.in_(created_orgs))
+            )
             await cleanup.commit()

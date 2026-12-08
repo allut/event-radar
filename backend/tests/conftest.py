@@ -6,14 +6,15 @@ os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production-32chars")
 
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import event as sa_event
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from starlette.requests import Request
 
@@ -27,10 +28,13 @@ from app._generated.shared_constants import (
 )
 from app.constants.core import TALLINN_TZ
 from app.constants.events import TALLINN_CENTER_LAT, TALLINN_CENTER_LNG
+from app.constants.ops import PG_SQLSTATE_DEADLOCK_DETECTED
+from app.constants.promotions import PROMOTION_STATUS_PAID
 from app.models.ingestion import Source
 from app.models.claims import Claim, Publisher
 from app.models.events import Event, EventSource
 from app.models.organizers import Organizer, Venue
+from app.models.promotions import Promotion
 
 
 DEV_DB_NAME = "eventradar"
@@ -100,6 +104,7 @@ def make_user():
         u.created_at = MagicMock()
         u.created_at.isoformat.return_value = "2026-05-13T06:00:00+00:00"
         return u
+
     return _factory
 
 
@@ -108,11 +113,20 @@ def session_factory(db):
     async context manager, matching `async with AsyncSessionLocal() as db:`.
     Shared by every test module that monkeypatches a module-level
     `AsyncSessionLocal` binding rather than overriding the `get_db` dependency."""
+
     @asynccontextmanager
     async def _ctx():
         yield db
 
     return MagicMock(side_effect=lambda: _ctx())
+
+
+def deadlock_error() -> DBAPIError:
+    """The ``DBAPIError`` SQLAlchemy raises when Postgres aborts a transaction
+    as a deadlock victim: the asyncpg dialect copies the SQLSTATE onto ``.orig``."""
+    orig = Exception("deadlock detected")
+    orig.sqlstate = PG_SQLSTATE_DEADLOCK_DETECTED  # type: ignore[attr-defined]
+    return DBAPIError("UPDATE events", {}, orig)
 
 
 @pytest.fixture
@@ -122,6 +136,7 @@ def patch_client(monkeypatch):
     Returns that post mock. Shared by every outbound-HTTP email sender test
     (auth magic link, contact, report notify/reporter, claim resolution) — each patches the shared
     module's httpx binding, so the module is a required argument."""
+
     def _factory(module, resp):
         post = AsyncMock(return_value=resp)
 
@@ -133,6 +148,7 @@ def patch_client(monkeypatch):
 
         monkeypatch.setattr(module.httpx, "AsyncClient", MagicMock(side_effect=_ctx))
         return post
+
     return _factory
 
 
@@ -155,6 +171,7 @@ def make_organizer():
         o.created_at = MagicMock()
         o.created_at.isoformat.return_value = "2026-05-13T06:00:00+00:00"
         return o
+
     return _factory
 
 
@@ -296,6 +313,7 @@ def make_report():
         r.created_at = datetime(2026, 5, 13, 6, 0, 0, tzinfo=timezone.utc)
         r.resolved_at = None
         return r
+
     return _factory
 
 
@@ -304,6 +322,7 @@ def make_request():
     """Factory for a real starlette Request — slowapi's @limiter.limit requires an
     actual Request instance (isinstance check), not a MagicMock. Shared across
     router tests that call a rate-limited endpoint function directly."""
+
     def _factory(
         accept_language: str = "",
         method: str = "GET",
@@ -312,16 +331,15 @@ def make_request():
         headers = (
             [(b"accept-language", accept_language.encode())] if accept_language else []
         )
-        return Request(
-            {
-                "type": "http",
-                "method": method,
-                "path": path,
-                "query_string": b"",
-                "headers": headers,
-                "client": ("127.0.0.1", 9999),
-            }
-        )
+        return Request({
+            "type": "http",
+            "method": method,
+            "path": path,
+            "query_string": b"",
+            "headers": headers,
+            "client": ("127.0.0.1", 9999),
+        })
+
     return _factory
 
 
@@ -390,7 +408,12 @@ def count_statements(db: AsyncSession) -> Iterator[list[str]]:
     statements: list[str] = []
 
     def tap(conn: Any, cursor: Any, statement: str, *_: Any) -> None:
-        if not statement.lstrip().upper().startswith(("SAVEPOINT", "RELEASE", "ROLLBACK")):
+        if (
+            not statement
+            .lstrip()
+            .upper()
+            .startswith(("SAVEPOINT", "RELEASE", "ROLLBACK"))
+        ):
             statements.append(statement)
 
     sync_engine = db.bind.sync_engine
@@ -406,7 +429,9 @@ def count_statements(db: AsyncSession) -> Iterator[list[str]]:
 _factory_counter = itertools.count(1)
 
 
-def at_tallinn(y: int, m: int, d: int, hh: int = 12, mm: int = 0, ss: int = 0) -> datetime:
+def at_tallinn(
+    y: int, m: int, d: int, hh: int = 12, mm: int = 0, ss: int = 0
+) -> datetime:
     return datetime(y, m, d, hh, mm, ss, tzinfo=TALLINN_TZ)
 
 
@@ -415,7 +440,8 @@ EVENT_END = at_tallinn(2090, 2, 28, 22)
 
 
 class Factory:
-    """Flushed rows on the `db` session: organizers, venues, events, claims."""
+    """Flushed rows on the `db` session: organizers, venues, events, listings,
+    claims, Promotions."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.db = session
@@ -462,17 +488,82 @@ class Factory:
         await self.db.refresh(ev)  # series_key is trigger-maintained
         return ev
 
-    async def publisher_claim(
-        self, event: Event, organizer: Organizer, *, dormant: bool = False, status: str = CLAIM_STATUS_APPROVED
-    ) -> Claim:
-        n = next(_factory_counter)
-        source = Source(slug=f"factory-src-{n}-{os.getpid()}", kind="html", config={})
+    async def source(self, slug: str | None = None) -> Source:
+        """The Source with `slug`, created if missing; with no slug, a new one."""
+        if slug is not None:
+            found = await self.db.scalar(select(Source).where(Source.slug == slug))
+            if found is not None:
+                return found
+        else:
+            slug = f"factory-src-{next(_factory_counter)}-{os.getpid()}"
+        source = Source(slug=slug, kind="html", config={})
         self.db.add(source)
         await self.db.flush()
+        return source
+
+    async def listing(
+        self,
+        event: Event,
+        source: Source | str | None = None,
+        *,
+        publisher: Publisher | None = None,
+    ) -> EventSource:
+        """List `event` under a Source (a slug names one, created if missing)."""
+        if not isinstance(source, Source):
+            source = await self.source(source)
+        row = EventSource(
+            event_id=event.id,
+            source_id=source.id,
+            publisher_id=publisher.id if publisher else None,
+        )
+        self.db.add(row)
+        await self.db.flush()
+        return row
+
+    async def promotion(
+        self,
+        event: Event,
+        organizer: Organizer,
+        *,
+        start: date,
+        end: date,
+        status: str = PROMOTION_STATUS_PAID,
+        **kw: Any,
+    ) -> Promotion:
+        """A Promotion over the inclusive `start`..`end` window; `kw` sets any
+        other column (`net_price_cents`, `paid_at`, `is_complimentary`...)."""
+        fields: dict[str, Any] = dict(
+            event_id=event.id,
+            organizer_id=organizer.id,
+            status=status,
+            start_date=start,
+            end_date=end,
+            days=(end - start).days + 1,
+            net_price_cents=0,
+            vat_rate_percent=24,
+            advertiser_legal_name=f"{organizer.name} OÜ",
+            advertiser_registry_code="12345678",
+        )
+        fields.update(kw)
+        promotion = Promotion(**fields)
+        self.db.add(promotion)
+        await self.db.flush()
+        return promotion
+
+    async def publisher_claim(
+        self,
+        event: Event,
+        organizer: Organizer,
+        *,
+        dormant: bool = False,
+        status: str = CLAIM_STATUS_APPROVED,
+    ) -> Claim:
+        n = next(_factory_counter)
+        source = await self.source()
         pub = Publisher(source_id=source.id, external_id=str(n), name=f"Pub {n}")
         self.db.add(pub)
         await self.db.flush()
-        self.db.add(EventSource(event_id=event.id, source_id=source.id, publisher_id=pub.id))
+        await self.listing(event, source, publisher=pub)
         claim = Claim(
             organizer_id=organizer.id,
             kind=CLAIM_KIND_PUBLISHER,
@@ -486,7 +577,12 @@ class Factory:
         return claim
 
     async def series_claim(
-        self, event: Event, organizer: Organizer, *, dormant: bool = False, status: str = CLAIM_STATUS_APPROVED
+        self,
+        event: Event,
+        organizer: Organizer,
+        *,
+        dormant: bool = False,
+        status: str = CLAIM_STATUS_APPROVED,
     ) -> Claim:
         claim = Claim(
             organizer_id=organizer.id,

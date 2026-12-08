@@ -33,7 +33,9 @@ def registry() -> FakeRegistry:
 @pytest.fixture(autouse=True)
 def stripe_settings(monkeypatch):
     monkeypatch.setattr(settings, "STRIPE_TAX_RATE_ID", "txr_24")
-    monkeypatch.setattr(settings, "PROMOTIONS_INVOICE_FOOTER", "Operator OÜ, VAT EE123456789")
+    monkeypatch.setattr(
+        settings, "PROMOTIONS_INVOICE_FOOTER", "Operator OÜ, VAT EE123456789"
+    )
 
 
 def data(event, **overrides):
@@ -104,11 +106,17 @@ async def test_customer_is_reused_per_organizer_and_registry_code(
     third = await clear_event(make, org)
     await start_checkout(db, gateway, registry, org, data(first), NOW)
     await start_checkout(db, gateway, registry, org, data(second), NOW)
-    await start_checkout(db, gateway, registry, org, data(third, registry_code="87654321"), NOW)
+    await start_checkout(
+        db, gateway, registry, org, data(third, registry_code="87654321"), NOW
+    )
 
     assert len(gateway.customers) == 2  # one per (Organizer, registry code)
     assert [s.customer_id for s in gateway.sessions] == ["cus_1", "cus_1", "cus_2"]
-    rows = (await db.scalars(select(StripeCustomer).where(StripeCustomer.organizer_id == org.id))).all()
+    rows = (
+        await db.scalars(
+            select(StripeCustomer).where(StripeCustomer.organizer_id == org.id)
+        )
+    ).all()
     assert len(rows) == 2
 
 
@@ -128,7 +136,9 @@ async def test_repeat_checkout_updates_the_customer_only_when_details_change(
 
     await start_checkout(db, gateway, registry, org, data(events[3]), NOW)
     assert len(gateway.customer_updates) == 1  # the new details are stored
-    row = await db.scalar(select(StripeCustomer).where(StripeCustomer.organizer_id == org.id))
+    row = await db.scalar(
+        select(StripeCustomer).where(StripeCustomer.organizer_id == org.id)
+    )
     assert (row.billing_email, row.legal_name) == (org.email, "Renamed OÜ")
 
 
@@ -140,7 +150,9 @@ async def test_customer_row_without_stored_details_is_updated_once(
     first = await clear_event(make, org)
     second = await clear_event(make, org)
     await start_checkout(db, gateway, registry, org, data(first), NOW)
-    row = await db.scalar(select(StripeCustomer).where(StripeCustomer.organizer_id == org.id))
+    row = await db.scalar(
+        select(StripeCustomer).where(StripeCustomer.organizer_id == org.id)
+    )
     row.billing_email = row.legal_name = None  # a row from before the columns existed
     await db.commit()
 
@@ -206,23 +218,31 @@ async def test_window_rules_are_rechecked(db, make, gateway, registry) -> None:
     org = await make.organizer()
     event = await clear_event(make, org)
     with pytest.raises(PromotionRefused) as exc:
-        await start_checkout(db, gateway, registry, org, data(event, end_date=d(11)), NOW)
+        await start_checkout(
+            db, gateway, registry, org, data(event, end_date=d(11)), NOW
+        )
     assert [v.code for v in exc.value.violations] == ["window_too_short"]
     assert gateway.sessions == []
 
 
 @pytest.mark.asyncio
-async def test_a_full_cap_day_is_refused_without_a_hold(db, make, gateway, registry) -> None:
+async def test_a_full_cap_day_is_refused_without_a_hold(
+    db, make, gateway, registry
+) -> None:
     for _ in range(PROMOTION_LIVE_CAP):
         other = await make.organizer()
         ev = await make.event(submitted_by=other)
-        await grant_promotion(db, ev, GrantRequest(d(12), d(14), "Acme OÜ", "12345678"), NOW)
+        await grant_promotion(
+            db, ev, GrantRequest(d(12), d(14), "Acme OÜ", "12345678"), NOW
+        )
     org = await make.organizer()
     event = await clear_event(make, org)
     with pytest.raises(PromotionRefused) as exc:
         await start_checkout(db, gateway, registry, org, data(event), NOW)
     assert "cap_exceeded" in [v.code for v in exc.value.violations]
-    held = (await db.scalars(select(Promotion).where(Promotion.event_id == event.id))).all()
+    held = (
+        await db.scalars(select(Promotion).where(Promotion.event_id == event.id))
+    ).all()
     assert held == []
 
 
@@ -242,18 +262,24 @@ async def test_registry_failure_blocks_checkout_before_any_hold(
     with pytest.raises(RegistryRefused):
         await start_checkout(db, gateway, registry, org, data(event), NOW)
     assert gateway.customers == []
-    assert (await db.scalars(select(Promotion).where(Promotion.event_id == event.id))).all() == []
+    assert (
+        await db.scalars(select(Promotion).where(Promotion.event_id == event.id))
+    ).all() == []
 
 
 @pytest.mark.asyncio
-async def test_stripe_failure_voids_the_hold_at_once(db, make, gateway, registry) -> None:
+async def test_stripe_failure_voids_the_hold_at_once(
+    db, make, gateway, registry
+) -> None:
     org = await make.organizer()
     event = await clear_event(make, org)
     gateway.fail_session = True
     with pytest.raises(CheckoutRefused) as exc:
         await start_checkout(db, gateway, registry, org, data(event), NOW)
     assert exc.value.code == "checkout_unavailable"
-    (promo,) = (await db.scalars(select(Promotion).where(Promotion.event_id == event.id))).all()
+    (promo,) = (
+        await db.scalars(select(Promotion).where(Promotion.event_id == event.id))
+    ).all()
     assert (promo.status, promo.end_reason) == ("void", "checkout_failed")
 
 
@@ -280,7 +306,9 @@ async def api(db, make, gateway, registry, monkeypatch):
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_payment_gateway] = lambda: gateway
     app.dependency_overrides[get_registry_lookup] = lambda: registry
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
         yield client, org
 
 
@@ -304,32 +332,55 @@ async def test_endpoints_are_404_while_flags_are_off(api, make, monkeypatch) -> 
     event = await clear_event(make, org)
     monkeypatch.setattr(settings, "PROMOTIONS_OFFER_ENABLED", False)
     monkeypatch.setattr(settings, "PROMOTIONS_CHECKOUT_ENABLED", True)
-    assert (await client.post("/organizer/promotions/registry-lookup", json={"registry_code": "12345678"})).status_code == 404
-    assert (await client.post("/organizer/promotions/checkout", json=body(event))).status_code == 404
+    assert (
+        await client.post(
+            "/organizer/promotions/registry-lookup", json={"registry_code": "12345678"}
+        )
+    ).status_code == 404
+    assert (
+        await client.post("/organizer/promotions/checkout", json=body(event))
+    ).status_code == 404
     # Checkout is effective only while the offer flag is on, and needs its own flag.
     monkeypatch.setattr(settings, "PROMOTIONS_OFFER_ENABLED", True)
     monkeypatch.setattr(settings, "PROMOTIONS_CHECKOUT_ENABLED", False)
-    assert (await client.post("/organizer/promotions/checkout", json=body(event))).status_code == 404
-    assert (await client.post("/organizer/promotions/registry-lookup", json={"registry_code": "12345678"})).status_code == 200
+    assert (
+        await client.post("/organizer/promotions/checkout", json=body(event))
+    ).status_code == 404
+    assert (
+        await client.post(
+            "/organizer/promotions/registry-lookup", json={"registry_code": "12345678"}
+        )
+    ).status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_registry_lookup_endpoint_returns_name_or_coded_refusal(api, registry, monkeypatch) -> None:
+async def test_registry_lookup_endpoint_returns_name_or_coded_refusal(
+    api, registry, monkeypatch
+) -> None:
     client, _ = api
     monkeypatch.setattr(settings, "PROMOTIONS_OFFER_ENABLED", True)
     registry.deleted("22222222", "Gone OÜ")
-    ok = await client.post("/organizer/promotions/registry-lookup", json={"registry_code": "12345678"})
+    ok = await client.post(
+        "/organizer/promotions/registry-lookup", json={"registry_code": "12345678"}
+    )
     assert ok.json() == {"registry_code": "12345678", "legal_name": "Acme Events OÜ"}
     for code, status, expected in [
         ("22222222", 422, "registry_company_deleted"),
         ("99999999", 422, "registry_company_not_found"),
         ("12", 422, "registry_invalid_code"),
     ]:
-        resp = await client.post("/organizer/promotions/registry-lookup", json={"registry_code": code})
+        resp = await client.post(
+            "/organizer/promotions/registry-lookup", json={"registry_code": code}
+        )
         assert (resp.status_code, resp.json()["detail"]["code"]) == (status, expected)
     registry.outage = True
-    down = await client.post("/organizer/promotions/registry-lookup", json={"registry_code": "12345678"})
-    assert (down.status_code, down.json()["detail"]["code"]) == (503, "registry_unavailable")
+    down = await client.post(
+        "/organizer/promotions/registry-lookup", json={"registry_code": "12345678"}
+    )
+    assert (down.status_code, down.json()["detail"]["code"]) == (
+        503,
+        "registry_unavailable",
+    )
 
 
 @pytest.mark.asyncio
@@ -353,12 +404,21 @@ async def test_checkout_endpoint_refusal_statuses(api, db, make, monkeypatch) ->
     unreviewed = await make.event(submitted_by=org)
     await db.commit()
     resp = await client.post("/organizer/promotions/checkout", json=body(unreviewed))
-    assert (resp.status_code, resp.json()["detail"]["code"]) == (409, "event_needs_review")
+    assert (resp.status_code, resp.json()["detail"]["code"]) == (
+        409,
+        "event_needs_review",
+    )
     clear = await clear_event(make, org)
     await db.commit()  # a refused checkout rolls the shared session back to here
     short_body = body(clear, end_date="2090-01-11")
     bad_body = body(clear, content_policy_attested=False)
     short = await client.post("/organizer/promotions/checkout", json=short_body)
-    assert (short.status_code, short.json()["detail"]["code"]) == (422, "window_too_short")
+    assert (short.status_code, short.json()["detail"]["code"]) == (
+        422,
+        "window_too_short",
+    )
     bad = await client.post("/organizer/promotions/checkout", json=bad_body)
-    assert (bad.status_code, bad.json()["detail"]["code"]) == (422, "content_policy_attestation_required")
+    assert (bad.status_code, bad.json()["detail"]["code"]) == (
+        422,
+        "content_policy_attestation_required",
+    )

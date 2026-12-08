@@ -41,15 +41,21 @@ async def test_get_reports_consent_and_availability(
     monkeypatch.setattr(settings, "PROMOTIONS_SLOTS_ENABLED", True)
     user = make_user(opt_in=True)
     result = await get_settings(
-        request=make_request(method="GET", path="/users/me"), current_user=user, db=mock_db
+        request=make_request(method="GET", path="/users/me"),
+        current_user=user,
+        db=mock_db,
     )
     assert result["email_ad_consent"] is False
     assert result["email_ad_consent_available"] is True
-    assert result["email_ad_consent_wording_version"] == EMAIL_AD_CONSENT_WORDING_VERSION
+    assert (
+        result["email_ad_consent_wording_version"] == EMAIL_AD_CONSENT_WORDING_VERSION
+    )
 
     monkeypatch.setattr(settings, "PROMOTIONS_SLOTS_ENABLED", False)
     result = await get_settings(
-        request=make_request(method="GET", path="/users/me"), current_user=user, db=mock_db
+        request=make_request(method="GET", path="/users/me"),
+        current_user=user,
+        db=mock_db,
     )
     assert result["email_ad_consent_available"] is False
 
@@ -67,7 +73,10 @@ async def test_toggle_grants_and_withdraws_with_log_rows(
     await _patch(mock_db, user, make_request, email_ad_consent=False)
     assert user.email_ad_consent is False
     rows = _logged(mock_db)
-    assert [(r.granted, r.source) for r in rows] == [(True, "settings"), (False, "settings")]
+    assert [(r.granted, r.source) for r in rows] == [
+        (True, "settings"),
+        (False, "settings"),
+    ]
 
 
 @pytest.mark.asyncio
@@ -94,7 +103,11 @@ async def test_digest_off_and_consent_on_together_refused(
     user = make_user(opt_in=True)
     with pytest.raises(HTTPException) as exc:
         await _patch(
-            mock_db, user, make_request, email_digest_opt_in=False, email_ad_consent=True
+            mock_db,
+            user,
+            make_request,
+            email_digest_opt_in=False,
+            email_ad_consent=True,
         )
     assert exc.value.status_code == 409
 
@@ -114,7 +127,9 @@ async def test_settings_digest_off_withdraws_consent(
 
 
 @pytest.mark.asyncio
-async def test_withdraw_allowed_with_flag_off(mock_db, make_user, make_request, monkeypatch) -> None:
+async def test_withdraw_allowed_with_flag_off(
+    mock_db, make_user, make_request, monkeypatch
+) -> None:
     _personas(mock_db)
     monkeypatch.setattr(settings, "PROMOTIONS_SLOTS_ENABLED", False)
     user = make_user(opt_in=True)

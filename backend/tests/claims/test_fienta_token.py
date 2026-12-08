@@ -23,7 +23,11 @@ class TestVerifyFientaToken:
     async def test_token_found_in_description_survives_p_wrap(self):
         token = "er-verify-abc123"
         events = [
-            {"id": "100", "description": f"<p>Intro</p><p>{token}</p>", "notes_about_time": ""}
+            {
+                "id": "100",
+                "description": f"<p>Intro</p><p>{token}</p>",
+                "notes_about_time": "",
+            }
         ]
 
         async def handler(request):
@@ -63,7 +67,9 @@ class TestVerifyFientaToken:
 
     @pytest.mark.asyncio
     async def test_event_id_not_in_listing_returns_false(self):
-        events = [{"id": "999", "description": "er-verify-abc123", "notes_about_time": ""}]
+        events = [
+            {"id": "999", "description": "er-verify-abc123", "notes_about_time": ""}
+        ]
 
         async def handler(request):
             return httpx.Response(200, json={"events": events})

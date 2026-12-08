@@ -51,17 +51,15 @@ DNS_RESOLVE_CACHE_TTL_SECONDS: float = 300.0
 # allowlisted domain's subdomains are scraped input, so the key space is open.
 DNS_RESOLVE_CACHE_MAX_ENTRIES = 256
 
-ALLOWED_SOURCE_HOSTS: frozenset[str] = frozenset(
-    {
-        "fienta.com",
-        "www.piletilevi.ee",
-        "kumu.ekm.ee",
-        "concert.ee",
-        "tallinn.fotografiska.com",
-        "kultuurikatel.ee",
-        "nominatim.openstreetmap.org",
-    }
-)
+ALLOWED_SOURCE_HOSTS: frozenset[str] = frozenset({
+    "fienta.com",
+    "www.piletilevi.ee",
+    "kumu.ekm.ee",
+    "concert.ee",
+    "tallinn.fotografiska.com",
+    "kultuurikatel.ee",
+    "nominatim.openstreetmap.org",
+})
 
 # SAFE_URL_SCHEMES, HTML_SANITIZE_ALLOWED_TAGS, HTML_SANITIZE_ALLOWED_ATTRS imported
 # from app._generated.shared_constants (shared/app-config.json → generate_shared.py).
@@ -83,18 +81,36 @@ HTML_SANITIZE_MAX_CONSECUTIVE_BR = 2
 # the frontend's white-space: pre-wrap. Excludes inline tags (a, b, em, i,
 # span, strong, u) — a word-boundary space like "text <a>link</a> more" must
 # survive.
-HTML_BLOCK_BOUNDARY_TAGS: frozenset[str] = frozenset(
-    {"br", "p", "h3", "h4", "li", "ul", "ol", "blockquote"}
-)
+HTML_BLOCK_BOUNDARY_TAGS: frozenset[str] = frozenset({
+    "br",
+    "p",
+    "h3",
+    "h4",
+    "li",
+    "ul",
+    "ol",
+    "blockquote",
+})
 
 # Organizer-submission boundary allowlist (routers/organizer_events.py) — narrower
 # than the shared ingestion allowlist above, and backend-only (not generated into
 # shared/): it tracks the Tiptap toolbar's exact extension list (bold/italic/
 # underline/bulletList/orderedList/link/heading 3-4/blockquote, no color/span), so
 # the frontend never needs this set independently.
-ORGANIZER_HTML_SANITIZE_ALLOWED_TAGS: frozenset[str] = frozenset(
-    {"p", "br", "strong", "em", "u", "ul", "ol", "li", "a", "h3", "h4", "blockquote"}
-)
+ORGANIZER_HTML_SANITIZE_ALLOWED_TAGS: frozenset[str] = frozenset({
+    "p",
+    "br",
+    "strong",
+    "em",
+    "u",
+    "ul",
+    "ol",
+    "li",
+    "a",
+    "h3",
+    "h4",
+    "blockquote",
+})
 ORGANIZER_HTML_SANITIZE_ALLOWED_ATTRS: dict[str, set[str]] = {"a": {"href"}}
 
 # Hosts an organizer-submission event.image_url is allowed to point at — the
@@ -132,9 +148,10 @@ CORS_ALLOWED_HEADERS: list[str] = ["Authorization", "Content-Type"]
 # default and main.py's non-development CSRF-trust subtraction — the two must
 # never drift, or a value dropped from one but not the other either breaks
 # local dev or leaves a hardcoded localhost origin CSRF-trusted in production.
-DEV_CORS_ORIGINS_DEFAULT: frozenset[str] = frozenset(
-    {"http://localhost:5173", "http://localhost:4173"}
-)
+DEV_CORS_ORIGINS_DEFAULT: frozenset[str] = frozenset({
+    "http://localhost:5173",
+    "http://localhost:4173",
+})
 
 # CSRF — methods CsrfOriginCheckMiddleware (app/middleware.py) enforces the Origin
 # check against. Deliberately includes PUT even though the API never routes

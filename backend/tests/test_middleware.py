@@ -146,9 +146,7 @@ async def test_exempt_path_with_foreign_host_passes_through():
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
-        resp = await client.get(
-            "/health", headers={"Host": "10.0.0.247"}
-        )
+        resp = await client.get("/health", headers={"Host": "10.0.0.247"})
     assert resp.status_code == 200
 
 
@@ -158,9 +156,7 @@ async def test_guarded_path_with_foreign_host_rejected():
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
-        resp = await client.post(
-            "/echo", content=b"x", headers={"Host": "10.0.0.247"}
-        )
+        resp = await client.post("/echo", content=b"x", headers={"Host": "10.0.0.247"})
     assert resp.status_code == 400
 
 
@@ -194,7 +190,9 @@ async def test_rejected_request_logs_host_rejected_event(caplog):
             )
     assert resp.status_code == 400
     matching = [
-        r for r in caplog.records if getattr(r, "event", None) == LOG_EVENT_HOST_REJECTED
+        r
+        for r in caplog.records
+        if getattr(r, "event", None) == LOG_EVENT_HOST_REJECTED
     ]
     assert len(matching) == 1
     assert "10.0.0.247" in matching[0].getMessage()
@@ -217,7 +215,9 @@ async def test_downstream_400_with_allowed_host_not_logged_as_host_rejected(capl
             )
     assert resp.status_code == 400
     matching = [
-        r for r in caplog.records if getattr(r, "event", None) == LOG_EVENT_HOST_REJECTED
+        r
+        for r in caplog.records
+        if getattr(r, "event", None) == LOG_EVENT_HOST_REJECTED
     ]
     assert matching == []
 

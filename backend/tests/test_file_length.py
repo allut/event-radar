@@ -72,7 +72,9 @@ def length_violations(
         if not path.is_file():
             problems.append(f"{name}: allowlisted but missing; remove the entry")
         elif count_lines(path) <= max_lines:
-            problems.append(f"{name}: allowlisted but at or under {max_lines} lines; remove the entry")
+            problems.append(
+                f"{name}: allowlisted but at or under {max_lines} lines; remove the entry"
+            )
     return problems
 
 

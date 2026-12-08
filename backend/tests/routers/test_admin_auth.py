@@ -51,8 +51,9 @@ async def test_login_succeeds_with_correct_credentials_and_totp():
     secret = pyotp.random_base32()
     app = _build_app()
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
     ):
         _patch_settings(mock_settings, totp_secret=secret)
 
@@ -82,8 +83,9 @@ async def test_login_rejects_wrong_totp_code():
     secret = pyotp.random_base32()
     app = _build_app()
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
     ):
         _patch_settings(mock_settings, totp_secret=secret)
 
@@ -107,8 +109,9 @@ async def test_login_rejects_wrong_password():
     secret = pyotp.random_base32()
     app = _build_app()
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
     ):
         _patch_settings(mock_settings, totp_secret=secret)
 
@@ -132,8 +135,9 @@ async def test_login_and_logout_and_me_roundtrip():
     secret = pyotp.random_base32()
     app = _build_app()
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
     ):
         _patch_settings(mock_settings, totp_secret=secret)
 
@@ -205,12 +209,14 @@ async def test_admin_session_cookie_satisfies_get_current_admin():
     secret = pyotp.random_base32()
     app = _build_app()
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
-    ), patch(
-        "app.routers.admin_jobs.publish_pending_job",
-        new_callable=AsyncMock,
-        return_value={"published": 0},
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
+        patch(
+            "app.routers.admin_jobs.publish_pending_job",
+            new_callable=AsyncMock,
+            return_value={"published": 0},
+        ),
     ):
         _patch_settings(mock_settings, totp_secret=secret)
 
@@ -249,9 +255,7 @@ async def test_correct_basic_credentials_alone_do_not_satisfy_a_mutating_route()
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            resp = await client.post(
-                "/admin/publish", auth=("realadmin", "s3cret")
-            )
+            resp = await client.post("/admin/publish", auth=("realadmin", "s3cret"))
 
     assert resp.status_code == http.HTTPStatus.UNAUTHORIZED
 
@@ -263,8 +267,9 @@ async def test_failed_form_logins_lock_out_the_client():
     secret = pyotp.random_base32()
     app = _build_app()
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
     ):
         _patch_settings(mock_settings, totp_secret=secret)
 
@@ -298,8 +303,9 @@ async def test_failed_form_logins_lock_out_the_client():
 async def test_login_with_default_username_in_production_returns_503():
     app = _build_app()
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
     ):
         _patch_settings(mock_settings, totp_secret=pyotp.random_base32())
         mock_settings.ADMIN_USERNAME = ADMIN_USERNAME_DEFAULT
@@ -324,8 +330,9 @@ async def test_successful_form_login_clears_prior_failures():
     secret = pyotp.random_base32()
     app = _build_app()
 
-    with patch_admin_settings() as mock_settings, patch(
-        "app.routers.admin_auth.settings", mock_settings
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_auth.settings", mock_settings),
     ):
         _patch_settings(mock_settings, totp_secret=secret)
 

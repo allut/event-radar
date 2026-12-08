@@ -130,7 +130,9 @@ class OrganizerImageUpload(Base):
         # created_at as a heap filter over the organizer's entire history —
         # same treatment events.submitted_by_organizer_id got in 0023 (Big-O
         # audit #5, item 2.9).
-        Index("ix_organizer_image_uploads_organizer_created", "organizer_id", "created_at"),
+        Index(
+            "ix_organizer_image_uploads_organizer_created", "organizer_id", "created_at"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

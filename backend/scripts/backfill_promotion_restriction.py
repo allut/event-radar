@@ -6,6 +6,7 @@ Run from backend/ with the venv active:
     python scripts/backfill_promotion_restriction.py          # dry run: counts only
     python scripts/backfill_promotion_restriction.py --yes    # assess
 """
+
 import argparse
 import asyncio
 import sys
@@ -34,19 +35,27 @@ async def main(confirm: bool) -> None:
             unassessed = await db.scalar(
                 select(func.count())
                 .select_from(Event)
-                .where(Event.promotion_restriction.is_(None), event_not_ended_filter(now))
+                .where(
+                    Event.promotion_restriction.is_(None), event_not_ended_filter(now)
+                )
             )
-            print(f"Dry run: {unassessed} not-ended unassessed events (owned subset assessed). Pass --yes.")
+            print(
+                f"Dry run: {unassessed} not-ended unassessed events (owned subset assessed). Pass --yes."
+            )
         else:
             summary = await backfill_restrictions(db, now)
             await db.commit()
-            print(f"Assessed {summary['assessed']} of {summary['owned']} owned events "
-                  f"({summary['candidates']} candidates).")
+            print(
+                f"Assessed {summary['assessed']} of {summary['owned']} owned events "
+                f"({summary['candidates']} candidates)."
+            )
     await engine.dispose()
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Assess promotion_restriction for owned events.")
+    parser = argparse.ArgumentParser(
+        description="Assess promotion_restriction for owned events."
+    )
     parser.add_argument("--yes", action="store_true", help="Confirm and assess.")
     args = parser.parse_args()
     asyncio.run(main(confirm=args.yes))

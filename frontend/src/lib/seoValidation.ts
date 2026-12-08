@@ -3,7 +3,7 @@ import type { EventData } from '../components/EventCard';
 // .js extensions required: this module is also imported (transitively) by
 // functions/api/seo-audit.ts, which Cloudflare Pages runs as unbundled ESM.
 import { t } from '../i18n.js';
-import { EVENT_PRICE_SELECTOR, PRICE_DATA_ATTR } from '../constants/prerender.js';
+import { EVENT_PRICE_SELECTOR, LANDING_COUNTS_SELECTOR, PRICE_DATA_ATTR } from '../constants/prerender.js';
 import { SPONSORED_SLOT_ATTR } from '../_generated/sharedConstants.js';
 import {
   CANONICAL_LINK_SELECTOR,
@@ -47,6 +47,8 @@ export interface ParsedSnapshot {
   /** A Sponsored slot card is in the DOM (SPONSORED_SLOT_ATTR). A snapshot must
    * never freeze a paid placement (issue #603). */
   hasSponsoredSlot: boolean;
+  /** Landing's counts figures are in the DOM (LANDING_COUNTS_SELECTOR). */
+  hasLandingCounts: boolean;
 }
 
 export interface EventPriceSnapshot {
@@ -96,7 +98,8 @@ export function parseSnapshotHtml(html: string): ParsedSnapshot {
 
   const hasSponsoredSlot = document.querySelector(`[${SPONSORED_SLOT_ATTR}]`) !== null;
 
-  return { title, canonical, hreflangs, robots, iconHref, jsonLd, jsonLdRaw, price, hasSponsoredSlot };
+  const hasLandingCounts = document.querySelector(LANDING_COUNTS_SELECTOR) !== null;
+  return { title, canonical, hreflangs, robots, iconHref, jsonLd, jsonLdRaw, price, hasSponsoredSlot, hasLandingCounts };
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -325,6 +328,10 @@ export function validateSnapshotStructure(
 
   if (parsed.hasSponsoredSlot) {
     issues.push('a Sponsored slot card is in the snapshot — the prerender must never request or freeze one');
+  }
+
+  if (kind === 'website' && !parsed.hasLandingCounts) {
+    issues.push('Landing counts are missing — GET /public/counts had not answered when the page was captured');
   }
 
   if (kind === 'page') {

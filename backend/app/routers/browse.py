@@ -252,7 +252,11 @@ def _sort_key_and_reverse(
 
         def _quality_key(item: tuple[float | None, Event]) -> float:
             cl = item[1].classification
-            return cl.quality_score if cl and cl.quality_score is not None else BROWSE_NEG_INF
+            return (
+                cl.quality_score
+                if cl and cl.quality_score is not None
+                else BROWSE_NEG_INF
+            )
 
         return _quality_key, True
 
@@ -260,7 +264,6 @@ def _sort_key_and_reverse(
         return item[0] if item[0] is not None else BROWSE_NEG_INF
 
     return _relevance_key, True
-
 
 
 # (user_id, for_you, sort, categories, vibes, free, q, date_from, date_to) ->
@@ -538,7 +541,9 @@ async def explore_events(
     free: bool = False,
     for_you: bool = True,
     sort: str = BROWSE_SORT_RELEVANCE,
-    limit: int = Query(BROWSE_PAGE_SIZE, ge=PAGINATION_MIN_LIMIT, le=BROWSE_MAX_PAGE_SIZE),
+    limit: int = Query(
+        BROWSE_PAGE_SIZE, ge=PAGINATION_MIN_LIMIT, le=BROWSE_MAX_PAGE_SIZE
+    ),
     offset: int = Query(
         PAGINATION_MIN_OFFSET, ge=PAGINATION_MIN_OFFSET, le=PAGINATION_MAX_OFFSET
     ),
@@ -563,7 +568,9 @@ async def explore_events(
     vibes = _parse_slug_list(vibe, VALID_VIBES)
     now = now_tallinn()
     conds = facet_conditions(categories, vibes, free, q, date_from, date_to, now)
-    user_locale = current_user.locale if current_user is not None else DEFAULT_USER_LOCALE
+    user_locale = (
+        current_user.locale if current_user is not None else DEFAULT_USER_LOCALE
+    )
     effective_locale = resolve_locale_param(locale, user_locale)
 
     user_id = current_user.id if current_user is not None else None
@@ -629,7 +636,9 @@ async def explore_events(
         response["limit"] = limit
         picked = rotation_pick(survivors, explore_seed(user_id, tallinn_today(now)))
         bump(picked.promotion.id, tallinn_today(now), PROMOTION_STAT_EXPLORE_SERVED)
-        sigs, reported = await _load_signals_and_reported(db, user_id, [picked.event.id])
+        sigs, reported = await _load_signals_and_reported(
+            db, user_id, [picked.event.id]
+        )
         response["sponsored_slot"] = {
             **serialize_event(
                 picked.event,

@@ -33,6 +33,19 @@ export const PRERENDER_READY_SELECTOR = `[${PRERENDER_READY_ATTR}="true"]`;
 export const PRERENDER_ERROR_ATTR = 'data-prerender-error';
 export const PRERENDER_ERROR_SELECTOR = `[${PRERENDER_ERROR_ATTR}="true"]`;
 
+// Landing is indexable from its first render, so its canonical attaches before
+// GET /public/counts answers and a snapshot could ship without the counts
+// (issue #726). Landing sets this once that query settles, and the render script
+// waits on it after the canonical. A marker distinct from PRERENDER_READY_ATTR:
+// the et Landing snapshot doubles as `vite preview`'s mid-round fallback, and
+// /explore would match a baked PRERENDER_READY_ATTR on it instantly.
+export const LANDING_COUNTS_SETTLED_ATTR = 'data-prerender-counts-settled';
+export const LANDING_COUNTS_SETTLED_SELECTOR = `[${LANDING_COUNTS_SETTLED_ATTR}="true"]`;
+// On Landing's counts figures, rendered only once GET /public/counts answered.
+// The validation gate fails a home snapshot without it (issue #726).
+export const LANDING_COUNTS_TESTID = 'landing-counts';
+export const LANDING_COUNTS_SELECTOR = `[data-testid="${LANDING_COUNTS_TESTID}"]`;
+
 // Window flag scripts/prerender.ts sets (addInitScript) before the app boots, so
 // the app can tell the build-time render from a real visit. Explore reads it to
 // never request a Sponsored slot a crawler snapshot would freeze (issue #603).
@@ -122,6 +135,9 @@ export const PRERENDER_CHAIN_USER_AGENT = 'event-radar-prerender-chain';
 // Revisit with real numbers before narrowing.
 export const NAV_TIMEOUT_MS = 90_000;
 export const CONTENT_READY_TIMEOUT_MS = 45_000;
+// Below CONTENT_READY_TIMEOUT_MS, so a hung /public/counts load fails and is
+// dropped from the memo before the page waiting on it times out (issue #726).
+export const PUBLIC_COUNTS_FETCH_TIMEOUT_MS = 20_000;
 // Targets run through a bounded pool of pages rather than one at a time —
 // with a growing published-event catalog (three locale variants each), a
 // fully sequential run risks blowing past Cloudflare Pages' build cap.

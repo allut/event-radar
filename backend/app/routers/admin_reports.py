@@ -1,6 +1,5 @@
 """Admin report queue — list, resolve and take down reported events."""
 
-
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select, true
 from sqlalchemy.orm import selectinload
@@ -146,9 +145,7 @@ async def admin_list_reports(
     async with AsyncSessionLocal() as db:
         # Exact total on every page (spec #551): the numbered pager derives
         # its last page and past-end clamp from it.
-        total = (
-            await db.scalar(select(func.count()).select_from(agg.subquery()))
-        ) or 0
+        total = (await db.scalar(select(func.count()).select_from(agg.subquery()))) or 0
 
         report_not_found = False
         if report is not None:
@@ -167,9 +164,7 @@ async def admin_list_reports(
                 offset = (position - 1) // limit * limit
 
         page = (
-            await db.execute(
-                agg.order_by(*order_keys).limit(limit + 1).offset(offset)
-            )
+            await db.execute(agg.order_by(*order_keys).limit(limit + 1).offset(offset))
         ).all()
         has_more = len(page) > limit
         page = page[:limit]
@@ -206,29 +201,27 @@ async def admin_list_reports(
         if event is None:
             continue
         event_reports = reports_by_event.get(row.event_id, [])
-        rows.append(
-            {
-                "event_id": event.id,
-                "title": event.title_orig,
-                "status": event.status,
-                "venue": resolve_venue_name(event, DEFAULT_USER_LOCALE),
-                "submitted_by_organizer_id": event.submitted_by_organizer_id,
-                "report_count": row.report_count,
-                "reasons": sorted({r.reason for r in event_reports}),
-                "has_illegal_allegation": bool(row.has_illegal_allegation),
-                "is_promoted": bool(row.is_promoted),
-                "reports": [
-                    {
-                        "reason": r.reason,
-                        "detail": r.detail,
-                        "is_illegal_allegation": r.is_illegal_allegation,
-                        "created_at": r.created_at,
-                    }
-                    for r in event_reports
-                ],
-                "oldest_open_report_at": row.oldest_open_report_at,
-            }
-        )
+        rows.append({
+            "event_id": event.id,
+            "title": event.title_orig,
+            "status": event.status,
+            "venue": resolve_venue_name(event, DEFAULT_USER_LOCALE),
+            "submitted_by_organizer_id": event.submitted_by_organizer_id,
+            "report_count": row.report_count,
+            "reasons": sorted({r.reason for r in event_reports}),
+            "has_illegal_allegation": bool(row.has_illegal_allegation),
+            "is_promoted": bool(row.is_promoted),
+            "reports": [
+                {
+                    "reason": r.reason,
+                    "detail": r.detail,
+                    "is_illegal_allegation": r.is_illegal_allegation,
+                    "created_at": r.created_at,
+                }
+                for r in event_reports
+            ],
+            "oldest_open_report_at": row.oldest_open_report_at,
+        })
 
     return {
         "total": total,
@@ -240,9 +233,7 @@ async def admin_list_reports(
     }
 
 
-@router.post(
-    "/reports/{event_id}/resolve", dependencies=[Depends(get_current_admin)]
-)
+@router.post("/reports/{event_id}/resolve", dependencies=[Depends(get_current_admin)])
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_resolve_reports(
     event_id: int, body: ResolutionBody, request: Request
@@ -269,9 +260,7 @@ async def admin_resolve_reports(
     return await run_admin_job("Resolve reports", _run())
 
 
-@router.post(
-    "/reports/{event_id}/takedown", dependencies=[Depends(get_current_admin)]
-)
+@router.post("/reports/{event_id}/takedown", dependencies=[Depends(get_current_admin)])
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
 async def admin_takedown_reported_event(
     event_id: int, body: ResolutionBody, request: Request

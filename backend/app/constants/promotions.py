@@ -39,14 +39,12 @@ PROMOTION_STATUS_UNPAID = "unpaid"
 PROMOTION_STATUS_PAID = "paid"
 PROMOTION_STATUS_ENDED_EARLY = "ended_early"
 PROMOTION_STATUS_VOID = "void"
-VALID_PROMOTION_STATUSES = frozenset(
-    {
-        PROMOTION_STATUS_UNPAID,
-        PROMOTION_STATUS_PAID,
-        PROMOTION_STATUS_ENDED_EARLY,
-        PROMOTION_STATUS_VOID,
-    }
-)
+VALID_PROMOTION_STATUSES = frozenset({
+    PROMOTION_STATUS_UNPAID,
+    PROMOTION_STATUS_PAID,
+    PROMOTION_STATUS_ENDED_EARLY,
+    PROMOTION_STATUS_VOID,
+})
 # Statuses whose window holds cap days and blocks an overlapping window.
 PROMOTION_HOLDING_STATUSES = frozenset({PROMOTION_STATUS_UNPAID, PROMOTION_STATUS_PAID})
 
@@ -54,9 +52,11 @@ PROMOTION_HOLDING_STATUSES = frozenset({PROMOTION_STATUS_UNPAID, PROMOTION_STATU
 PROMOTION_STATE_SCHEDULED = "scheduled"
 PROMOTION_STATE_LIVE = "live"
 PROMOTION_STATE_FINISHED = "finished"
-VALID_PROMOTION_STATES = frozenset(
-    {PROMOTION_STATE_SCHEDULED, PROMOTION_STATE_LIVE, PROMOTION_STATE_FINISHED}
-)
+VALID_PROMOTION_STATES = frozenset({
+    PROMOTION_STATE_SCHEDULED,
+    PROMOTION_STATE_LIVE,
+    PROMOTION_STATE_FINISHED,
+})
 
 # `end_reason` for an admin-ended or admin-voided Promotion; the free-text
 # reason (the P2B statement of reasons) is stored in `end_note`.
@@ -139,31 +139,31 @@ PROMOTION_ERROR_CLEARANCE_NOT_NEEDED = "restriction_not_flagged"
 
 # Request-path rule codes beyond the grant ones (the frontend's are shared).
 # Both paths: the Organizer confirms the registry code is its own business.
-PROMOTION_BUSINESS_ATTESTATION_MESSAGE = "Confirm that the registry code is your own business."
+PROMOTION_BUSINESS_ATTESTATION_MESSAGE = (
+    "Confirm that the registry code is your own business."
+)
 PROMOTION_ERROR_REQUEST_NOT_PENDING = "request_not_pending"
 PROMOTION_ERROR_REQUEST_OWNER_CHANGED = "request_owner_changed"
 
 # Codes that mean "the state of things forbids this" (HTTP 409); every other
 # code is a bad input (HTTP 422).
-PROMOTION_CONFLICT_ERROR_CODES = frozenset(
-    {
-        PROMOTION_ERROR_NO_OWNER,
-        PROMOTION_ERROR_OVERLAP,
-        PROMOTION_ERROR_CAP_EXCEEDED,
-        PROMOTION_ERROR_REQUEST_PENDING,
-        PROMOTION_ERROR_NOT_PROMOTABLE,
-        PROMOTION_ERROR_REQUEST_NOT_PENDING,
-        PROMOTION_ERROR_REQUEST_OWNER_CHANGED,
-        PROMOTION_ERROR_INVALID_TRANSITION,
-        PROMOTION_ERROR_ALREADY_STARTED,
-        PROMOTION_ERROR_NOT_EDITABLE,
-        PROMOTION_ERROR_REPOINT_NOT_OWNER,
-        PROMOTION_ERROR_REPOINT_NOT_SAME_GROUP,
-        PROMOTION_ERROR_REFUND_NOT_PAID,
-        PROMOTION_ERROR_REFUND_EXCEEDS_PAID,
-        PROMOTION_ERROR_STRIPE_DATES_LOCKED,
-    }
-)
+PROMOTION_CONFLICT_ERROR_CODES = frozenset({
+    PROMOTION_ERROR_NO_OWNER,
+    PROMOTION_ERROR_OVERLAP,
+    PROMOTION_ERROR_CAP_EXCEEDED,
+    PROMOTION_ERROR_REQUEST_PENDING,
+    PROMOTION_ERROR_NOT_PROMOTABLE,
+    PROMOTION_ERROR_REQUEST_NOT_PENDING,
+    PROMOTION_ERROR_REQUEST_OWNER_CHANGED,
+    PROMOTION_ERROR_INVALID_TRANSITION,
+    PROMOTION_ERROR_ALREADY_STARTED,
+    PROMOTION_ERROR_NOT_EDITABLE,
+    PROMOTION_ERROR_REPOINT_NOT_OWNER,
+    PROMOTION_ERROR_REPOINT_NOT_SAME_GROUP,
+    PROMOTION_ERROR_REFUND_NOT_PAID,
+    PROMOTION_ERROR_REFUND_EXCEEDS_PAID,
+    PROMOTION_ERROR_STRIPE_DATES_LOCKED,
+})
 
 PROMOTION_ERROR_MESSAGES = {
     PROMOTION_ERROR_NO_OWNER: "This event has no owning Organizer, so it cannot be promoted.",
@@ -231,7 +231,10 @@ PROMOTION_BOT_USER_AGENT_RE = re.compile(
 # `events.promotion_restriction`: `None` = unassessed, `none` = clear.
 PROMOTION_RESTRICTION_NONE = "none"
 PROMOTION_RESTRICTIONS = ("tobacco", "gambling", "alcohol", "political", "weapons")
-VALID_PROMOTION_RESTRICTION_VALUES = frozenset((PROMOTION_RESTRICTION_NONE, *PROMOTION_RESTRICTIONS))
+VALID_PROMOTION_RESTRICTION_VALUES = frozenset((
+    PROMOTION_RESTRICTION_NONE,
+    *PROMOTION_RESTRICTIONS,
+))
 # Restriction clearance (#612): granting a restricted event needs both.
 # Admin-facing paths (frontend) linked from the newly-flagged email.
 ADMIN_PROMOTIONS_PATH = "/admin/promotions"
@@ -359,15 +362,13 @@ PROMOTION_REQUEST_STATUS_GRANTED = "granted"
 PROMOTION_REQUEST_STATUS_DECLINED = "declined"
 PROMOTION_REQUEST_STATUS_WITHDRAWN = "withdrawn"
 PROMOTION_REQUEST_STATUS_EXPIRED = "expired"
-VALID_PROMOTION_REQUEST_STATUSES = frozenset(
-    {
-        PROMOTION_REQUEST_STATUS_PENDING,
-        PROMOTION_REQUEST_STATUS_GRANTED,
-        PROMOTION_REQUEST_STATUS_DECLINED,
-        PROMOTION_REQUEST_STATUS_WITHDRAWN,
-        PROMOTION_REQUEST_STATUS_EXPIRED,
-    }
-)
+VALID_PROMOTION_REQUEST_STATUSES = frozenset({
+    PROMOTION_REQUEST_STATUS_PENDING,
+    PROMOTION_REQUEST_STATUS_GRANTED,
+    PROMOTION_REQUEST_STATUS_DECLINED,
+    PROMOTION_REQUEST_STATUS_WITHDRAWN,
+    PROMOTION_REQUEST_STATUS_EXPIRED,
+})
 # Sold-out days are listed for this many days after the earliest start.
 PROMOTION_UNAVAILABLE_HORIZON_DAYS = 90
 
@@ -457,23 +458,25 @@ PROMOTION_CHECKOUT_ERROR_MESSAGES = {
 }
 # Refusals that mean "the register could not confirm this business" (HTTP 422),
 # except an outage, which is a 503.
-PROMOTION_REGISTRY_REFUSAL_CODES = frozenset(
-    {
-        PROMOTION_ERROR_REGISTRY_INVALID_CODE,
-        PROMOTION_ERROR_REGISTRY_DELETED,
-        PROMOTION_ERROR_REGISTRY_NOT_FOUND,
-    }
-)
+PROMOTION_REGISTRY_REFUSAL_CODES = frozenset({
+    PROMOTION_ERROR_REGISTRY_INVALID_CODE,
+    PROMOTION_ERROR_REGISTRY_DELETED,
+    PROMOTION_ERROR_REGISTRY_NOT_FOUND,
+})
 
 # Late payment and refund wording (the Organizer email reason, the audit note).
 PROMOTION_LATE_PAYMENT_REASON = (
     "Your payment arrived after the checkout hold had lapsed, so the Promotion was not "
     "created. The full amount is being refunded to your card."
 )
-PROMOTION_LATE_REFUND_NOTE = "Automatic full refund: payment arrived after the checkout hold lapsed."
+PROMOTION_LATE_REFUND_NOTE = (
+    "Automatic full refund: payment arrived after the checkout hold lapsed."
+)
 
 # Stripe idempotency keys: a replay of the same key returns the first result.
-PROMOTION_REFUND_IDEMPOTENCY_KEY = "refund-{promotion_id}-{refunded_cents}-{amount_cents}"
+PROMOTION_REFUND_IDEMPOTENCY_KEY = (
+    "refund-{promotion_id}-{refunded_cents}-{amount_cents}"
+)
 PROMOTION_LATE_REFUND_IDEMPOTENCY_KEY = "late-refund-{promotion_id}"
 # Labels in the refund note, and the credit note's fixed Stripe fields.
 PROMOTION_REFUND_NOTE_LABEL_CREDIT_NOTE = "credit note"
@@ -485,9 +488,7 @@ STRIPE_CREDIT_NOTE_LINE_DEFAULT = "Promotion refund"
 
 # Operator payment notices (subject, then the body with its placeholders).
 PAYMENT_NOTICE_PAID_SUBJECT = "Promotion paid by card"
-PAYMENT_NOTICE_PAID_DETAIL = (
-    'Promotion #{promotion_id} for "{title}" ({start} to {end}) was paid by card by {advertiser}.'
-)
+PAYMENT_NOTICE_PAID_DETAIL = 'Promotion #{promotion_id} for "{title}" ({start} to {end}) was paid by card by {advertiser}.'
 PAYMENT_NOTICE_LATE_REFUND_SUBJECT = "Late Promotion payment refunded"
 PAYMENT_NOTICE_LATE_REFUND_DETAIL = (
     "A payment arrived for Promotion #{promotion_id} after it was voided. "

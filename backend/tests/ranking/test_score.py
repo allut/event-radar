@@ -1,4 +1,5 @@
 """Unit tests for the scoring formula — no DB, all pure functions."""
+
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 
@@ -17,7 +18,6 @@ from app.ranking.score import (
     recency_boost,
     score_event,
 )
-
 
 
 # ---------------------------------------------------------------------------
@@ -65,7 +65,9 @@ class TestAffinityForVector:
 
     def test_time_miss_does_not_boost(self):
         v = {"categories": {"music": 1.0}, "vibes": {}, "times": {"weekend": 1.0}}
-        assert _affinity_for_vector(v, ["music"], [], ["weekday"]) == _affinity_for_vector(v, ["music"], [], [])
+        assert _affinity_for_vector(
+            v, ["music"], [], ["weekday"]
+        ) == _affinity_for_vector(v, ["music"], [], [])
 
     def test_multiple_time_slots_accumulate(self):
         # Saturday evening → both 'weekend' and 'evening' match
@@ -77,7 +79,11 @@ class TestAffinityForVector:
     def test_perfect_category_vibe_match_beats_neutral_even_with_time_miss(self):
         # Calibration pin: time weights are part of max_possible, so a category+vibe perfect
         # match that misses the time preference scores lower than pre-times but still >> neutral.
-        v = {"categories": {"music": 1.0}, "vibes": {"underground": 1.0}, "times": {"weekend": 1.0}}
+        v = {
+            "categories": {"music": 1.0},
+            "vibes": {"underground": 1.0},
+            "times": {"weekend": 1.0},
+        }
         perfect_no_time = _affinity_for_vector(v, ["music"], ["underground"], [])
         neutral = _affinity_for_vector({}, [], [], [])  # empty vector → 0.5
         assert perfect_no_time > neutral
@@ -163,8 +169,11 @@ class TestPersonaAffinity:
         assert result == 1.0
 
     def test_weighted_blend(self):
-        primary = {"categories": {"music": 1.0}, "vibes": {}}     # affinity = 1.0
-        secondary = {"categories": {"theater": 1.0}, "vibes": {}} # affinity = 0.5 (no match)
+        primary = {"categories": {"music": 1.0}, "vibes": {}}  # affinity = 1.0
+        secondary = {
+            "categories": {"theater": 1.0},
+            "vibes": {},
+        }  # affinity = 0.5 (no match)
         result = persona_affinity([(1.0, primary), (0.4, secondary)], ["music"], [])
         # = (1.0*1.0 + 0.4*0.5) / 1.4 = (1.0 + 0.2) / 1.4 ≈ 0.857
         expected = (1.0 * 1.0 + 0.4 * 0.5) / 1.4
@@ -298,7 +307,9 @@ class TestFeedbackSignal:
         indirect contribution from event 99's like."""
         old = fixed_now() - timedelta(days=30)
         with_other_indirect = feedback_signal(
-            1, ["music"], None,
+            1,
+            ["music"],
+            None,
             make_ctx(
                 ("like", 1, ["music"], None, old),
                 ("like", 99, ["music"], None, fixed_now()),
@@ -306,7 +317,9 @@ class TestFeedbackSignal:
             fixed_now(),
         )
         direct_only = feedback_signal(
-            1, ["music"], None,
+            1,
+            ["music"],
+            None,
             make_ctx(("like", 1, ["music"], None, old)),
             fixed_now(),
         )
@@ -342,7 +355,9 @@ class TestFeedbackSignal:
             ("like", 100 + i, ["music"], None, fixed_now()) for i in range(50)
         )
         ctx = make_ctx(*many_rows)
-        feedback_signal(1, ["theater"], None, ctx, fixed_now())  # triggers the lazy build
+        feedback_signal(
+            1, ["theater"], None, ctx, fixed_now()
+        )  # triggers the lazy build
         assert len(ctx.liked_decay_by_catset) == 1
         assert len(ctx.liked_rows) == 50
 
@@ -388,7 +403,9 @@ class TestScoreEventVenueLinkedLocality:
         # Own lat/lng are None; without venue resolution locality would be
         # NEUTRAL_SCORE (0.5) rather than the Tallinn-centre 1.0 the linked
         # Venue actually reports.
-        no_venue_result = score_event([(1.0, v)], make_ctx(), make_event(lat=None, lng=None), fixed_now())
+        no_venue_result = score_event(
+            [(1.0, v)], make_ctx(), make_event(lat=None, lng=None), fixed_now()
+        )
         assert result > no_venue_result
 
     def test_half_geocoded_venue_falls_back_to_neutral(self):
@@ -459,7 +476,9 @@ class TestClaimStatusRankingNeutrality:
         claimed.claim_status = "claimed"
         claimed.listed_by = "Tallinn Jazz Club"
 
-        assert anonymous_score_event(unclaimed, now) == anonymous_score_event(claimed, now)
+        assert anonymous_score_event(unclaimed, now) == anonymous_score_event(
+            claimed, now
+        )
 
 
 class TestAnonymousScoreEvent:

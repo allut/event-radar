@@ -106,7 +106,9 @@ class PaymentGateway(Protocol):
         """Set the Customer's billing email and legal name."""
         ...
 
-    async def create_checkout_session(self, request: CheckoutSessionRequest) -> CheckoutSession: ...
+    async def create_checkout_session(
+        self, request: CheckoutSessionRequest
+    ) -> CheckoutSession: ...
 
     async def retrieve_invoice(self, invoice_id: str) -> InvoiceInfo: ...
 
@@ -116,8 +118,12 @@ class PaymentGateway(Protocol):
 class StripeGateway:
     """The production adapter, on the official SDK's async client."""
 
-    def __init__(self, secret_key: str | None = None, webhook_secret: str | None = None) -> None:
-        self._secret_key = settings.STRIPE_SECRET_KEY if secret_key is None else secret_key
+    def __init__(
+        self, secret_key: str | None = None, webhook_secret: str | None = None
+    ) -> None:
+        self._secret_key = (
+            settings.STRIPE_SECRET_KEY if secret_key is None else secret_key
+        )
         self._webhook_secret = (
             settings.STRIPE_WEBHOOK_SECRET if webhook_secret is None else webhook_secret
         )
@@ -135,13 +141,23 @@ class StripeGateway:
             raise InvalidWebhookSignature("missing secret or signature")
         try:
             stripe.WebhookSignature.verify_header(
-                payload.decode("utf-8"), signature, self._webhook_secret, STRIPE_WEBHOOK_TOLERANCE_SECONDS
+                payload.decode("utf-8"),
+                signature,
+                self._webhook_secret,
+                STRIPE_WEBHOOK_TOLERANCE_SECONDS,
             )
             body = json.loads(payload)
             return StripeEvent(
-                id=str(body["id"]), type=str(body["type"]), object=dict(body["data"]["object"])
+                id=str(body["id"]),
+                type=str(body["type"]),
+                object=dict(body["data"]["object"]),
             )
-        except (stripe.SignatureVerificationError, ValueError, KeyError, TypeError) as exc:
+        except (
+            stripe.SignatureVerificationError,
+            ValueError,
+            KeyError,
+            TypeError,
+        ) as exc:
             raise InvalidWebhookSignature(str(exc)) from exc
 
     async def create_customer(self, request: CustomerRequest) -> str:
@@ -168,7 +184,9 @@ class StripeGateway:
         except stripe.StripeError as exc:
             raise PaymentProviderError(str(exc)) from exc
 
-    async def create_checkout_session(self, request: CheckoutSessionRequest) -> CheckoutSession:
+    async def create_checkout_session(
+        self, request: CheckoutSessionRequest
+    ) -> CheckoutSession:
         params: dict[str, Any] = {
             "mode": "payment",
             "customer": request.customer_id,
@@ -202,7 +220,9 @@ class StripeGateway:
             },
         }
         try:
-            session = await self._client().v1.checkout.sessions.create_async(params=params)  # type: ignore[arg-type]
+            session = await self._client().v1.checkout.sessions.create_async(
+                params=params  # type: ignore[arg-type]
+            )
         except stripe.StripeError as exc:
             raise PaymentProviderError(str(exc)) from exc
         if not session.url:
@@ -234,7 +254,10 @@ class StripeGateway:
                         "lines": [
                             {
                                 "type": "custom_line_item",
-                                "description": request.reason[:STRIPE_CREDIT_NOTE_LINE_MAX_CHARS] or STRIPE_CREDIT_NOTE_LINE_DEFAULT,
+                                "description": request.reason[
+                                    :STRIPE_CREDIT_NOTE_LINE_MAX_CHARS
+                                ]
+                                or STRIPE_CREDIT_NOTE_LINE_DEFAULT,
                                 "quantity": 1,
                                 "unit_amount": request.net_cents,
                                 "tax_rates": [request.tax_rate_id],

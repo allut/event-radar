@@ -9,9 +9,12 @@ import pytest
 from app.constants.promotions import PROMOTION_REGISTRY_CODE_RE
 
 CASES = json.loads(
-    (Path(__file__).parents[3] / "shared" / "fixtures" / "promotion_registry_codes.json").read_text(
-        encoding="utf-8"
-    )
+    (
+        Path(__file__).parents[3]
+        / "shared"
+        / "fixtures"
+        / "promotion_registry_codes.json"
+    ).read_text(encoding="utf-8")
 )["cases"]
 
 

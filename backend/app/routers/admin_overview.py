@@ -1,6 +1,5 @@
 """Admin overview — pipeline counts and stats."""
 
-
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select, true
 
@@ -25,6 +24,7 @@ from app.models.events import Event, EventReport
 from app.models.ingestion import Source
 from app.rate_limit import limiter
 from app.events.queries import canonical_event_filter
+
 router = APIRouter(prefix="/admin")
 
 

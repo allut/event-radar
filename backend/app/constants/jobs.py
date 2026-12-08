@@ -7,12 +7,25 @@ from app.constants.admin import (
 )
 
 # Scheduler cadence
-ORGANIZER_SYNC_HOUR = 2  # weekly on Sunday; never hour 3 (it repeats on fall-back day, #633)
+ORGANIZER_SYNC_HOUR = (
+    2  # weekly on Sunday; never hour 3 (it repeats on fall-back day, #633)
+)
 ORGANIZER_SYNC_MINUTE = 0
 CLEANUP_HOUR = 2  # weekly on Sunday, after ORGANIZER_SYNC_HOUR:ORGANIZER_SYNC_MINUTE
 CLEANUP_MINUTE = 30
 INGEST_INTERVAL_HOURS = 1
-LLM_PASS_INTERVAL_HOURS = 6  # dedup/classify/publish/geocode
+# The five 6-hour jobs run at fixed Tallinn hours, so a deploy can't move them
+# (an interval trigger counts from process start, #724). None is hour 3 (#633).
+# The first window's drains end before REFETCH_HOUR, and the next one opens
+# after FEED_BUILD_HOUR and DIGEST_SEND_HOUR (docs/backend-ops.md).
+LLM_PASS_HOURS = "1,7,13,19"
+# Staggered so they don't all start together (#723), in pipeline order. A long
+# drain can still overlap the next job; _run_db_job retries a deadlock.
+DEDUP_PASS_MINUTE = 5
+CLASSIFY_PENDING_MINUTE = 15
+PUBLISH_PENDING_MINUTE = 30
+GEOCODE_PENDING_MINUTE = 40
+BACKFILL_PUBLISHER_IDS_MINUTE = 50
 REFETCH_HOUR = 4  # daily, before FEED_BUILD_HOUR
 REFETCH_MINUTE = 30
 FEED_BUILD_HOUR = 6  # daily
@@ -57,9 +70,10 @@ JOB_ID_SWEEP_PROMOTIONS = "sweep_promotions"
 # Per-minute jobs whose successful job_run lines are not shipped to the log
 # drain (73% of volume, ~1 ms per run, issue #637). Error runs still ship, so
 # the "Scheduled job failed" monitor is unaffected. Console logs keep them.
-LOG_SHIP_SUPPRESS_OK_JOBS: frozenset[str] = frozenset(
-    {JOB_ID_FLUSH_PROMOTION_COUNTERS, JOB_ID_SWEEP_PROMOTIONS}
-)
+LOG_SHIP_SUPPRESS_OK_JOBS: frozenset[str] = frozenset({
+    JOB_ID_FLUSH_PROMOTION_COUNTERS,
+    JOB_ID_SWEEP_PROMOTIONS,
+})
 
 # Scheduler job labels whose runtime string is load-bearing: the "hourly
 # ingest" value is matched verbatim by the Stale ingest log query, so these keep their historical spelling rather than reusing JOB_ID_*.

@@ -25,7 +25,8 @@ class TestGeneratePkcePair:
 
         code_verifier, code_challenge = generate_pkce_pair()
         expected = (
-            base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest())
+            base64
+            .urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest())
             .rstrip(b"=")
             .decode()
         )
@@ -69,42 +70,52 @@ class TestIsAuthoritativeIdentity:
     def test_gmail_verified_is_authoritative(self):
         from app.auth.google_oauth import is_authoritative_identity
 
-        assert is_authoritative_identity(
-            {"sub": "1", "email": "a@gmail.com", "email_verified": True, "hd": None}
-        )
+        assert is_authoritative_identity({
+            "sub": "1",
+            "email": "a@gmail.com",
+            "email_verified": True,
+            "hd": None,
+        })
 
     def test_googlemail_verified_is_authoritative(self):
         from app.auth.google_oauth import is_authoritative_identity
 
-        assert is_authoritative_identity(
-            {"sub": "1", "email": "a@googlemail.com", "email_verified": True, "hd": None}
-        )
+        assert is_authoritative_identity({
+            "sub": "1",
+            "email": "a@googlemail.com",
+            "email_verified": True,
+            "hd": None,
+        })
 
     def test_hosted_domain_claim_is_authoritative(self):
         from app.auth.google_oauth import is_authoritative_identity
 
-        assert is_authoritative_identity(
-            {
-                "sub": "1",
-                "email": "a@company.example",
-                "email_verified": True,
-                "hd": "company.example",
-            }
-        )
+        assert is_authoritative_identity({
+            "sub": "1",
+            "email": "a@company.example",
+            "email_verified": True,
+            "hd": "company.example",
+        })
 
     def test_unverified_gmail_is_not_authoritative(self):
         from app.auth.google_oauth import is_authoritative_identity
 
-        assert not is_authoritative_identity(
-            {"sub": "1", "email": "a@gmail.com", "email_verified": False, "hd": None}
-        )
+        assert not is_authoritative_identity({
+            "sub": "1",
+            "email": "a@gmail.com",
+            "email_verified": False,
+            "hd": None,
+        })
 
     def test_third_party_no_hd_is_not_authoritative(self):
         from app.auth.google_oauth import is_authoritative_identity
 
-        assert not is_authoritative_identity(
-            {"sub": "1", "email": "a@yahoo.com", "email_verified": True, "hd": None}
-        )
+        assert not is_authoritative_identity({
+            "sub": "1",
+            "email": "a@yahoo.com",
+            "email_verified": True,
+            "hd": None,
+        })
 
 
 @pytest.fixture
@@ -127,13 +138,13 @@ def _sign_test_id_token(private_key, **overrides) -> str:
     }
     payload.update(overrides)
     payload = {k: v for k, v in payload.items() if v is not None}
-    return jwt.encode(payload, private_key, algorithm="RS256", headers={"kid": "test-kid"})
+    return jwt.encode(
+        payload, private_key, algorithm="RS256", headers={"kid": "test-kid"}
+    )
 
 
 class TestVerifyGoogleIdToken:
-    def test_valid_token_returns_expected_claims_only(
-        self, monkeypatch, rsa_keypair
-    ):
+    def test_valid_token_returns_expected_claims_only(self, monkeypatch, rsa_keypair):
         from app.auth import google_oauth
 
         private_key, public_key = rsa_keypair
@@ -264,7 +275,9 @@ class TestExchangeCodeForIdToken:
             )
 
     @pytest.mark.asyncio
-    async def test_non_json_response_raises_not_value_error(self, monkeypatch, patch_client):
+    async def test_non_json_response_raises_not_value_error(
+        self, monkeypatch, patch_client
+    ):
         from app.auth import google_oauth
 
         monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_ID", "cid")

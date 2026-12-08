@@ -161,7 +161,9 @@ async def unlink_own_identity(
         extra={"event": LOG_EVENT_IDENTITY_UNLINKED, "provider": provider},
     )
 
-    session_token = generate_session_token(current_user.id, current_user.session_token_version)
+    session_token = generate_session_token(
+        current_user.id, current_user.session_token_version
+    )
     set_session_cookie(
         response,
         name=SESSION_COOKIE_NAME,

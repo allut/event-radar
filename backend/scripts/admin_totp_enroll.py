@@ -47,7 +47,9 @@ def main() -> None:
     qr = qrcode.QRCode()
     qr.add_data(uri)
     qr.print_ascii(invert=True)
-    print(f"\nIf your app can't scan a terminal QR code, enter this URI manually:\n{uri}")
+    print(
+        f"\nIf your app can't scan a terminal QR code, enter this URI manually:\n{uri}"
+    )
 
 
 if __name__ == "__main__":

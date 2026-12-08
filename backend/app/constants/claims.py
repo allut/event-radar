@@ -31,15 +31,13 @@ VALID_CLAIM_KINDS = frozenset({CLAIM_KIND_PUBLISHER, CLAIM_KIND_SERIES})
 # CLAIM_STATUS_DECLINED for any row that still exists; the one case that
 # legitimately reports CLAIM_STATUS_REVOKED is the tombstone built from the
 # deleted claim's AdminAction audit row.
-VALID_CLAIM_STATUSES = frozenset(
-    {
-        CLAIM_STATUS_PENDING,
-        CLAIM_STATUS_APPROVED,
-        CLAIM_STATUS_REVOKED,
-        CLAIM_STATUS_CANCELLED,
-        CLAIM_STATUS_EXPIRED,
-    }
-)
+VALID_CLAIM_STATUSES = frozenset({
+    CLAIM_STATUS_PENDING,
+    CLAIM_STATUS_APPROVED,
+    CLAIM_STATUS_REVOKED,
+    CLAIM_STATUS_CANCELLED,
+    CLAIM_STATUS_EXPIRED,
+})
 # A Publisher/Series key is free to claim again only once every prior claim
 # against it has left this set (#413) — backs the partial unique indexes in
 # migration 0043 that reject a duplicate/racing claim at insert time.
@@ -55,15 +53,13 @@ CLAIM_TOKEN_PREFIX = "er-verify-"
 # only a plain contact mailbox (no domain-provable channel): auto-grants on
 # an exact claimant-account-email match, else admin review with both emails
 # shown as evidence (Claim.verification_contact carries the resolved one).
-VALID_CLAIM_VERIFICATION_MECHANISMS = frozenset(
-    {
-        CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
-        CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
-        CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
-        CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
-        CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
-    }
-)
+VALID_CLAIM_VERIFICATION_MECHANISMS = frozenset({
+    CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+    CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
+    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
+    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
+    CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
+})
 # The mechanisms an organizer can self-service re-trigger (POST
 # /organizer/claims/{id}/recheck) and whose pending claim expires after
 # CLAIM_EXPIRY_DAYS of inactivity (#413) — admin_review carries no proof an
@@ -76,19 +72,18 @@ VALID_CLAIM_VERIFICATION_MECHANISMS = frozenset(
 # own account email are both outside their control from this screen — so a
 # mismatched/no-contact mailbox claim behaves exactly like admin_review: no
 # recheck button, and the same longer expiry window.
-CLAIM_AUTOMATED_VERIFICATION_MECHANISMS = frozenset(
-    {
-        CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
-        CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
-        CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
-    }
-)
+CLAIM_AUTOMATED_VERIFICATION_MECHANISMS = frozenset({
+    CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+    CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
+    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
+})
 
 CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT = "auto_grant"
 CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW = "admin_review"
-VALID_CLAIM_VERIFICATION_OUTCOMES = frozenset(
-    {CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT, CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW}
-)
+VALID_CLAIM_VERIFICATION_OUTCOMES = frozenset({
+    CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
+    CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+})
 # CLAIM_EXPIRY_DAYS (inactivity window before an unverified automated-mechanism
 # claim expires, #413, resets on every POST /organizer/claims/{id}/recheck)
 # and CLAIM_ADMIN_REVIEW_EXPIRY_DAYS (the longer window for a pending claim
@@ -111,14 +106,12 @@ CLAIM_EMAIL_SEND_CONCURRENCY: int = 8
 # CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE (#445): a direct organizer submission
 # has no ingested EventSource, so it can never be claimed — distinct from
 # "unclaimed" (claimable, nobody has yet).
-VALID_CLAIM_DISCOVERY_STATUSES = frozenset(
-    {
-        CLAIM_DISCOVERY_STATUS_UNCLAIMED,
-        CLAIM_DISCOVERY_STATUS_PENDING,
-        CLAIM_DISCOVERY_STATUS_CLAIMED,
-        CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE,
-    }
-)
+VALID_CLAIM_DISCOVERY_STATUSES = frozenset({
+    CLAIM_DISCOVERY_STATUS_UNCLAIMED,
+    CLAIM_DISCOVERY_STATUS_PENDING,
+    CLAIM_DISCOVERY_STATUS_CLAIMED,
+    CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE,
+})
 
 # GET /organizer/claims/search and .../suggestions (#414) result caps —
 # small, human-browsable lists, not paginated collections. Candidates are
@@ -141,21 +134,19 @@ DNS_RECORD_TYPE_TXT = "TXT"
 # Free/shared-mailbox email providers excluded when resolving a Piletilevi
 # promoter's contact email to a domain-control target — a promoter can't
 # prove DNS control of a provider they don't own.
-FREE_EMAIL_PROVIDER_DOMAINS = frozenset(
-    {
-        "gmail.com",
-        "mail.ee",
-        "hot.ee",
-        "hotmail.com",
-        "outlook.com",
-        "yahoo.com",
-        "live.com",
-        "icloud.com",
-        "mail.ru",
-        "yandex.ru",
-        "inbox.lv",
-    }
-)
+FREE_EMAIL_PROVIDER_DOMAINS = frozenset({
+    "gmail.com",
+    "mail.ee",
+    "hot.ee",
+    "hotmail.com",
+    "outlook.com",
+    "yahoo.com",
+    "live.com",
+    "icloud.com",
+    "mail.ru",
+    "yandex.ru",
+    "inbox.lv",
+})
 
 # Same count-then-act soft ceiling, but for POST /organizer/claims — counts
 # every claim-creation attempt (not just auto-granted ones), computed from
@@ -208,9 +199,7 @@ CLAIM_UNPIN_KEY_MAX_LEN = 64
 
 ERROR_CLAIM_NOT_FOUND = "Claim not found."
 ERROR_CLAIM_NOT_CLAIMABLE = "This event has no publisher or series that can be claimed."
-ERROR_CLAIM_EVENTS_NOT_PUBLISHER = (
-    "Only an approved Publisher claim has an event list."
-)
+ERROR_CLAIM_EVENTS_NOT_PUBLISHER = "Only an approved Publisher claim has an event list."
 # (#429) Explicit guard — a direct organizer submission has no ingested
 # EventSource to claim against; keeps the claim mechanism (ingested events)
 # and the submission-trust track (Organizer.verified) separate.
@@ -239,7 +228,9 @@ ERROR_CLAIM_JUSTIFICATION_REQUIRED = (
 CLAIM_JUSTIFICATION_MAX_CHARS = 2000
 ERROR_DAILY_CLAIM_LIMIT = "Daily claim limit reached. Try again tomorrow."
 ERROR_CLAIM_SEARCH_QUERY_TOO_SHORT = "Search query is too short."
-ERROR_CLAIM_NOT_GRANTED = "This claim is not yet granted — editing stays locked until then."
+ERROR_CLAIM_NOT_GRANTED = (
+    "This claim is not yet granted — editing stays locked until then."
+)
 ERROR_CLAIM_DORMANT = (
     "This claim is dormant — a duplicate claimed event now takes precedence, "
     "so editing stays locked until that's resolved."
@@ -249,14 +240,17 @@ ERROR_CLAIM_DORMANT = (
 # apart off `code` rather than the (English-only) `message`.
 ERROR_DAILY_CLAIM_EDIT_LIMIT = "Daily claim-edit limit reached. Try again tomorrow."
 ERROR_CLAIM_EVENT_NOT_FOUND = "No event could be resolved for this claim."
-ERROR_CLAIM_EDIT_URL_DOMAIN = "URL must stay on the domain this claim was verified against."
+ERROR_CLAIM_EDIT_URL_DOMAIN = (
+    "URL must stay on the domain this claim was verified against."
+)
 ERROR_CLAIM_EDIT_CATEGORIES_CAP = (
     f"An event can have at most {ORGANIZER_MAX_CATEGORIES} categories in total."
 )
 
-CLAIM_DNS_VERIFICATION_MECHANISMS = frozenset(
-    {CLAIM_VERIFICATION_MECHANISM_DNS_TXT, CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER}
-)
+CLAIM_DNS_VERIFICATION_MECHANISMS = frozenset({
+    CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
+    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
+})
 CLAIM_DNS_DOH_ACCEPT_HEADER = {"Accept": "application/dns-json"}
 
 # Piletilevi promoter JSON-LD resolution (claims/piletilevi_promoter.py).

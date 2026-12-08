@@ -72,6 +72,11 @@ Venue:
 {venue}
 </venue>
 
+Venue address:
+<venue_address>
+{venue_address}
+</venue_address>
+
 Description:
 <description>
 {description}
@@ -108,7 +113,7 @@ Rules:
 - "explicit" is true for pornographic or sexually explicit events: porn, striptease/strip clubs, escort, sex shows, AND adult sexual/kink/fetish/BDSM content — e.g. kink or fetish parties, femdom/dominatrix nights, sissification/crossdress-kink play, bondage/shibari, and sex/kink workshops or coaching centred on explicit acts (anal, strap-on, fisting). An "educational", "workshop", "panel", or "party" framing does NOT exempt sexually-explicit adult content. Normal nightlife, concerts, bars, LGBTQ+ pride events, and merely age-restricted (18+) shows are NOT explicit by themselves.
 - "promotion_restriction" is "none" unless the event is mainly about, or sponsored by, one restricted product or topic, in which case use exactly one of: "tobacco" (tobacco, vaping, nicotine), "gambling" (casinos, betting, poker, lotteries), "alcohol" (tastings, brand-sponsored or alcohol-centred events; a bar or festival that merely serves drinks is "none"), "political" (parties, campaigns, elections, advocacy rallies), "weapons" (firearms, shooting or knife sales and expos). This only limits paid promotion, never listing.
 - "non_event" is true for listings that are NOT a scheduled attendable event: gift cards/vouchers, merchandise (books, records, clothing), donations/support tickets, memberships/VIP/club cards, online-only webinars/online courses/webinar or course recordings, and open-ended service bookings. In-person workshops, trainings, and classes with a set time are NOT non_event.
-- "in_target_city" is false ONLY if the title/venue clearly places the event outside Tallinn, Estonia (another city or country, e.g. Pärnu, Tartu, Boston, London, Vietnam); otherwise true.
+- "in_target_city" is false ONLY if the title, venue or venue address clearly places the event outside the Tallinn area, Estonia (another city or country, e.g. Pärnu, Tartu, Boston, London, Vietnam; an address such as "Vanemuise 6, Tartu" counts); otherwise true. Tallinn's nearby suburbs (e.g. Viimsi, Maardu, Saue, Harku, Rae) are in the Tallinn area.
 - Only use values from the allowed lists for categories and vibes."""
 
 LLM_VENUE_EXTRACT_PROMPT_TEMPLATE = """\
@@ -186,3 +191,6 @@ drinks is "none"), "political" (parties, campaigns, elections, advocacy rallies)
 "weapons" (firearms, shooting or knife sales and expos).
 
 Respond with JSON only: {{"promotion_restriction": "none"}}"""
+
+# scripts/llm_provider_probe.py: the smallest call that still exercises JSON mode.
+LLM_PROBE_PROMPT = 'Reply with JSON only: {"ok": true}'

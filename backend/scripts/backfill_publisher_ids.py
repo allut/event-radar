@@ -6,6 +6,7 @@ Run from backend/ with the venv active:
     python scripts/backfill_publisher_ids.py            # dry run: shows target counts
     python scripts/backfill_publisher_ids.py --yes       # actually backfill
 """
+
 import argparse
 import asyncio
 import sys

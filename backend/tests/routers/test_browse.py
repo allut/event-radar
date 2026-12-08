@@ -1,4 +1,5 @@
 """Tests for GET /explore (app/routers/browse.py)."""
+
 import asyncio
 import logging
 from array import array
@@ -19,7 +20,9 @@ def _persona_row(weight, affinity_vector):
     return row
 
 
-def _feedback_row(signal, event_id, categories=None, dedup_group_id=None, created_at=None):
+def _feedback_row(
+    signal, event_id, categories=None, dedup_group_id=None, created_at=None
+):
     row = MagicMock()
     row.signal = signal
     row.event_id = event_id
@@ -107,11 +110,15 @@ class TestBrowseSqlPath:
         mock_db.scalar.return_value = 5
         # has_more is now derived from a limit+1 sentinel row rather than
         # `total` — the query fetches one extra row past `limit`.
-        mock_db.scalars.return_value = _scalars_result(
-            [make_event(1), make_event(2), make_event(3)]
-        )
+        mock_db.scalars.return_value = _scalars_result([
+            make_event(1),
+            make_event(2),
+            make_event(3),
+        ])
 
-        result = await _browse_sql_path(mock_db, [], "date", limit=2, offset=0, locale="en", user_id=1)
+        result = await _browse_sql_path(
+            mock_db, [], "date", limit=2, offset=0, locale="en", user_id=1
+        )
 
         assert result["total"] == 5
         assert result["limit"] == 2
@@ -171,7 +178,9 @@ class TestBrowseSqlPathOffsetPaging:
         return str(stmt.compile(compile_kwargs={"literal_binds": True}))
 
     @pytest.mark.asyncio
-    async def test_date_sort_deep_page_offsets_and_counts_total(self, mock_db, make_event):
+    async def test_date_sort_deep_page_offsets_and_counts_total(
+        self, mock_db, make_event
+    ):
         from app.routers.browse import _browse_sql_path
 
         mock_db.scalar.return_value = 130
@@ -253,15 +262,24 @@ class TestBrowseScoredPath:
         now = datetime(2026, 5, 10, tzinfo=timezone.utc)
 
         result = await _browse_scored_path(
-            mock_db, [], for_you=True, sort="relevance", limit=24, offset=0,
-            current_user=user, now=now, locale="en",
+            mock_db,
+            [],
+            for_you=True,
+            sort="relevance",
+            limit=24,
+            offset=0,
+            current_user=user,
+            now=now,
+            locale="en",
         )
 
         assert [e["id"] for e in result["events"]] == [1]
         assert result["total"] == 1
 
     @pytest.mark.asyncio
-    async def test_hydration_query_reapplies_public_event_filter(self, mock_db, make_event):
+    async def test_hydration_query_reapplies_public_event_filter(
+        self, mock_db, make_event
+    ):
         """OWASP audit G-3: the scored id list is cached for
         BROWSE_SCORE_CACHE_TTL_SECONDS, so the full-row hydration query must
         re-apply public_event_filter() itself — otherwise an id that went
@@ -284,8 +302,15 @@ class TestBrowseScoredPath:
         now = datetime(2026, 5, 10, tzinfo=timezone.utc)
 
         await _browse_scored_path(
-            mock_db, [], for_you=False, sort="relevance", limit=24, offset=0,
-            current_user=user, now=now, locale="en",
+            mock_db,
+            [],
+            for_you=False,
+            sort="relevance",
+            limit=24,
+            offset=0,
+            current_user=user,
+            now=now,
+            locale="en",
         )
 
         hydration_stmt = mock_db.scalars.call_args_list[-1].args[0]
@@ -320,14 +345,23 @@ class TestBrowseScoredPath:
         now = datetime(2026, 5, 10, tzinfo=timezone.utc)
 
         result = await _browse_scored_path(
-            mock_db, [], for_you=True, sort="relevance", limit=24, offset=0,
-            current_user=user, now=now, locale="en",
+            mock_db,
+            [],
+            for_you=True,
+            sort="relevance",
+            limit=24,
+            offset=0,
+            current_user=user,
+            now=now,
+            locale="en",
         )
 
         assert [e["id"] for e in result["events"]] == [1]
 
     @pytest.mark.asyncio
-    async def test_all_events_keeps_hard_excluded_ranked_last(self, mock_db, make_event):
+    async def test_all_events_keeps_hard_excluded_ranked_last(
+        self, mock_db, make_event
+    ):
         from app.routers.browse import _browse_scored_path
 
         event_disliked_group = make_event(3)
@@ -349,8 +383,15 @@ class TestBrowseScoredPath:
         now = datetime(2026, 5, 10, tzinfo=timezone.utc)
 
         result = await _browse_scored_path(
-            mock_db, [], for_you=False, sort="relevance", limit=24, offset=0,
-            current_user=user, now=now, locale="en",
+            mock_db,
+            [],
+            for_you=False,
+            sort="relevance",
+            limit=24,
+            offset=0,
+            current_user=user,
+            now=now,
+            locale="en",
         )
 
         ids = [e["id"] for e in result["events"]]
@@ -377,8 +418,15 @@ class TestBrowseScoredPath:
         now = datetime(2026, 5, 1, tzinfo=timezone.utc)
 
         result = await _browse_scored_path(
-            mock_db, [], for_you=False, sort="date", limit=24, offset=0,
-            current_user=user, now=now, locale="en",
+            mock_db,
+            [],
+            for_you=False,
+            sort="date",
+            limit=24,
+            offset=0,
+            current_user=user,
+            now=now,
+            locale="en",
         )
 
         assert [e["id"] for e in result["events"]] == [2, 1]
@@ -387,7 +435,10 @@ class TestBrowseScoredPath:
     async def test_pagination_offset_limit(self, mock_db, make_event):
         from app.routers.browse import _browse_scored_path
 
-        events = [make_event(i, starts_at=datetime(2026, 5, i, tzinfo=timezone.utc)) for i in range(1, 6)]
+        events = [
+            make_event(i, starts_at=datetime(2026, 5, i, tzinfo=timezone.utc))
+            for i in range(1, 6)
+        ]
 
         mock_db.scalars.side_effect = [
             _scalars_result(events),  # candidates
@@ -402,8 +453,15 @@ class TestBrowseScoredPath:
         now = datetime(2026, 4, 1, tzinfo=timezone.utc)
 
         result = await _browse_scored_path(
-            mock_db, [], for_you=False, sort="date", limit=2, offset=2,
-            current_user=user, now=now, locale="en",
+            mock_db,
+            [],
+            for_you=False,
+            sort="date",
+            limit=2,
+            offset=2,
+            current_user=user,
+            now=now,
+            locale="en",
         )
 
         assert result["total"] == 5
@@ -432,13 +490,23 @@ class TestRelevanceCeiling:
             _scalars_result(hydrated),
         ]
         return await _browse_scored_path(
-            mock_db, [], for_you=False, sort="date", limit=limit, offset=offset,
-            current_user=None, now=datetime(2026, 4, 1, tzinfo=timezone.utc), locale="en",
+            mock_db,
+            [],
+            for_you=False,
+            sort="date",
+            limit=limit,
+            offset=offset,
+            current_user=None,
+            now=datetime(2026, 4, 1, tzinfo=timezone.utc),
+            locale="en",
         )
 
     @pytest.mark.asyncio
     async def test_events_beyond_old_cap_are_reachable(self, mock_db, make_event):
-        events = [make_event(i, starts_at=datetime(2026, 5, 1, tzinfo=timezone.utc)) for i in range(1, 401)]
+        events = [
+            make_event(i, starts_at=datetime(2026, 5, 1, tzinfo=timezone.utc))
+            for i in range(1, 401)
+        ]
         result = await self._run(mock_db, events, events[390:400], limit=10, offset=390)
 
         assert result["total"] == 400
@@ -464,7 +532,12 @@ class TestRelevanceCeiling:
         monkeypatch.setattr(browse, "BROWSE_RELEVANCE_CEILING", 5)
         await self._run(mock_db, [make_event(1)], [make_event(1)])
 
-        sql = str(mock_db.scalars.call_args_list[0].args[0].compile(compile_kwargs={"literal_binds": True}))
+        sql = str(
+            mock_db.scalars
+            .call_args_list[0]
+            .args[0]
+            .compile(compile_kwargs={"literal_binds": True})
+        )
         assert "LIMIT 6" in sql
         assert "ORDER BY events.starts_at ASC, events.id ASC" in sql
 
@@ -475,13 +548,21 @@ class TestRelevanceCeiling:
         from app.routers import browse
 
         monkeypatch.setattr(browse, "BROWSE_RELEVANCE_CEILING", 3)
-        events = [make_event(i, starts_at=datetime(2026, 5, i, tzinfo=timezone.utc)) for i in range(1, 5)]
+        events = [
+            make_event(i, starts_at=datetime(2026, 5, i, tzinfo=timezone.utc))
+            for i in range(1, 5)
+        ]
         result = await self._run(mock_db, events, events[:3])
 
         assert result["total"] == 3
         assert result["total_is_lower_bound"] is True
         assert result["has_more"] is False
-        hydration_sql = str(mock_db.scalars.call_args_list[-1].args[0].compile(compile_kwargs={"literal_binds": True}))
+        hydration_sql = str(
+            mock_db.scalars
+            .call_args_list[-1]
+            .args[0]
+            .compile(compile_kwargs={"literal_binds": True})
+        )
         assert "4" not in hydration_sql.split("IN (")[1].split(")")[0]
 
     @pytest.mark.asyncio
@@ -491,7 +572,10 @@ class TestRelevanceCeiling:
         from app.routers import browse
 
         monkeypatch.setattr(browse, "BROWSE_RELEVANCE_CEILING", 3)
-        events = [make_event(i, starts_at=datetime(2026, 5, i, tzinfo=timezone.utc)) for i in range(1, 4)]
+        events = [
+            make_event(i, starts_at=datetime(2026, 5, i, tzinfo=timezone.utc))
+            for i in range(1, 4)
+        ]
         with caplog.at_level(logging.WARNING, logger="app.routers.browse"):
             result = await self._run(mock_db, events, events)
 
@@ -499,7 +583,9 @@ class TestRelevanceCeiling:
         assert not caplog.records
 
     @pytest.mark.asyncio
-    async def test_overflow_logs_structured_warning(self, mock_db, make_event, monkeypatch, caplog):
+    async def test_overflow_logs_structured_warning(
+        self, mock_db, make_event, monkeypatch, caplog
+    ):
         from app.constants.log_events import LOG_EVENT_EXPLORE_CEILING_OVERFLOW
         from app.routers import browse
 
@@ -508,7 +594,11 @@ class TestRelevanceCeiling:
         with caplog.at_level(logging.WARNING, logger="app.routers.browse"):
             await self._run(mock_db, events, events[:2])
 
-        records = [r for r in caplog.records if getattr(r, "event", None) == LOG_EVENT_EXPLORE_CEILING_OVERFLOW]
+        records = [
+            r
+            for r in caplog.records
+            if getattr(r, "event", None) == LOG_EVENT_EXPLORE_CEILING_OVERFLOW
+        ]
         assert len(records) == 1
         assert records[0].levelno == logging.WARNING
         assert records[0].ceiling == 2
@@ -527,11 +617,27 @@ class TestRelevanceCeiling:
             _scalars_result(events[:2]),  # hydration
             _scalars_result(events[:2]),  # hydration on the cache hit
         ]
-        key = (browse.BROWSE_ANON_CACHE_SENTINEL, False, "date", (), (), False, None, None, None)
+        key = (
+            browse.BROWSE_ANON_CACHE_SENTINEL,
+            False,
+            "date",
+            (),
+            (),
+            False,
+            None,
+            None,
+            None,
+        )
         now = datetime(2026, 4, 1, tzinfo=timezone.utc)
         kwargs = dict(
-            for_you=False, sort="date", limit=24, offset=0, current_user=None,
-            now=now, locale="en", cache_key=key,
+            for_you=False,
+            sort="date",
+            limit=24,
+            offset=0,
+            current_user=None,
+            now=now,
+            locale="en",
+            cache_key=key,
         )
         first = await _browse_scored_path(mock_db, [], **kwargs)
         caplog.clear()
@@ -582,7 +688,9 @@ class TestScoreCache:
         browse._score_cache_set(key, array("q", [1]), False)
 
         monkeypatch.setattr(
-            browse.time, "monotonic", lambda: browse.BROWSE_SCORE_CACHE_TTL_SECONDS + 1.0
+            browse.time,
+            "monotonic",
+            lambda: browse.BROWSE_SCORE_CACHE_TTL_SECONDS + 1.0,
         )
         assert browse._score_cache_get(key) is None
         assert key not in browse._score_cache
@@ -625,12 +733,28 @@ class TestScoreCache:
         cache_key = (1, False, "date", (), (), False, None, None, None)
 
         first = await _browse_scored_path(
-            mock_db, [], for_you=False, sort="date", limit=24, offset=0,
-            current_user=user, now=now, locale="en", cache_key=cache_key,
+            mock_db,
+            [],
+            for_you=False,
+            sort="date",
+            limit=24,
+            offset=0,
+            current_user=user,
+            now=now,
+            locale="en",
+            cache_key=cache_key,
         )
         second = await _browse_scored_path(
-            mock_db, [], for_you=False, sort="date", limit=24, offset=0,
-            current_user=user, now=now, locale="en", cache_key=cache_key,
+            mock_db,
+            [],
+            for_you=False,
+            sort="date",
+            limit=24,
+            offset=0,
+            current_user=user,
+            now=now,
+            locale="en",
+            cache_key=cache_key,
         )
 
         assert [e["id"] for e in first["events"]] == [1, 2]
@@ -651,11 +775,34 @@ class TestExploreEventsRouting:
 
         async def fake_sql_path(db, conds, sort, limit, offset, locale, user_id):
             called["path"] = "sql"
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
-        async def fake_scored_path(db, conds, for_you, sort, limit, offset, current_user, now, locale, cache_key=None):
+        async def fake_scored_path(
+            db,
+            conds,
+            for_you,
+            sort,
+            limit,
+            offset,
+            current_user,
+            now,
+            locale,
+            cache_key=None,
+        ):
             called["path"] = "scored"
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
         monkeypatch.setattr(browse, "_browse_sql_path", fake_sql_path)
         monkeypatch.setattr(browse, "_browse_scored_path", fake_scored_path)
@@ -681,11 +828,34 @@ class TestExploreEventsRouting:
 
         async def fake_sql_path(db, conds, sort, limit, offset, locale, user_id):
             called["path"] = "sql"
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
-        async def fake_scored_path(db, conds, for_you, sort, limit, offset, current_user, now, locale, cache_key=None):
+        async def fake_scored_path(
+            db,
+            conds,
+            for_you,
+            sort,
+            limit,
+            offset,
+            current_user,
+            now,
+            locale,
+            cache_key=None,
+        ):
             called["path"] = "scored"
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
         monkeypatch.setattr(browse, "_browse_sql_path", fake_sql_path)
         monkeypatch.setattr(browse, "_browse_scored_path", fake_scored_path)
@@ -711,11 +881,34 @@ class TestExploreEventsRouting:
 
         async def fake_sql_path(db, conds, sort, limit, offset, locale, user_id):
             called["path"] = "sql"
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
-        async def fake_scored_path(db, conds, for_you, sort, limit, offset, current_user, now, locale, cache_key=None):
+        async def fake_scored_path(
+            db,
+            conds,
+            for_you,
+            sort,
+            limit,
+            offset,
+            current_user,
+            now,
+            locale,
+            cache_key=None,
+        ):
             called["path"] = "scored"
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
         monkeypatch.setattr(browse, "_browse_sql_path", fake_sql_path)
         monkeypatch.setattr(browse, "_browse_scored_path", fake_scored_path)
@@ -755,9 +948,26 @@ class TestExploreEventsRouting:
 
         seen_conds = {}
 
-        async def fake_scored_path(db, conds, for_you, sort, limit, offset, current_user, now, locale, cache_key=None):
+        async def fake_scored_path(
+            db,
+            conds,
+            for_you,
+            sort,
+            limit,
+            offset,
+            current_user,
+            now,
+            locale,
+            cache_key=None,
+        ):
             seen_conds["conds"] = conds
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
         monkeypatch.setattr(browse, "_browse_scored_path", fake_scored_path)
 
@@ -827,8 +1037,15 @@ class TestAnonymousExplore:
         now = datetime(2026, 5, 10, tzinfo=timezone.utc)
 
         result = await _browse_scored_path(
-            mock_db, [], for_you=False, sort="relevance", limit=24, offset=0,
-            current_user=None, now=now, locale="en",
+            mock_db,
+            [],
+            for_you=False,
+            sort="relevance",
+            limit=24,
+            offset=0,
+            current_user=None,
+            now=now,
+            locale="en",
         )
         assert [e["id"] for e in result["events"]] == [1]
         assert mock_db.scalars.call_count == 2
@@ -857,7 +1074,13 @@ class TestAnonymousExplore:
 
         async def fake_sql_path(db, conds, sort, limit, offset, locale, user_id):
             called["user_id"] = user_id
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
         monkeypatch.setattr(browse, "_browse_sql_path", fake_sql_path)
 
@@ -879,10 +1102,27 @@ class TestAnonymousExplore:
 
         seen = {}
 
-        async def fake_scored_path(db, conds, for_you, sort, limit, offset, current_user, now, locale, cache_key=None):
+        async def fake_scored_path(
+            db,
+            conds,
+            for_you,
+            sort,
+            limit,
+            offset,
+            current_user,
+            now,
+            locale,
+            cache_key=None,
+        ):
             seen["cache_key"] = cache_key
             seen["current_user"] = current_user
-            return {"events": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
+            return {
+                "events": [],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "has_more": False,
+            }
 
         monkeypatch.setattr(browse, "_browse_scored_path", fake_scored_path)
 
@@ -903,7 +1143,11 @@ class TestAnonymousExplore:
         """Locked requirement (#234): concurrent misses on the same cache key
         must not each recompute — the first miss computes, the rest await the
         same lock then read the now-populated cache."""
-        from app.routers.browse import _score_cache, _score_cache_locks, _browse_scored_path
+        from app.routers.browse import (
+            _score_cache,
+            _score_cache_locks,
+            _browse_scored_path,
+        )
 
         _score_cache.clear()
         _score_cache_locks.clear()
@@ -923,17 +1167,33 @@ class TestAnonymousExplore:
             mock_db.scalars.return_value = _scalars_result(events)
 
             now = datetime(2026, 5, 10, tzinfo=timezone.utc)
-            cache_key = (browse.BROWSE_ANON_CACHE_SENTINEL, False, "relevance", (), (), False, None, None, None)
-
-            results = await asyncio.gather(
-                *[
-                    _browse_scored_path(
-                        mock_db, [], for_you=False, sort="relevance", limit=24, offset=0,
-                        current_user=None, now=now, locale="en", cache_key=cache_key,
-                    )
-                    for _ in range(5)
-                ]
+            cache_key = (
+                browse.BROWSE_ANON_CACHE_SENTINEL,
+                False,
+                "relevance",
+                (),
+                (),
+                False,
+                None,
+                None,
+                None,
             )
+
+            results = await asyncio.gather(*[
+                _browse_scored_path(
+                    mock_db,
+                    [],
+                    for_you=False,
+                    sort="relevance",
+                    limit=24,
+                    offset=0,
+                    current_user=None,
+                    now=now,
+                    locale="en",
+                    cache_key=cache_key,
+                )
+                for _ in range(5)
+            ])
 
         assert call_count["n"] == 1
         for result in results:

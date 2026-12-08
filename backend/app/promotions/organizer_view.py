@@ -56,8 +56,18 @@ from app.promotions.cap import full_days
 from app.promotions.flags import checkout_enabled
 from app.promotions.owners import resolve_owner_ids
 from app.promotions.requests import promotable_event_ids
-from app.promotions.views import daily_stats_table, load_daily_stats, paused_reasons, price_breakdown
-from app.promotions.windows import event_last_day, now_tallinn, promotion_state, tallinn_today
+from app.promotions.views import (
+    daily_stats_table,
+    load_daily_stats,
+    paused_reasons,
+    price_breakdown,
+)
+from app.promotions.windows import (
+    event_last_day,
+    now_tallinn,
+    promotion_state,
+    tallinn_today,
+)
 
 # The organizer report leaves out viewer-sentiment (slot dislikes): the ticket
 # lists shown/paused, Explore, Daily 5, digest sent and opens.
@@ -76,7 +86,9 @@ def list_status(promotion: Promotion, today: date, paused_reason: str | None) ->
         return PROMOTION_LIST_CANCELLED
     if promotion.status == PROMOTION_STATUS_ENDED_EARLY:
         return PROMOTION_LIST_ENDED_EARLY
-    state = promotion_state(promotion.status, promotion.start_date, promotion.end_date, today)
+    state = promotion_state(
+        promotion.status, promotion.start_date, promotion.end_date, today
+    )
     if promotion.status == PROMOTION_STATUS_UNPAID:
         # The sweep voids an unpaid Promotion when its start date begins.
         if state != PROMOTION_STATE_SCHEDULED:
@@ -95,15 +107,13 @@ def list_status(promotion: Promotion, today: date, paused_reason: str | None) ->
 
 
 # Statuses that replace the "Promote" action with a badge on the event row.
-_BADGE_STATUSES = frozenset(
-    {
-        PROMOTION_LIST_AWAITING_CHECKOUT,
-        PROMOTION_LIST_AWAITING_PAYMENT,
-        PROMOTION_LIST_SCHEDULED,
-        PROMOTION_LIST_LIVE,
-        PROMOTION_LIST_PAUSED,
-    }
-)
+_BADGE_STATUSES = frozenset({
+    PROMOTION_LIST_AWAITING_CHECKOUT,
+    PROMOTION_LIST_AWAITING_PAYMENT,
+    PROMOTION_LIST_SCHEDULED,
+    PROMOTION_LIST_LIVE,
+    PROMOTION_LIST_PAUSED,
+})
 
 
 def _can_fit_window(event: Event, today: date) -> bool:
@@ -191,16 +201,19 @@ async def promotions_list(
         await db.scalars(
             select(PromotionRequest).where(
                 PromotionRequest.organizer_id == organizer.id,
-                PromotionRequest.status.in_(
-                    (PROMOTION_REQUEST_STATUS_PENDING, PROMOTION_REQUEST_STATUS_DECLINED)
-                ),
+                PromotionRequest.status.in_((
+                    PROMOTION_REQUEST_STATUS_PENDING,
+                    PROMOTION_REQUEST_STATUS_DECLINED,
+                )),
             )
         )
     ).all()
     promotions = [
         p
         for p in (
-            await db.scalars(select(Promotion).where(Promotion.organizer_id == organizer.id))
+            await db.scalars(
+                select(Promotion).where(Promotion.organizer_id == organizer.id)
+            )
         ).all()
         # An abandoned card checkout leaves nothing worth listing.
         if not (
@@ -210,7 +223,10 @@ async def promotions_list(
     ]
     event_ids = {r.event_id for r in requests} | {p.event_id for p in promotions}
     events = (
-        {e.id: e for e in await db.scalars(select(Event).where(Event.id.in_(event_ids)))}
+        {
+            e.id: e
+            for e in await db.scalars(select(Event).where(Event.id.in_(event_ids)))
+        }
         if event_ids
         else {}
     )
@@ -218,67 +234,63 @@ async def promotions_list(
 
     items: list[tuple[datetime, int, dict]] = []
     for r in requests:
-        items.append(
-            (
-                r.created_at,
-                r.id,
-                {
-                    "kind": "request",
-                    "id": r.id,
-                    "event_id": r.event_id,
-                    "event_title": resolve_title(events[r.event_id], organizer.locale),
-                    "status": PROMOTION_LIST_REQUESTED
-                    if r.status == PROMOTION_REQUEST_STATUS_PENDING
-                    else PROMOTION_LIST_DECLINED,
-                    "paused_reason": None,
-                    "decline_reason": r.decline_reason,
-                    "note": r.note,
-                    "start_date": r.start_date.isoformat(),
-                    "end_date": r.end_date.isoformat(),
-                    "days": (r.end_date - r.start_date).days + 1,
-                    "advertiser_legal_name": r.advertiser_legal_name,
-                    "advertiser_registry_code": r.advertiser_registry_code,
-                    "billing_email": r.billing_email,
-                    "invoice_url": None,
-                    "price": price_breakdown(
-                        ((r.end_date - r.start_date).days + 1) * PROMOTION_DAY_PRICE_CENTS,
-                        PROMOTION_VAT_RATE_PERCENT,
-                    ),
-                    "can_withdraw": r.status == PROMOTION_REQUEST_STATUS_PENDING,
-                    "has_report": False,
-                    "created_at": r.created_at.isoformat(),
-                },
-            )
-        )
+        items.append((
+            r.created_at,
+            r.id,
+            {
+                "kind": "request",
+                "id": r.id,
+                "event_id": r.event_id,
+                "event_title": resolve_title(events[r.event_id], organizer.locale),
+                "status": PROMOTION_LIST_REQUESTED
+                if r.status == PROMOTION_REQUEST_STATUS_PENDING
+                else PROMOTION_LIST_DECLINED,
+                "paused_reason": None,
+                "decline_reason": r.decline_reason,
+                "note": r.note,
+                "start_date": r.start_date.isoformat(),
+                "end_date": r.end_date.isoformat(),
+                "days": (r.end_date - r.start_date).days + 1,
+                "advertiser_legal_name": r.advertiser_legal_name,
+                "advertiser_registry_code": r.advertiser_registry_code,
+                "billing_email": r.billing_email,
+                "invoice_url": None,
+                "price": price_breakdown(
+                    ((r.end_date - r.start_date).days + 1) * PROMOTION_DAY_PRICE_CENTS,
+                    PROMOTION_VAT_RATE_PERCENT,
+                ),
+                "can_withdraw": r.status == PROMOTION_REQUEST_STATUS_PENDING,
+                "has_report": False,
+                "created_at": r.created_at.isoformat(),
+            },
+        ))
     for p in promotions:
-        items.append(
-            (
-                p.created_at,
-                p.id,
-                {
-                    "kind": "promotion",
-                    "id": p.id,
-                    "event_id": p.event_id,
-                    "event_title": resolve_title(events[p.event_id], organizer.locale),
-                    "status": list_status(p, today, paused.get(p.id)),
-                    "paused_reason": paused.get(p.id),
-                    "decline_reason": None,
-                    "note": None,
-                    "start_date": p.start_date.isoformat(),
-                    "end_date": p.end_date.isoformat(),
-                    "days": p.days,
-                    "advertiser_legal_name": p.advertiser_legal_name,
-                    "advertiser_registry_code": p.advertiser_registry_code,
-                    "billing_email": p.billing_email,
-                    "invoice_url": p.invoice_url if p.stripe_checkout_session_id else None,
-                    "price": price_breakdown(p.net_price_cents, p.vat_rate_percent),
-                    "is_complimentary": p.is_complimentary,
-                    "can_withdraw": False,
-                    "has_report": True,
-                    "created_at": p.created_at.isoformat(),
-                },
-            )
-        )
+        items.append((
+            p.created_at,
+            p.id,
+            {
+                "kind": "promotion",
+                "id": p.id,
+                "event_id": p.event_id,
+                "event_title": resolve_title(events[p.event_id], organizer.locale),
+                "status": list_status(p, today, paused.get(p.id)),
+                "paused_reason": paused.get(p.id),
+                "decline_reason": None,
+                "note": None,
+                "start_date": p.start_date.isoformat(),
+                "end_date": p.end_date.isoformat(),
+                "days": p.days,
+                "advertiser_legal_name": p.advertiser_legal_name,
+                "advertiser_registry_code": p.advertiser_registry_code,
+                "billing_email": p.billing_email,
+                "invoice_url": p.invoice_url if p.stripe_checkout_session_id else None,
+                "price": price_breakdown(p.net_price_cents, p.vat_rate_percent),
+                "is_complimentary": p.is_complimentary,
+                "can_withdraw": False,
+                "has_report": True,
+                "created_at": p.created_at.isoformat(),
+            },
+        ))
     # Newest first; kind then id break created_at ties so the order is stable.
     items.sort(key=lambda t: (t[0], t[2]["kind"], t[1]), reverse=True)
     return [item for _, _, item in items]
@@ -302,7 +314,9 @@ def serialize_request(request: PromotionRequest, event_title: str) -> dict:
         "billing_email": request.billing_email,
         "note": request.note,
         "terms_version": request.terms_version,
-        "price": price_breakdown(days * PROMOTION_DAY_PRICE_CENTS, PROMOTION_VAT_RATE_PERCENT),
+        "price": price_breakdown(
+            days * PROMOTION_DAY_PRICE_CENTS, PROMOTION_VAT_RATE_PERCENT
+        ),
         "can_withdraw": request.status == PROMOTION_REQUEST_STATUS_PENDING,
         "created_at": request.created_at.isoformat() if request.created_at else None,
     }
@@ -317,9 +331,13 @@ async def request_context(
     today = tallinn_today(now)
     earliest = today + timedelta(days=PROMOTION_MIN_LEAD_DAYS)
     last_day = event_last_day(event)
-    horizon_end = min(last_day, earliest + timedelta(days=PROMOTION_UNAVAILABLE_HORIZON_DAYS - 1))
+    horizon_end = min(
+        last_day, earliest + timedelta(days=PROMOTION_UNAVAILABLE_HORIZON_DAYS - 1)
+    )
     unavailable = (
-        await full_days(db, earliest, horizon_end, today) if horizon_end >= earliest else []
+        await full_days(db, earliest, horizon_end, today)
+        if horizon_end >= earliest
+        else []
     )
     flags = (await event_promotion_flags(db, organizer.id, [event], now))[event.id]
     return {
@@ -344,7 +362,9 @@ async def request_context(
     }
 
 
-async def promotion_report(db: AsyncSession, promotion: Promotion, now: datetime) -> dict:
+async def promotion_report(
+    db: AsyncSession, promotion: Promotion, now: datetime
+) -> dict:
     """The purchasing Organizer's per-day report: complete days only, anonymous
     totals, one Daily 5 reach figure. Reads the stored rows with one query."""
     today = tallinn_today(now)

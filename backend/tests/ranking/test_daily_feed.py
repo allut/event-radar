@@ -18,7 +18,9 @@ def _no_daily5_slot(monkeypatch):
 
     run = Daily5Run(today=date(2026, 5, 10), now=fixed_now(), eligible=[])
     monkeypatch.setattr(run, "finish", AsyncMock())
-    monkeypatch.setattr("app.ranking.daily_feed.prepare_daily5", AsyncMock(return_value=run))
+    monkeypatch.setattr(
+        "app.ranking.daily_feed.prepare_daily5", AsyncMock(return_value=run)
+    )
 
 
 class TestLoadCandidateEventsColumns:
@@ -32,8 +34,16 @@ class TestLoadCandidateEventsColumns:
         stmt = mock_db.scalars.call_args_list[0].args[0]
         compiled = str(stmt.compile())
         select_clause = compiled.split("FROM")[0]
-        for col in ("id", "starts_at", "title_orig", "venue_name", "venue_id",
-                    "lat", "lng", "dedup_group_id"):
+        for col in (
+            "id",
+            "starts_at",
+            "title_orig",
+            "venue_name",
+            "venue_id",
+            "lat",
+            "lng",
+            "dedup_group_id",
+        ):
             assert f"events.{col}" in select_clause
         # heavy text columns must stay deferred
         assert "events.description" not in select_clause
@@ -119,7 +129,9 @@ def _scalar_result(items: list) -> MagicMock:
     return r
 
 
-def _feed_event(eid: int, title: str, venue: str, categories: list[str] | None = None) -> Event:
+def _feed_event(
+    eid: int, title: str, venue: str, categories: list[str] | None = None
+) -> Event:
     e = make_event(event_id=eid, categories=categories)
     e.title_orig = title
     e.venue_name = venue
@@ -165,13 +177,20 @@ class TestBuildDailyFeedsSeriesCooldown:
         df.event_ids = [150]
 
         mock_db.scalars.side_effect = [
-            _scalar_result([1]),               # user ids (all registered)
-            _scalar_result([ev100, ev200, ev201, ev202, ev203, ev204]),  # candidate events
-            _scalar_result([_user(1)]),        # users
-            _scalar_result([]),                # personas
-            _scalar_result([]),                # feedback
-            _scalar_result([df]),              # cooldown-window feeds
-            _scalar_result([ev150]),           # shown events resolved
+            _scalar_result([1]),  # user ids (all registered)
+            _scalar_result([
+                ev100,
+                ev200,
+                ev201,
+                ev202,
+                ev203,
+                ev204,
+            ]),  # candidate events
+            _scalar_result([_user(1)]),  # users
+            _scalar_result([]),  # personas
+            _scalar_result([]),  # feedback
+            _scalar_result([df]),  # cooldown-window feeds
+            _scalar_result([ev150]),  # shown events resolved
         ]
 
         await build_daily_feeds(mock_db)
@@ -179,7 +198,9 @@ class TestBuildDailyFeedsSeriesCooldown:
         upsert_stmt = mock_db.execute.call_args.args[0]
         compiled = str(upsert_stmt.compile(compile_kwargs={"literal_binds": True}))
         assert "(1, " in compiled
-        assert "ARRAY[200, 201, 202, 203, 204]" in compiled  # 100 cooled down, never backfilled
+        assert (
+            "ARRAY[200, 201, 202, 203, 204]" in compiled
+        )  # 100 cooled down, never backfilled
 
     async def test_no_recent_history_keeps_series(self, mock_db):
         # Empty cooldown window (e.g. the series last appeared outside it) → the
@@ -189,12 +210,12 @@ class TestBuildDailyFeedsSeriesCooldown:
         ev100 = _feed_event(100, "Van Gogh", "Vaba Lava")
 
         mock_db.scalars.side_effect = [
-            _scalar_result([1]),       # user ids (all registered)
-            _scalar_result([ev100]),   # candidate events
+            _scalar_result([1]),  # user ids (all registered)
+            _scalar_result([ev100]),  # candidate events
             _scalar_result([_user(1)]),
-            _scalar_result([]),        # personas
-            _scalar_result([]),        # feedback
-            _scalar_result([]),        # cooldown-window feeds (empty → no shown-events query)
+            _scalar_result([]),  # personas
+            _scalar_result([]),  # feedback
+            _scalar_result([]),  # cooldown-window feeds (empty → no shown-events query)
         ]
 
         await build_daily_feeds(mock_db)
@@ -222,13 +243,20 @@ class TestBuildDailyFeedsSeriesCooldown:
         df.event_ids = [150]
 
         mock_db.scalars.side_effect = [
-            _scalar_result([1, 2]),                  # user ids (all registered)
-            _scalar_result([ev100, ev201, ev202, ev203, ev204, ev205]),  # candidate events
-            _scalar_result([_user(1), _user(2)]),    # users
-            _scalar_result([]),                      # personas
-            _scalar_result([]),                      # feedback
-            _scalar_result([df]),                    # cooldown-window feeds (user 2)
-            _scalar_result([ev150]),                 # shown events resolved
+            _scalar_result([1, 2]),  # user ids (all registered)
+            _scalar_result([
+                ev100,
+                ev201,
+                ev202,
+                ev203,
+                ev204,
+                ev205,
+            ]),  # candidate events
+            _scalar_result([_user(1), _user(2)]),  # users
+            _scalar_result([]),  # personas
+            _scalar_result([]),  # feedback
+            _scalar_result([df]),  # cooldown-window feeds (user 2)
+            _scalar_result([ev150]),  # shown events resolved
         ]
 
         await build_daily_feeds(mock_db)
@@ -248,12 +276,12 @@ class TestBuildDailyFeedsSeriesCooldown:
 
         ev100 = _feed_event(100, "Van Gogh", "Vaba Lava")
         mock_db.scalars.side_effect = [
-            _scalar_result([1]),       # user ids (all registered)
-            _scalar_result([ev100]),   # candidate events
+            _scalar_result([1]),  # user ids (all registered)
+            _scalar_result([ev100]),  # candidate events
             _scalar_result([_user(1)]),
-            _scalar_result([]),        # personas
-            _scalar_result([]),        # feedback
-            _scalar_result([]),        # cooldown-window feeds
+            _scalar_result([]),  # personas
+            _scalar_result([]),  # feedback
+            _scalar_result([]),  # cooldown-window feeds
         ]
 
         await build_daily_feeds(mock_db)
@@ -274,19 +302,21 @@ class TestBuildDailyFeedsSeriesCooldown:
         ev3 = _feed_event(3, "Film", "Cinema", ["cinema"])
         ev4 = _feed_event(4, "Match", "Stadium", ["sports"])
         ev5 = _feed_event(5, "Workshop", "Studio", ["workshops"])
-        ev150 = _feed_event(150, "Workshop", "Studio", ["workshops"])  # yesterday's instance
+        ev150 = _feed_event(
+            150, "Workshop", "Studio", ["workshops"]
+        )  # yesterday's instance
         df = MagicMock()
         df.user_id = 1
         df.event_ids = [150]
 
         mock_db.scalars.side_effect = [
-            _scalar_result([1]),                        # user ids (all registered)
+            _scalar_result([1]),  # user ids (all registered)
             _scalar_result([ev1, ev2, ev3, ev4, ev5]),  # candidate events
-            _scalar_result([_user(1)]),                 # users
-            _scalar_result([]),                          # personas
-            _scalar_result([]),                          # feedback
-            _scalar_result([df]),                        # cooldown-window feeds
-            _scalar_result([ev150]),                      # shown events resolved
+            _scalar_result([_user(1)]),  # users
+            _scalar_result([]),  # personas
+            _scalar_result([]),  # feedback
+            _scalar_result([df]),  # cooldown-window feeds
+            _scalar_result([ev150]),  # shown events resolved
         ]
 
         await build_daily_feeds(mock_db)
@@ -311,19 +341,21 @@ class TestBuildDailyFeedsSeriesCooldown:
         df.event_ids = [150]
 
         mock_db.scalars.side_effect = [
-            _scalar_result([1]),                     # user ids (all registered)
-            _scalar_result([ev1, ev2, ev3, ev5]),   # candidate events
-            _scalar_result([_user(1)]),              # users
-            _scalar_result([]),                       # personas
-            _scalar_result([_dislike_row(5)]),         # feedback: direct dislike of ev5
-            _scalar_result([df]),                     # cooldown-window feeds
-            _scalar_result([ev150]),                   # shown events resolved
+            _scalar_result([1]),  # user ids (all registered)
+            _scalar_result([ev1, ev2, ev3, ev5]),  # candidate events
+            _scalar_result([_user(1)]),  # users
+            _scalar_result([]),  # personas
+            _scalar_result([_dislike_row(5)]),  # feedback: direct dislike of ev5
+            _scalar_result([df]),  # cooldown-window feeds
+            _scalar_result([ev150]),  # shown events resolved
         ]
         await build_daily_feeds(mock_db)
 
         upsert_stmt = mock_db.execute.call_args.args[0]
         compiled = str(upsert_stmt.compile(compile_kwargs={"literal_binds": True}))
-        assert "ARRAY[1, 2, 3]" in compiled  # ev5 excluded, feed stays short — no fabrication
+        assert (
+            "ARRAY[1, 2, 3]" in compiled
+        )  # ev5 excluded, feed stays short — no fabrication
 
 
 class TestCollapseSeriesDuplicates:
@@ -337,9 +369,11 @@ class TestCollapseSeriesDuplicates:
         middle = _feed_event(3, "Workshop", "Studio")
         middle.starts_at = fixed_now() + timedelta(days=3)
 
-        collapsed, series_key_by_event_id = collapse_series_duplicates(
-            [later, earlier, middle]
-        )
+        collapsed, series_key_by_event_id = collapse_series_duplicates([
+            later,
+            earlier,
+            middle,
+        ])
 
         assert [e.id for e in collapsed] == [2]
         assert set(series_key_by_event_id) == {2}
@@ -390,12 +424,12 @@ class TestBuildDailyFeedsSeriesDuplicateCollapse:
         ev3.starts_at = fixed_now() + timedelta(days=3)
 
         mock_db.scalars.side_effect = [
-            _scalar_result([1]),                # user ids (all registered)
-            _scalar_result([ev1, ev2, ev3]),    # candidate events (same series)
-            _scalar_result([_user(1)]),          # users
-            _scalar_result([]),                  # personas
-            _scalar_result([]),                  # feedback
-            _scalar_result([]),                  # cooldown-window feeds
+            _scalar_result([1]),  # user ids (all registered)
+            _scalar_result([ev1, ev2, ev3]),  # candidate events (same series)
+            _scalar_result([_user(1)]),  # users
+            _scalar_result([]),  # personas
+            _scalar_result([]),  # feedback
+            _scalar_result([]),  # cooldown-window feeds
         ]
 
         result = await build_daily_feeds(mock_db)
@@ -499,7 +533,9 @@ class TestBuildDailyFeedsBatching:
 
         result = await daily_feed_module.build_daily_feeds(mock_db)
 
-        assert mock_db.commit.await_count == 4  # one per page, plus the final Daily 5 slot commit
+        assert (
+            mock_db.commit.await_count == 4
+        )  # one per page, plus the final Daily 5 slot commit
 
         # Candidate-events query ran exactly once regardless of page count —
         # the core RAM-savings claim (identified by its is_explicit marker).
@@ -525,14 +561,20 @@ class TestBuildDailyFeedsBatching:
 class TestPersonaOnlyScoreMemo:
     """Users without feedback share one score per candidate per persona mix."""
 
-    def _build_ctx(self, users, personas_by_user, recent_series_by_user, fb_by_user=None):
+    def _build_ctx(
+        self, users, personas_by_user, recent_series_by_user, fb_by_user=None
+    ):
         from app.ranking.daily_feed import _FeedBuildContext, _SharedFeedContext
         from app.ranking.score import precompute_event_factors
 
         events = [
             make_event(event_id=1, categories=["music"], vibes=["chill"], quality=0.9),
-            make_event(event_id=2, categories=["theater"], vibes=["social"], quality=0.4),
-            make_event(event_id=3, categories=["music", "nightlife"], vibes=["underground"]),
+            make_event(
+                event_id=2, categories=["theater"], vibes=["social"], quality=0.4
+            ),
+            make_event(
+                event_id=3, categories=["music", "nightlife"], vibes=["underground"]
+            ),
         ]
         series = {e.id: (f"title-{e.id}", "venue") for e in events}
         shared = _SharedFeedContext(
@@ -562,11 +604,17 @@ class TestPersonaOnlyScoreMemo:
         calls = []
         real = daily_feed_mod.score_event
         monkeypatch.setattr(
-            daily_feed_mod, "score_event", lambda *a, **k: calls.append(1) or real(*a, **k)
+            daily_feed_mod,
+            "score_event",
+            lambda *a, **k: calls.append(1) or real(*a, **k),
         )
 
-        first = daily_feed_mod._score_user_candidates(u1, build_ctx, FeedbackContext(), fixed_now())
-        second = daily_feed_mod._score_user_candidates(u2, build_ctx, FeedbackContext(), fixed_now())
+        first = daily_feed_mod._score_user_candidates(
+            u1, build_ctx, FeedbackContext(), fixed_now()
+        )
+        second = daily_feed_mod._score_user_candidates(
+            u2, build_ctx, FeedbackContext(), fixed_now()
+        )
 
         assert len(calls) == len(events)
         expected = {
@@ -585,7 +633,9 @@ class TestPersonaOnlyScoreMemo:
         build_ctx, _ = self._build_ctx([u1], {1: [(1.0, vec)]}, {})
         fb_ctx = make_ctx(("dislike", 1, ["music"], None, fixed_now()))
 
-        scored, _ = daily_feed_mod._score_user_candidates(u1, build_ctx, fb_ctx, fixed_now())
+        scored, _ = daily_feed_mod._score_user_candidates(
+            u1, build_ctx, fb_ctx, fixed_now()
+        )
 
         assert [e.id for _, e in scored] == [2, 3]
         assert build_ctx.shared.persona_only_scores == {}

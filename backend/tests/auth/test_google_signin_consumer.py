@@ -4,6 +4,7 @@ Mirrors tests/auth/test_organizer_auth.py's Google-sign-in sections; the
 extra TestApplyGoogleLinkingGate cases cover the consumer-only
 email_verified flip on the auto-link/absorb paths (no organizer equivalent —
 Organizer has no email_verified column)."""
+
 import http
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -94,7 +95,9 @@ class TestApplyGoogleLinkingGate:
         mock_db.get = AsyncMock(return_value=user)
         mock_db.add = MagicMock()
         mock_db.flush = AsyncMock()
-        mock_db.commit = AsyncMock(side_effect=IntegrityError("stmt", {}, Exception("dup")))
+        mock_db.commit = AsyncMock(
+            side_effect=IntegrityError("stmt", {}, Exception("dup"))
+        )
         mock_db.rollback = AsyncMock()
 
         outcome, result_user = await _apply_google_linking_gate(
@@ -242,10 +245,14 @@ class TestApplyGoogleLinkingGate:
 
         existing_user = make_user(user_id=5, email_verified=False)
         winning_identity_row = MagicMock(user_id=5)
-        mock_db.scalar = AsyncMock(side_effect=[None, existing_user, winning_identity_row])
+        mock_db.scalar = AsyncMock(
+            side_effect=[None, existing_user, winning_identity_row]
+        )
         mock_db.get = AsyncMock(return_value=existing_user)
         mock_db.add = MagicMock()
-        mock_db.commit = AsyncMock(side_effect=IntegrityError("stmt", {}, Exception("dup")))
+        mock_db.commit = AsyncMock(
+            side_effect=IntegrityError("stmt", {}, Exception("dup"))
+        )
         mock_db.rollback = AsyncMock()
 
         outcome, user = await _apply_google_linking_gate(
@@ -272,7 +279,9 @@ class TestGoogleSigninStart:
         assert exc_info.value.status_code == http.HTTPStatus.NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_redirects_to_google_and_sets_state_cookie(self, monkeypatch, make_request):
+    async def test_redirects_to_google_and_sets_state_cookie(
+        self, monkeypatch, make_request
+    ):
         from app.config import settings
         from app.routers.auth import start_google_signin
 
@@ -322,7 +331,9 @@ class TestGoogleSigninCallback:
         assert exc_info.value.status_code == http.HTTPStatus.NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_google_denied_redirects_with_error(self, monkeypatch, make_request, mock_db):
+    async def test_google_denied_redirects_with_error(
+        self, monkeypatch, make_request, mock_db
+    ):
         self._enable(monkeypatch)
         from app.routers.auth import google_callback
 
@@ -438,7 +449,7 @@ class TestGoogleSigninCallback:
 
     @pytest.mark.asyncio
     async def test_malformed_token_response_redirects_never_500(
-        self, monkeypatch, make_request, mock_db
+        self, monkeypatch, make_request, mock_db, caplog
     ):
         from app.auth.google_oauth import GoogleTokenExchangeError
 
@@ -460,6 +471,12 @@ class TestGoogleSigninCallback:
             )
         assert response.status_code == http.HTTPStatus.FOUND
         assert "google_error=token_exchange_failed" in response.headers["location"]
+        degraded = [
+            r
+            for r in caplog.records
+            if getattr(r, "event", None) == "google_signin_degraded"
+        ]
+        assert [r.track for r in degraded] == ["user"]
 
     @pytest.mark.asyncio
     async def test_id_token_verification_failure_redirects(
@@ -471,12 +488,15 @@ class TestGoogleSigninCallback:
         from app.routers.auth import google_callback
 
         cookie = generate_oauth_state_token("s1", "v1", track="user")
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            side_effect=pyjwt.InvalidTokenError("bad token"),
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                side_effect=pyjwt.InvalidTokenError("bad token"),
+            ),
         ):
             response = await google_callback(
                 make_request(path="/auth/google/callback"),
@@ -498,12 +518,15 @@ class TestGoogleSigninCallback:
         from app.routers.auth import google_callback
 
         cookie = generate_oauth_state_token("s1", "v1", track="user")
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            side_effect=pyjwt.PyJWKClientError("network"),
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                side_effect=pyjwt.PyJWKClientError("network"),
+            ),
         ):
             response = await google_callback(
                 make_request(path="/auth/google/callback"),
@@ -525,15 +548,19 @@ class TestGoogleSigninCallback:
         cookie = generate_oauth_state_token("s1", "v1", track="user")
         user = make_user(user_id=7)
         user.session_token_version = 1
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
-        ), patch(
-            "app.routers.auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("new_account", user)),
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("new_account", user)),
+            ),
         ):
             response = await google_callback(
                 make_request(path="/auth/google/callback"),
@@ -563,15 +590,19 @@ class TestGoogleSigninCallback:
         cookie = generate_oauth_state_token("s1", "v1", track="user")
         user = make_user(user_id=7)
         user.session_token_version = 1
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
-        ), patch(
-            "app.routers.auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("existing_login", user)),
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("existing_login", user)),
+            ),
         ):
             response = await google_callback(
                 make_request(path="/auth/google/callback"),
@@ -583,7 +614,10 @@ class TestGoogleSigninCallback:
             )
 
         assert response.status_code == http.HTTPStatus.FOUND
-        assert response.headers["location"] == "https://app.example.com/?google_signin=user"
+        assert (
+            response.headers["location"]
+            == "https://app.example.com/?google_signin=user"
+        )
         cookies = _set_cookie_headers(response)
         assert any("session=" in c and "HttpOnly" in c for c in cookies)
 
@@ -595,15 +629,19 @@ class TestGoogleSigninCallback:
         from app.routers.auth import google_callback
 
         cookie = generate_oauth_state_token("s1", "v1", track="user")
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_NON_AUTHORITATIVE,
-        ), patch(
-            "app.routers.auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("confirmation_sent", None)),
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_NON_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("confirmation_sent", None)),
+            ),
         ):
             response = await google_callback(
                 make_request(path="/auth/google/callback"),
@@ -662,15 +700,19 @@ class TestGoogleLinkHardening:
         monkeypatch.setattr(settings, "GOOGLE_SIGNIN_CONSUMER_ENABLED", True)
         monkeypatch.setattr(settings, "FRONTEND_URL", "https://app.example.com")
         cookie = generate_oauth_state_token("s1", "v1", track="user")
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_UNVERIFIED,
-        ), patch(
-            "app.routers.auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("unverified_email", None)),
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_UNVERIFIED,
+            ),
+            patch(
+                "app.routers.auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("unverified_email", None)),
+            ),
         ):
             response = await google_callback(
                 make_request(path="/auth/google/callback"),
@@ -698,15 +740,19 @@ class TestGoogleLinkHardening:
         monkeypatch.setattr(settings, "GOOGLE_SIGNIN_CONSUMER_ENABLED", True)
         monkeypatch.setattr(settings, "FRONTEND_URL", "https://app.example.com")
         cookie = generate_oauth_state_token("s1", "v1", track="user")
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_NON_AUTHORITATIVE,
-        ), patch(
-            "app.routers.auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("confirmation_sent", None)),
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_NON_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("confirmation_sent", None)),
+            ),
         ):
             response = await google_callback(
                 make_request(path="/auth/google/callback"),
@@ -718,7 +764,9 @@ class TestGoogleLinkHardening:
             )
 
         binding_cookies = [
-            c for c in _set_cookie_headers(response) if c.startswith("google_link_binding=")
+            c
+            for c in _set_cookie_headers(response)
+            if c.startswith("google_link_binding=")
         ]
         assert len(binding_cookies) == 1
         set_cookie = binding_cookies[0]
@@ -744,18 +792,23 @@ class TestGoogleLinkHardening:
         user.email = "owner@gmail.com"
         user.session_token_version = 1
         user.locale = "et"
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
-        ), patch(
-            "app.routers.auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("auto_linked", user)),
-        ), patch(
-            "app.auth.email.send_identity_linked_notice", new_callable=AsyncMock
-        ) as mock_notice:
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("auto_linked", user)),
+            ),
+            patch(
+                "app.auth.email.send_identity_linked_notice", new_callable=AsyncMock
+            ) as mock_notice,
+        ):
             await google_callback(
                 make_request(path="/auth/google/callback"),
                 code="c",
@@ -779,18 +832,23 @@ class TestGoogleLinkHardening:
         cookie = generate_oauth_state_token("s1", "v1", track="user")
         user = make_user(user_id=7)
         user.session_token_version = 1
-        with patch(
-            "app.routers.auth.exchange_code_for_id_token",
-            new=AsyncMock(return_value="raw.id.token"),
-        ), patch(
-            "app.routers.auth.verify_google_id_token",
-            return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
-        ), patch(
-            "app.routers.auth._apply_google_linking_gate",
-            new=AsyncMock(return_value=("auto_linked", user)),
-        ), patch(
-            "app.auth.email.send_identity_linked_notice",
-            new=AsyncMock(side_effect=RuntimeError("resend down")),
+        with (
+            patch(
+                "app.routers.auth.exchange_code_for_id_token",
+                new=AsyncMock(return_value="raw.id.token"),
+            ),
+            patch(
+                "app.routers.auth.verify_google_id_token",
+                return_value=GOOGLE_IDENTITY_AUTHORITATIVE,
+            ),
+            patch(
+                "app.routers.auth._apply_google_linking_gate",
+                new=AsyncMock(return_value=("auto_linked", user)),
+            ),
+            patch(
+                "app.auth.email.send_identity_linked_notice",
+                new=AsyncMock(side_effect=RuntimeError("resend down")),
+            ),
         ):
             response = await google_callback(
                 make_request(path="/auth/google/callback"),

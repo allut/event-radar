@@ -5,6 +5,7 @@ trio as app.main, then fires requests past the configured burst and asserts
 the limiter cuts in with 429 (plan verification: "rate-limiter returns 429
 after the configured burst on /auth/request-link").
 """
+
 import http
 from unittest.mock import AsyncMock, patch
 
@@ -20,8 +21,18 @@ from app.constants.rate_limits import RATE_LIMIT_AUTH_REQUEST_LINK
 from app.rate_limit import client_key, limiter, rate_limit_exceeded_handler
 
 
-def _request(headers: list[tuple[bytes, bytes]], client: tuple[str, int] | None = ("203.0.113.9", 12345)) -> Request:
-    return Request({"type": "http", "method": "GET", "path": "/", "query_string": b"", "headers": headers, "client": client})
+def _request(
+    headers: list[tuple[bytes, bytes]],
+    client: tuple[str, int] | None = ("203.0.113.9", 12345),
+) -> Request:
+    return Request({
+        "type": "http",
+        "method": "GET",
+        "path": "/",
+        "query_string": b"",
+        "headers": headers,
+        "client": client,
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -57,9 +68,12 @@ def test_client_key_attacker_prepended_leftmost_entry_does_not_win():
     (appended by the trusted proxy hop) is trusted."""
     attacker_supplied = "9.9.9.9"
     real_client_as_seen_by_proxy = "203.0.113.9"
-    req = _request(
-        [(b"x-forwarded-for", f"{attacker_supplied}, {real_client_as_seen_by_proxy}".encode())]
-    )
+    req = _request([
+        (
+            b"x-forwarded-for",
+            f"{attacker_supplied}, {real_client_as_seen_by_proxy}".encode(),
+        )
+    ])
     assert client_key(req) != attacker_supplied
     assert client_key(req) == real_client_as_seen_by_proxy
 
@@ -75,51 +89,43 @@ def test_client_key_attacker_prepended_leftmost_entry_does_not_win():
 
 def test_client_key_prefers_edge_authenticated_client_ip(monkeypatch):
     monkeypatch.setattr(settings, "EDGE_SHARED_SECRET", "edge-secret")
-    req = _request(
-        [
-            (b"x-client-ip", b"198.51.100.7"),
-            (b"x-edge-auth", b"edge-secret"),
-            (b"x-forwarded-for", b"1.2.3.4, 9.9.9.9"),  # Cloudflare's own egress
-        ]
-    )
+    req = _request([
+        (b"x-client-ip", b"198.51.100.7"),
+        (b"x-edge-auth", b"edge-secret"),
+        (b"x-forwarded-for", b"1.2.3.4, 9.9.9.9"),  # Cloudflare's own egress
+    ])
     assert client_key(req) == "198.51.100.7"
 
 
 def test_client_key_rejects_forged_client_ip_with_wrong_secret(monkeypatch):
     monkeypatch.setattr(settings, "EDGE_SHARED_SECRET", "edge-secret")
-    req = _request(
-        [
-            (b"x-client-ip", b"198.51.100.7"),
-            (b"x-edge-auth", b"wrong-secret"),
-            (b"x-forwarded-for", b"1.2.3.4, 9.9.9.9"),
-        ]
-    )
+    req = _request([
+        (b"x-client-ip", b"198.51.100.7"),
+        (b"x-edge-auth", b"wrong-secret"),
+        (b"x-forwarded-for", b"1.2.3.4, 9.9.9.9"),
+    ])
     # Falls back to the rightmost-XFF heuristic, not the forged X-Client-IP.
     assert client_key(req) == "9.9.9.9"
 
 
 def test_client_key_rejects_forged_client_ip_with_no_secret_configured(monkeypatch):
     monkeypatch.setattr(settings, "EDGE_SHARED_SECRET", "edge-secret")
-    req = _request(
-        [
-            (b"x-client-ip", b"198.51.100.7"),
-            # No X-Edge-Auth header at all — onrender.com is directly
-            # reachable, so this must not be trusted.
-            (b"x-forwarded-for", b"1.2.3.4, 9.9.9.9"),
-        ]
-    )
+    req = _request([
+        (b"x-client-ip", b"198.51.100.7"),
+        # No X-Edge-Auth header at all — onrender.com is directly
+        # reachable, so this must not be trusted.
+        (b"x-forwarded-for", b"1.2.3.4, 9.9.9.9"),
+    ])
     assert client_key(req) == "9.9.9.9"
 
 
 def test_client_key_ignores_edge_headers_when_secret_unset(monkeypatch):
     monkeypatch.setattr(settings, "EDGE_SHARED_SECRET", "")
-    req = _request(
-        [
-            (b"x-client-ip", b"198.51.100.7"),
-            (b"x-edge-auth", b"anything"),
-            (b"x-forwarded-for", b"1.2.3.4, 9.9.9.9"),
-        ]
-    )
+    req = _request([
+        (b"x-client-ip", b"198.51.100.7"),
+        (b"x-edge-auth", b"anything"),
+        (b"x-forwarded-for", b"1.2.3.4, 9.9.9.9"),
+    ])
     assert client_key(req) == "9.9.9.9"
 
 
@@ -148,6 +154,7 @@ async def test_request_link_returns_429_after_burst(mock_db):
         yield mock_db
 
     from app.db import get_db
+
     app.dependency_overrides[get_db] = override_db
 
     mock_db.scalar = AsyncMock(side_effect=lambda *a, **kw: None)
@@ -199,7 +206,9 @@ async def test_google_signin_start_returns_429_after_burst(monkeypatch):
     statuses: list[int] = []
     try:
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test", follow_redirects=False
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            follow_redirects=False,
         ) as client:
             for _ in range(burst + 1):
                 resp = await client.get("/organizer/auth/google/start")
@@ -234,7 +243,9 @@ async def test_google_signin_callback_returns_429_after_burst(monkeypatch, mock_
     statuses: list[int] = []
     try:
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test", follow_redirects=False
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            follow_redirects=False,
         ) as client:
             for _ in range(burst + 1):
                 resp = await client.get("/organizer/auth/google/callback")
@@ -256,5 +267,10 @@ def test_client_key_buckets_ipv6_to_slash_64():
 
 
 def test_client_key_ipv4_unchanged_and_mapped_ipv6_reverts():
-    assert client_key(_request([(b"x-forwarded-for", b"198.51.100.7")])) == "198.51.100.7"
-    assert client_key(_request([(b"x-forwarded-for", b"::ffff:198.51.100.7")])) == "198.51.100.7"
+    assert (
+        client_key(_request([(b"x-forwarded-for", b"198.51.100.7")])) == "198.51.100.7"
+    )
+    assert (
+        client_key(_request([(b"x-forwarded-for", b"::ffff:198.51.100.7")]))
+        == "198.51.100.7"
+    )

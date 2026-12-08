@@ -71,7 +71,12 @@ def ndjson_line(stage: str, status_: str, result: Any, error: str | None) -> byt
     """One line of the shared streamed-job envelope (issue #159) — every
     /admin/* job trigger streams this shape, one line per stage."""
     return (
-        json.dumps({"stage": stage, "status": status_, "result": result, "error": error})
+        json.dumps({
+            "stage": stage,
+            "status": status_,
+            "result": result,
+            "error": error,
+        })
         + "\n"
     ).encode()
 

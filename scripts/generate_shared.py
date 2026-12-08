@@ -56,12 +56,18 @@ def _ts_str(s: str) -> str:
 
 def _py_tiers(tiers: list[list[str]]) -> str:
     """Emit a tuple of tuples, keeping declared order (heaviest tier first)."""
-    inner = ", ".join("(" + ", ".join(_py_str(v) for v in tier) + ",)" for tier in tiers)
+    inner = ", ".join(
+        "(" + ", ".join(_py_str(v) for v in tier) + ",)" for tier in tiers
+    )
     return f"({inner},)"
 
 
 def _ts_tiers(tiers: list[list[str]]) -> str:
-    return "[" + ", ".join("[" + ", ".join(_ts_str(v) for v in tier) + "]" for tier in tiers) + "]"
+    return (
+        "["
+        + ", ".join("[" + ", ".join(_ts_str(v) for v in tier) + "]" for tier in tiers)
+        + "]"
+    )
 
 
 def _py_frozenset(items: list[str]) -> str:
@@ -198,7 +204,9 @@ def _ts_personas_en(personas: list[dict], default_locale: str) -> str:
         emoji = _ts_str(p["emoji"])
         name = _ts_str(p["names"][default_locale])
         vibe = _ts_str(p["vibes"][default_locale])
-        lines.append(f"  {{ slug: {slug}, emoji: {emoji}, name: {name}, vibe: {vibe} }},")
+        lines.append(
+            f"  {{ slug: {slug}, emoji: {emoji}, name: {name}, vibe: {vibe} }},"
+        )
     lines.append("];")
     return "\n".join(lines)
 
@@ -209,7 +217,9 @@ def _ts_locales(cfg: dict) -> str:
         code = _ts_str(loc["code"])
         label = _ts_str(loc["label"])
         native_name = _ts_str(loc["nativeName"])
-        lines.append(f"  {{ code: {code}, label: {label}, nativeName: {native_name} }},")
+        lines.append(
+            f"  {{ code: {code}, label: {label}, nativeName: {native_name} }},"
+        )
     lines.append("] as const;")
     return "\n".join(lines)
 
@@ -294,7 +304,9 @@ def write_backend_shared_constants(cfg: dict, version: str) -> str:
         f"ORGANIZER_MAX_CATEGORIES: int = {cfg['organizer_max_categories']}",
         f"CLAIM_EXPIRY_DAYS: int = {cfg['claim_expiry_days']}",
         f"CLAIM_ADMIN_REVIEW_EXPIRY_DAYS: int = {cfg['claim_admin_review_expiry_days']}",
-        f"EMAIL_BRAND_MARK_PATH: str = {cfg['email_brand_mark_path']!r}".replace("'", '"'),
+        f"EMAIL_BRAND_MARK_PATH: str = {cfg['email_brand_mark_path']!r}".replace(
+            "'", '"'
+        ),
         # DOM attribute marking a Sponsored slot card (issue #603): the prerender
         # validator and the frontend EventCard both key off it.
         f"SPONSORED_SLOT_ATTR: str = {_py_str(cfg['sponsored_slot_attr'])}",
@@ -335,9 +347,9 @@ def write_frontend_i18n_data(
 def write_frontend_shared_constants(cfg: dict, version: str) -> str:
     san = cfg["html_sanitize"]
     # Flatten per-tag attr map to a unique sorted list for DOMPurify's ALLOWED_ATTR.
-    all_attrs: list[str] = sorted(
-        {attr for attrs in san["allowed_attrs"].values() for attr in attrs}
-    )
+    all_attrs: list[str] = sorted({
+        attr for attrs in san["allowed_attrs"].values() for attr in attrs
+    })
     parts = [
         HEADER_TS,
         "",
@@ -416,23 +428,39 @@ def _scalar_lines(cfg: dict, py: bool) -> list[str]:
     """
     lines = []
     for name, value in cfg["scalars"].items():
-        is_str_list = isinstance(value, list) and bool(value) and all(isinstance(v, str) for v in value)
-        if not is_str_list and (isinstance(value, bool) or not isinstance(value, (int, str))):
-            raise ValueError(f"scalars.{name}: only int, str and non-empty str-list values are supported")
+        is_str_list = (
+            isinstance(value, list)
+            and bool(value)
+            and all(isinstance(v, str) for v in value)
+        )
+        if not is_str_list and (
+            isinstance(value, bool) or not isinstance(value, (int, str))
+        ):
+            raise ValueError(
+                f"scalars.{name}: only int, str and non-empty str-list values are supported"
+            )
         if is_str_list:
             if py:
-                lines.append(f"{name}: tuple[str, ...] = ({', '.join(_py_str(v) for v in value)}{',' if len(value) == 1 else ''})")
+                lines.append(
+                    f"{name}: tuple[str, ...] = ({', '.join(_py_str(v) for v in value)}{',' if len(value) == 1 else ''})"
+                )
             else:
                 lines.append(f"export const {name} = {_ts_str_list(value)} as const;")
         elif py:
-            lines.append(f"{name}: {'int' if isinstance(value, int) else 'str'} = {value if isinstance(value, int) else _py_str(value)}")
+            lines.append(
+                f"{name}: {'int' if isinstance(value, int) else 'str'} = {value if isinstance(value, int) else _py_str(value)}"
+            )
         else:
-            lines.append(f"export const {name} = {value if isinstance(value, int) else _ts_str(value)};")
+            lines.append(
+                f"export const {name} = {value if isinstance(value, int) else _ts_str(value)};"
+            )
     return lines
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Regenerate the _generated/ files from shared/.")
+    parser = argparse.ArgumentParser(
+        description="Regenerate the _generated/ files from shared/."
+    )
     parser.add_argument(
         "--check",
         action="store_true",
@@ -454,10 +482,24 @@ def main() -> None:
 
     files: list[tuple[Path, str]] = [
         (BACKEND_GEN / "__init__.py", HEADER_PY),
-        (BACKEND_GEN / "i18n_data.py", write_backend_i18n_data(locale_data, calendar, personas, locales)),
-        (BACKEND_GEN / "shared_constants.py", write_backend_shared_constants(cfg, version)),
-        (FRONTEND_GEN / "i18nData.ts", write_frontend_i18n_data(locale_data, personas, locales, non_default_locales, default_locale)),
-        (FRONTEND_GEN / "sharedConstants.ts", write_frontend_shared_constants(cfg, version)),
+        (
+            BACKEND_GEN / "i18n_data.py",
+            write_backend_i18n_data(locale_data, calendar, personas, locales),
+        ),
+        (
+            BACKEND_GEN / "shared_constants.py",
+            write_backend_shared_constants(cfg, version),
+        ),
+        (
+            FRONTEND_GEN / "i18nData.ts",
+            write_frontend_i18n_data(
+                locale_data, personas, locales, non_default_locales, default_locale
+            ),
+        ),
+        (
+            FRONTEND_GEN / "sharedConstants.ts",
+            write_frontend_shared_constants(cfg, version),
+        ),
     ]
 
     def label_of(path: Path) -> Path:
@@ -473,7 +515,10 @@ def main() -> None:
             if not path.exists() or path.read_text(encoding="utf-8") != content
         ]
         if stale:
-            print("generated files are stale; run python scripts/generate_shared.py:", file=sys.stderr)
+            print(
+                "generated files are stale; run python scripts/generate_shared.py:",
+                file=sys.stderr,
+            )
             for label in stale:
                 print(f"  {label}", file=sys.stderr)
             sys.exit(1)

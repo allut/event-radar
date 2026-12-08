@@ -34,7 +34,9 @@ async def test_list_reports_empty_page(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -86,7 +88,9 @@ async def test_list_reports_groups_one_row_per_event(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -115,8 +119,12 @@ async def test_list_reports_venue_prefers_joined_venue_when_linked(
     """#177: the reports queue must prefer the joined Venue over Event's own
     (write-time-NULL) venue_name once venue_id is set."""
     app = admin_app
-    venue = make_venue(name="Telliskivi Creative City", name_en="Telliskivi Loomelinnak")
-    event = make_event(event_id=42, status="published", venue_id=1, venue=venue, venue_name=None)
+    venue = make_venue(
+        name="Telliskivi Creative City", name_en="Telliskivi Loomelinnak"
+    )
+    event = make_event(
+        event_id=42, status="published", venue_id=1, venue=venue, venue_name=None
+    )
     event.submitted_by_organizer_id = None
 
     agg_row = MagicMock(
@@ -136,7 +144,9 @@ async def test_list_reports_venue_prefers_joined_venue_when_linked(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -159,7 +169,9 @@ async def test_list_reports_invalid_reason_rejected(admin_app, make_db_ctx, mock
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -168,7 +180,9 @@ async def test_list_reports_invalid_reason_rejected(admin_app, make_db_ctx, mock
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             resp = await client.get(
-                "/admin/reports", params={"reason": "not_a_real_reason"}, auth=("admin", "")
+                "/admin/reports",
+                params={"reason": "not_a_real_reason"},
+                auth=("admin", ""),
             )
 
     assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
@@ -189,7 +203,9 @@ async def test_list_reports_excludes_cancelled(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -207,7 +223,9 @@ async def test_list_reports_excludes_cancelled(admin_app, make_db_ctx, mock_db):
 async def _get_reports(admin_app, db, make_db_ctx, url: str):
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -376,7 +394,9 @@ async def test_reports_list_uses_the_admin_read_bucket(admin_app, make_db_ctx, m
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -516,7 +536,9 @@ async def test_resolve_reports_closes_open_reports_no_event_mutation(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
         patch(
             "app.events.cancellation.send_report_outcome_email", new=AsyncMock()
         ) as mock_send,
@@ -557,7 +579,9 @@ async def test_resolve_reports_closes_open_reports_no_event_mutation(
 
 
 @pytest.mark.asyncio
-async def test_resolve_reports_requires_nonblank_note(admin_app, make_db_ctx, mock_db, make_event):
+async def test_resolve_reports_requires_nonblank_note(
+    admin_app, make_db_ctx, mock_db, make_event
+):
     app = admin_app
     event = make_event(event_id=42, status="published")
 
@@ -566,7 +590,9 @@ async def test_resolve_reports_requires_nonblank_note(admin_app, make_db_ctx, mo
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -591,7 +617,9 @@ async def test_resolve_reports_event_not_found(admin_app, make_db_ctx, mock_db):
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
     ):
         mock_settings.ADMIN_PASSWORD = ""
         mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
@@ -631,7 +659,9 @@ async def test_takedown_cancels_event_and_resolves_reports(
 
     with (
         patch_admin_settings() as mock_settings,
-        patch("app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)),
+        patch(
+            "app.routers.admin_reports.AsyncSessionLocal", return_value=make_db_ctx(db)
+        ),
         patch("app.events.cancellation.send_report_outcome_email", new=AsyncMock()),
         caplog.at_level("INFO"),
     ):

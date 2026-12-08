@@ -29,7 +29,6 @@ def test_no_constant_assigned_twice() -> None:
     assert dupes == []
 
 
-
 GENERATED_MODULE = "app._generated.shared_constants"
 APP_DIR = CONSTANTS_DIR.parent
 

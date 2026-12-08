@@ -76,9 +76,7 @@ def record_admin_auth_failure(key: str, now: float, username: str) -> None:
     count, _locked = _admin_auth_failures.get(key, (0, 0.0))
     failures = count + 1
     locked_until = (
-        now + ADMIN_AUTH_LOCKOUT_SECONDS
-        if failures >= ADMIN_AUTH_MAX_FAILURES
-        else 0.0
+        now + ADMIN_AUTH_LOCKOUT_SECONDS if failures >= ADMIN_AUTH_MAX_FAILURES else 0.0
     )
     _admin_auth_failures[key] = (failures, locked_until)
     _admin_auth_failures.move_to_end(key)

@@ -46,7 +46,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index(
-        "ix_event_sources_source_external", table_name="event_sources"
-    )
+    op.drop_index("ix_event_sources_source_external", table_name="event_sources")
     op.drop_index("ix_auth_magic_links_user_id", table_name="auth_magic_links")

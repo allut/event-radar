@@ -14,10 +14,19 @@ async def test_promoted_event_marks_the_subject(patch_client, monkeypatch, make_
     post = patch_client(resend, MagicMock(status_code=httpx.codes.OK, text="ok"))
 
     await report_notify.send_report_notification(
-        make_event(7, title="Gig"), "spam_or_scam", None, False, 1, "r@example.com", is_promoted=True
+        make_event(7, title="Gig"),
+        "spam_or_scam",
+        None,
+        False,
+        1,
+        "r@example.com",
+        is_promoted=True,
     )
 
-    assert post.call_args.kwargs["json"]["subject"] == "New report on a promoted event — Gig"
+    assert (
+        post.call_args.kwargs["json"]["subject"]
+        == "New report on a promoted event — Gig"
+    )
 
 
 @pytest.mark.asyncio

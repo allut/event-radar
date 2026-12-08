@@ -185,9 +185,8 @@ def _coords_differ(
     if stored_lat is None or stored_lng is None:
         return True
     q = GEOCODE_COORD_QUANT_DECIMALS
-    return (
-        round(stored_lat, q) != round(fresh_lat, q)
-        or round(stored_lng, q) != round(fresh_lng, q)
+    return round(stored_lat, q) != round(fresh_lat, q) or round(stored_lng, q) != round(
+        fresh_lng, q
     )
 
 
@@ -249,9 +248,7 @@ def _allowed_refetch_hosts(candidates: list[Event]) -> frozenset[str]:
     candidate individually reruns the same ALLOWED_SOURCE_HOSTS scan for
     hosts already known good or already known bad.
     """
-    candidate_hosts = {
-        h for e in candidates if (h := urlsplit(e.url or "").hostname)
-    }
+    candidate_hosts = {h for e in candidates if (h := urlsplit(e.url or "").hostname)}
     return frozenset(h for h in candidate_hosts if host_is_allowed(h))
 
 
@@ -285,7 +282,8 @@ async def _backfill_localized_text(
     # FAQ #claimed-edits describes this behaviour — update the copy (all locales) if it changes
     pinned = set() if event.id in dormant_event_ids else set(event.pinned_fields)
     missing_title_locales = {
-        loc for loc in LOCALIZED_TEXT_FIENTA_LOCALES
+        loc
+        for loc in LOCALIZED_TEXT_FIENTA_LOCALES
         if pin_key("title", loc) not in pinned
         and (
             loc not in existing_titles
@@ -293,7 +291,8 @@ async def _backfill_localized_text(
         )
     }
     missing_desc_locales = {
-        loc for loc in LOCALIZED_TEXT_FIENTA_LOCALES
+        loc
+        for loc in LOCALIZED_TEXT_FIENTA_LOCALES
         if pin_key("description", loc) not in pinned and loc not in existing_descs
     }
     locales_to_fetch = missing_title_locales | missing_desc_locales
@@ -302,7 +301,9 @@ async def _backfill_localized_text(
 
     # JSON-LD extractor for Fienta/Piletilevi; og:title + CSS selector for
     # KUMU/ECH whose pages carry no Event JSON-LD block.
-    extract_text = _LOCALE_TEXT_EXTRACTORS.get(normalized_host, extract_jsonld_event_text)
+    extract_text = _LOCALE_TEXT_EXTRACTORS.get(
+        normalized_host, extract_jsonld_event_text
+    )
 
     def _extract(
         page_soup: BeautifulSoup, _locale: str
@@ -399,17 +400,31 @@ async def _process_one(
     normalized_host = normalized_hostname(url)
     jsonld_items = parse_jsonld_event_items(soup)
     location = location_from_jsonld_items(jsonld_items)
-    price_min, price_max, currency, has_free_tier = offers_from_jsonld_items(jsonld_items)
-    if price_min is None and price_max is None and currency is None and not has_free_tier:
+    price_min, price_max, currency, has_free_tier = offers_from_jsonld_items(
+        jsonld_items
+    )
+    if (
+        price_min is None
+        and price_max is None
+        and currency is None
+        and not has_free_tier
+    ):
         fallback = PRICE_FALLBACK_EXTRACTORS.get(normalized_host)
         if fallback is not None:
             price_min, price_max, currency, has_free_tier = fallback(soup)
-    if normalized_host == PILETILEVI_HOST and price_min is None and event.price_min is None:
+    if (
+        normalized_host == PILETILEVI_HOST
+        and price_min is None
+        and event.price_min is None
+    ):
         # Piletilevi detail pages carry no JSON-LD offers, so a pre-sale event
         # only gets its price from the store API once its sale opens (#535).
-        price_min, price_max, currency, has_free_tier = await piletilevi_store_price_fields(
-            client, url, store_session
-        )
+        (
+            price_min,
+            price_max,
+            currency,
+            has_free_tier,
+        ) = await piletilevi_store_price_fields(client, url, store_session)
 
     # Runs before the no_data gate so events whose JSON-LD has only text
     # (no location/offers) still receive localized titles/descriptions.
@@ -427,8 +442,12 @@ async def _process_one(
 
     detail_lat = location.get("lat") if location else None
     detail_lng = location.get("lng") if location else None
-    if detail_lat is None or detail_lng is None or not coords_in_event_area(
-        detail_lat, detail_lng, out_of_area=event.is_out_of_area
+    if (
+        detail_lat is None
+        or detail_lng is None
+        or not coords_in_event_area(
+            detail_lat, detail_lng, out_of_area=event.is_out_of_area
+        )
     ):
         # Bbox gate: an off-region or non-finite detail coordinate must not
         # overwrite a good stored one (OWASP audit M-6). NaN fails the comparisons too.
@@ -499,7 +518,9 @@ async def refetch_event_details(db: AsyncSession) -> dict:
         lambda client: piletilevi_store_login(client, SOURCE_SLUG_PILETILEVI)
     )
 
-    async def _refetch_host(client: httpx.AsyncClient, host_events: list[Event]) -> None:
+    async def _refetch_host(
+        client: httpx.AsyncClient, host_events: list[Event]
+    ) -> None:
         nonlocal last_commit
         async with host_semaphore:
             for event in host_events:
@@ -509,7 +530,13 @@ async def refetch_event_details(db: AsyncSession) -> dict:
                     summary["deadline_stopped"] = True
                     break
                 fetched = await _process_one(
-                    client, event, summary, now, dormant_event_ids, gone_due, store_session
+                    client,
+                    event,
+                    summary,
+                    now,
+                    dormant_event_ids,
+                    gone_due,
+                    store_session,
                 )
                 if fetched:
                     await asyncio.sleep(REFETCH_REQUEST_DELAY_SECONDS)
@@ -596,7 +623,10 @@ async def _cancel_gone_events(
     to_cancel = [event for event in gone_due if event.id in cancelable]
     resolved = (
         await cancel_events_and_resolve_reports(
-            db, to_cancel, EVENT_CANCELLATION_REASON_SOURCE_GONE, REPORT_AUTO_RESOLVE_NOTE
+            db,
+            to_cancel,
+            EVENT_CANCELLATION_REASON_SOURCE_GONE,
+            REPORT_AUTO_RESOLVE_NOTE,
         )
         if to_cancel
         else []

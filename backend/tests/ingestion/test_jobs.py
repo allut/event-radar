@@ -4,10 +4,12 @@ the thin scheduler-job wrappers, and the pure backlog/aggregate helpers."""
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from sqlalchemy.exc import DBAPIError
 
 from app.constants.llm import LLM_CLASSIFY_BATCH_SIZE
 from app.ingestion import jobs
 from app import db as app_db
+from tests.conftest import deadlock_error
 from tests.conftest import session_factory as _session_factory
 
 
@@ -81,7 +83,9 @@ async def test_ingest_source_error_commits_and_reraises(mock_db, monkeypatch):
     adapter = MagicMock()
     adapter.run = AsyncMock(side_effect=RuntimeError("boom"))
     monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
-    monkeypatch.setattr(jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)})
+    monkeypatch.setattr(
+        jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)}
+    )
 
     with pytest.raises(RuntimeError, match="boom"):
         await jobs.ingest_source("fienta")
@@ -91,14 +95,18 @@ async def test_ingest_source_error_commits_and_reraises(mock_db, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_ingest_source_error_commit_fails_falls_back_to_rollback(mock_db, monkeypatch):
+async def test_ingest_source_error_commit_fails_falls_back_to_rollback(
+    mock_db, monkeypatch
+):
     mock_db.scalar.return_value = _make_source(slug="fienta")
     mock_db.commit.side_effect = RuntimeError("commit-failed")
 
     adapter = MagicMock()
     adapter.run = AsyncMock(side_effect=RuntimeError("boom"))
     monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
-    monkeypatch.setattr(jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)})
+    monkeypatch.setattr(
+        jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)}
+    )
 
     with pytest.raises(RuntimeError, match="boom"):
         await jobs.ingest_source("fienta")
@@ -219,6 +227,80 @@ async def test_run_db_job_rolls_back_and_reraises(mock_db, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# deadlock retry (#723)
+# ---------------------------------------------------------------------------
+
+# The interval jobs that write `events` and re-run safely, with the module
+# attribute each wrapper imports its body from.
+_RETRIED_JOBS = [
+    ("dedup_pass", "app.ingestion.jobs.run_dedup_pass_llm"),
+    ("classify_pending_job", "app.llm.classifier.classify_pending"),
+    ("publish_pending_job", "app.publish.publish_pending"),
+    ("geocode_pending_job", "app.ingestion.geocode.geocode_pending"),
+    (
+        "backfill_publisher_ids_job",
+        "app.ingestion.publisher_backfill.backfill_publisher_ids",
+    ),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("job_name,body", _RETRIED_JOBS)
+async def test_job_retries_once_in_a_fresh_session_after_a_deadlock(
+    mock_db, monkeypatch, job_name, body
+):
+    factory = _session_factory(mock_db)
+    monkeypatch.setattr(app_db, "AsyncSessionLocal", factory)
+    func = AsyncMock(side_effect=[deadlock_error(), {"ok": 1}])
+    monkeypatch.setattr(body, func)
+
+    result = await getattr(jobs, job_name)()
+
+    assert result == {"ok": 1}
+    assert func.await_count == 2
+    assert factory.call_count == 2
+    mock_db.rollback.assert_awaited_once()
+    mock_db.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_job_raises_when_the_retry_deadlocks_too(mock_db, monkeypatch):
+    monkeypatch.setattr(app_db, "AsyncSessionLocal", _session_factory(mock_db))
+    func = AsyncMock(side_effect=[deadlock_error(), deadlock_error(), {"ok": 1}])
+    monkeypatch.setattr("app.llm.classifier.classify_pending", func)
+
+    with pytest.raises(DBAPIError):
+        await jobs.classify_pending_job()
+
+    assert func.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_job_does_not_retry_other_database_errors(mock_db, monkeypatch):
+    monkeypatch.setattr(app_db, "AsyncSessionLocal", _session_factory(mock_db))
+    func = AsyncMock(side_effect=DBAPIError("UPDATE events", {}, Exception("boom")))
+    monkeypatch.setattr("app.llm.classifier.classify_pending", func)
+
+    with pytest.raises(DBAPIError):
+        await jobs.classify_pending_job()
+
+    assert func.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_refetch_is_not_retried_after_a_deadlock(mock_db, monkeypatch):
+    # A full detail-page refetch is too costly to repeat on the spot.
+    monkeypatch.setattr(app_db, "AsyncSessionLocal", _session_factory(mock_db))
+    func = AsyncMock(side_effect=[deadlock_error(), {"ok": 1}])
+    monkeypatch.setattr("app.ingestion.refetch.refetch_event_details", func)
+
+    with pytest.raises(DBAPIError):
+        await jobs.refetch_event_details_job()
+
+    assert func.await_count == 1
+
+
+# ---------------------------------------------------------------------------
 # thin scheduler-job wrappers delegate to _run_db_job
 # ---------------------------------------------------------------------------
 
@@ -238,7 +320,7 @@ async def test_run_db_job_rolls_back_and_reraises(mock_db, monkeypatch):
 async def test_job_wrappers_delegate_to_run_db_job(monkeypatch, job_name):
     captured = {}
 
-    async def fake_run_db_job(label, func):
+    async def fake_run_db_job(label, func, **_kwargs):
         captured["label"] = label
         captured["func"] = func
         return {"done": True}

@@ -32,7 +32,12 @@ def merge_message(body: str, second_parent: str, base: str, previous: str) -> st
     messages = [
         m.strip()
         for m in git(
-            "log", "--no-merges", "--format=%B%x1f", f"{base}..{second_parent}", "--not", previous
+            "log",
+            "--no-merges",
+            "--format=%B%x1f",
+            f"{base}..{second_parent}",
+            "--not",
+            previous,
         ).split("\x1f")
         if m.strip()
     ]
@@ -50,9 +55,15 @@ def commit_message(message: str) -> str:
     for kind, number in ISSUE_REF.findall(message):
         if found.get(number) != "Closes":
             found[number] = kind.capitalize()
-    lines = [f"{kind} #{number}" for number, kind in sorted(found.items(), key=lambda i: int(i[0]))]
+    lines = [
+        f"{kind} #{number}"
+        for number, kind in sorted(found.items(), key=lambda i: int(i[0]))
+    ]
     if len(found) > 1:
-        print(f"warning: '{subject}' carries {len(found)} issues; reword it", file=sys.stderr)
+        print(
+            f"warning: '{subject}' carries {len(found)} issues; reword it",
+            file=sys.stderr,
+        )
     return subject + ("\n\n" + "\n".join(lines) if lines else "")
 
 
@@ -83,7 +94,9 @@ def main() -> None:
     previous = new_tip
     previous_tree = git("rev-parse", f"{args.base}^{{tree}}")
 
-    for commit, tree, parent_list, body in (fields for fields in chain if len(fields) == 4):
+    for commit, tree, parent_list, body in (
+        fields for fields in chain if len(fields) == 4
+    ):
         if tree == previous_tree:
             print(f"{commit[:8]} skipped (empty)")
             continue

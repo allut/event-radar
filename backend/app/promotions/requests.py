@@ -45,7 +45,12 @@ from app.events.queries import (
 from app.models.events import Event
 from app.models.promotions import Promotion, PromotionRequest
 from app.promotions.cap import lock_cap
-from app.promotions.grant import GrantRequest, PromotionRefused, grant_promotion, validate_grant
+from app.promotions.grant import (
+    GrantRequest,
+    PromotionRefused,
+    grant_promotion,
+    validate_grant,
+)
 from app.promotions.owners import resolve_owner_ids
 from app.promotions.registry import is_valid_registry_checksum
 from app.promotions.windows import RuleViolation, tallinn_today
@@ -118,7 +123,9 @@ async def create_request(
         )
     ):
         violations.append(RuleViolation(PROMOTION_ERROR_REQUEST_PENDING))
-    day_start = now.astimezone(TALLINN_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    day_start = now.astimezone(TALLINN_TZ).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
     today_count = (
         await db.scalar(
             select(func.count())
@@ -157,7 +164,9 @@ async def create_request(
             await db.flush()
     except IntegrityError:
         # A concurrent request took the one pending slot for this event.
-        raise PromotionRefused([RuleViolation(PROMOTION_ERROR_REQUEST_PENDING)]) from None
+        raise PromotionRefused([
+            RuleViolation(PROMOTION_ERROR_REQUEST_PENDING)
+        ]) from None
     return request
 
 
@@ -249,7 +258,9 @@ async def expire_requests(db: AsyncSession, now: datetime) -> int:
         )
     ).all()
     live = [
-        e for r, e in rows if e.status != EVENT_STATUS_CANCELLED and r.start_date > today
+        e
+        for r, e in rows
+        if e.status != EVENT_STATUS_CANCELLED and r.start_date > today
     ]
     owners = await resolve_owner_ids(db, live, include_dormant=True) if live else {}
     expired = 0
@@ -264,4 +275,3 @@ async def expire_requests(db: AsyncSession, now: datetime) -> int:
             request.updated_at = now
             expired += 1
     return expired
-

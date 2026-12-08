@@ -60,7 +60,9 @@ _CONCERT_IMAGE_URL_RE = re.compile(ESTONIA_CONCERT_HALL_IMAGE_URL_RE)
 _CONCERT_PID_RE = re.compile(ESTONIA_CONCERT_HALL_PID_RE)
 
 
-def estonia_concert_hall_localized_text(soup: BeautifulSoup) -> tuple[str | None, str | None]:
+def estonia_concert_hall_localized_text(
+    soup: BeautifulSoup,
+) -> tuple[str | None, str | None]:
     """Extract (title, description) from an ECH (concert.ee) detail page.
 
     Uses og:title (suffix-stripped) — ECH pages carry no JSON-LD Event block.
@@ -106,9 +108,9 @@ class EstoniaConcertHallAdapter(HtmlListingAdapter):
     """
 
     needs_detail = True
-    extra_allowed_hosts = frozenset(
-        {urlsplit(ESTONIA_CONCERT_HALL_PILETILEVI_URL).hostname}
-    )
+    extra_allowed_hosts = frozenset({
+        urlsplit(ESTONIA_CONCERT_HALL_PILETILEVI_URL).hostname
+    })
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -181,9 +183,7 @@ class EstoniaConcertHallAdapter(HtmlListingAdapter):
                 style = attr_str(image_tag, "style")
                 match = _CONCERT_IMAGE_URL_RE.search(style)
                 if match:
-                    image_url = full_res_wp_image(
-                        match.group(1).strip("'\"") or None
-                    )
+                    image_url = full_res_wp_image(match.group(1).strip("'\"") or None)
 
             card: dict[str, Any] = {
                 "external_id": href,
@@ -268,7 +268,9 @@ class EstoniaConcertHallAdapter(HtmlListingAdapter):
             resp = await http_post(client, url, data={"concert": pid})
             data = resp.json()
         except (httpx.HTTPStatusError, httpx.RequestError, ValueError) as exc:
-            log.warning("%s price fetch failed concert=%s: %s", self.source.slug, pid, exc)
+            log.warning(
+                "%s price fetch failed concert=%s: %s", self.source.slug, pid, exc
+            )
             return
         if not isinstance(data, dict):
             return

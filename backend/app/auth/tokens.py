@@ -133,7 +133,9 @@ def verify_organizer_session_token(token: str) -> tuple[int, int]:
     return int(payload["oid"]), int(payload.get("v", DEFAULT_SESSION_TOKEN_VERSION))
 
 
-def generate_organizer_claim_link_token(organizer_id: int, event_id: int) -> tuple[str, str, datetime]:
+def generate_organizer_claim_link_token(
+    organizer_id: int, event_id: int
+) -> tuple[str, str, datetime]:
     """Sign-in link that also carries claim intent (#413): the Publisher/
     Series-claim key round-trips inside the token itself — never
     sessionStorage or a query param — so it survives being opened on a

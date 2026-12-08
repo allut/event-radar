@@ -34,7 +34,9 @@ def upgrade() -> None:
     for name, type_ in _TEXT_COLUMNS:
         op.add_column("promotions", sa.Column(name, type_, nullable=True))
     for name in _TIME_COLUMNS:
-        op.add_column("promotions", sa.Column(name, sa.DateTime(timezone=True), nullable=True))
+        op.add_column(
+            "promotions", sa.Column(name, sa.DateTime(timezone=True), nullable=True)
+        )
     op.create_index(
         "uq_promotions_stripe_checkout_session_id",
         "promotions",

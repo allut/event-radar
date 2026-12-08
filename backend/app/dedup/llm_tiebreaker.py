@@ -104,7 +104,9 @@ def _event_fragment(
         escape_prompt_delimiters(event.title_orig[:LLM_DEDUP_TITLE_MAX_LEN]),
         event.starts_at.strftime(DEDUP_PROMPT_DATE_FORMAT),
         escape_prompt_delimiters(
-            (resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK)[:LLM_DEDUP_VENUE_MAX_LEN]
+            (resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK)[
+                :LLM_DEDUP_VENUE_MAX_LEN
+            ]
         ),
     )
     fragment_cache[event.id] = fragment
@@ -419,7 +421,9 @@ async def run_dedup_pass_llm(
     # keys), every LLM call would fail and merge nothing. Fall back to the
     # rule-only stage-1 pass instead so dedup still groups obvious duplicates.
     if not llm_available():
-        log.info("dedup-llm: no LLM provider configured — falling back to rule-only pass")
+        log.info(
+            "dedup-llm: no LLM provider configured — falling back to rule-only pass"
+        )
         summary = await run_dedup_pass(db)
         # Keep the documented stage-2 summary shape stable regardless of which
         # path ran, so admin/monitoring consumers see the same keys either way.
@@ -496,7 +500,9 @@ async def run_dedup_pass_llm(
         parent, ids, events_by_id, desc_len_by_id, frozenset(claims_by_event_id)
     )
 
-    dormant_ids, reactivate_ids = resolve_claim_dormancy(assignments, claims_by_event_id)
+    dormant_ids, reactivate_ids = resolve_claim_dormancy(
+        assignments, claims_by_event_id
+    )
     await apply_claim_dormancy(db, dormant_ids, reactivate_ids)
 
     updated = await bulk_assign_dedup_groups(db, events, assignments)

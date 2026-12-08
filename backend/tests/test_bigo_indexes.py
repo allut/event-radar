@@ -40,7 +40,8 @@ async def test_publish_gate_reads_live_classified_rows_by_index(db) -> None:
 @pytest.mark.asyncio
 async def test_fienta_stamp_reads_unstamped_sources_by_index(db) -> None:
     plan = await _plan(
-        db, "SELECT event_id FROM event_sources WHERE publisher_id IS NULL AND source_id = 1"
+        db,
+        "SELECT event_id FROM event_sources WHERE publisher_id IS NULL AND source_id = 1",
     )
     assert "ix_event_sources_unstamped" in plan
 

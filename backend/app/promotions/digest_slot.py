@@ -57,7 +57,9 @@ async def load_digest_slots(
         )
     ).all()
     passing = {
-        r.promotion.id: DigestSlot(r.promotion.id, r.promotion.advertiser_legal_name, r.event)
+        r.promotion.id: DigestSlot(
+            r.promotion.id, r.promotion.advertiser_legal_name, r.event
+        )
         for r in await evaluate_gate(db, promotions, now)
         if daily5_reason(r, now) is None
     }

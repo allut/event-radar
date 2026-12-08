@@ -1,4 +1,5 @@
 """Tests for GET /public/showcase, GET /public/counts (app/routers/public.py)."""
+
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -43,7 +44,9 @@ def _showcase_db(mock_db, events):
 
 class TestShowcase:
     @pytest.mark.asyncio
-    async def test_one_query_warms_every_locale(self, mock_db, make_event, make_request):
+    async def test_one_query_warms_every_locale(
+        self, mock_db, make_event, make_request
+    ):
         from app.routers.public import showcase
 
         _showcase_db(mock_db, [make_event(1, title="One")])
@@ -61,7 +64,7 @@ class TestShowcase:
 
         _showcase_db(
             mock_db,
-            [make_event(1, title="Event One"), make_event(2, title="Event Two")]
+            [make_event(1, title="Event One"), make_event(2, title="Event Two")],
         )
 
         result = await showcase(request=make_request(), locale="en", db=mock_db)
@@ -102,9 +105,7 @@ class TestShowcase:
         assert [e["id"] for e in result["events"]] == [1]
 
     @pytest.mark.asyncio
-    async def test_thin_pool_is_single_query(
-        self, mock_db, make_event, make_request
-    ):
+    async def test_thin_pool_is_single_query(self, mock_db, make_event, make_request):
         """A thin pool (fewer than SHOWCASE_EVENT_COUNT candidates even across the
         full fallback window) no longer triggers a second query — one query over
         the wider window, ordered/limited by the DB, replaces the old two-query
@@ -113,7 +114,7 @@ class TestShowcase:
 
         _showcase_db(
             mock_db,
-            [make_event(1, title="Event One"), make_event(2, title="Event Two")]
+            [make_event(1, title="Event One"), make_event(2, title="Event Two")],
         )
 
         result = await showcase(request=make_request(), locale="en", db=mock_db)
@@ -123,9 +124,7 @@ class TestShowcase:
         assert mock_db.scalars.await_count == 1
 
     @pytest.mark.asyncio
-    async def test_full_week_is_single_query(
-        self, mock_db, make_event, make_request
-    ):
+    async def test_full_week_is_single_query(self, mock_db, make_event, make_request):
         from app.constants.events import SHOWCASE_EVENT_COUNT
         from app.routers.public import showcase
 
@@ -134,7 +133,7 @@ class TestShowcase:
             [
                 make_event(i, title=f"Event {i}")
                 for i in range(1, SHOWCASE_EVENT_COUNT + 1)
-            ]
+            ],
         )
 
         result = await showcase(request=make_request(), locale="en", db=mock_db)
@@ -234,7 +233,9 @@ class TestPrerenderEvents:
 
         now = datetime(2026, 7, 19, 12, 0, 0, tzinfo=timezone.utc)
         sql = str(
-            _prerender_event_ids_stmt(now).compile(compile_kwargs={"literal_binds": True})
+            _prerender_event_ids_stmt(now).compile(
+                compile_kwargs={"literal_binds": True}
+            )
         )
 
         assert "status" in sql
@@ -270,7 +271,9 @@ class TestTodayCountStmt:
         from app.routers.public import _today_count_stmt
 
         now = datetime(2026, 7, 19, 12, 0, 0, tzinfo=timezone.utc)
-        return str(_today_count_stmt(now).compile(compile_kwargs={"literal_binds": True}))
+        return str(
+            _today_count_stmt(now).compile(compile_kwargs={"literal_binds": True})
+        )
 
     def test_uses_overlap_predicate_so_ongoing_exhibitions_count(self):
         sql = self._sql().lower()
@@ -306,14 +309,18 @@ class TestSharedDateRangeFilter:
 
 class TestCounts:
     @pytest.mark.asyncio
-    async def test_today_count_in_payload_and_tonight_unchanged(self, mock_db, make_event, make_request):
+    async def test_today_count_in_payload_and_tonight_unchanged(
+        self, mock_db, make_event, make_request
+    ):
         import app.routers.public as public_module
         from app.routers.public import counts
 
         public_module._counts_cache.clear()
         mock_db.execute.return_value.one.return_value = _agg_row()
         mock_db.scalar.return_value = 37
-        mock_db.scalars.return_value = _scalars_result([make_event(1, title="Tonight Show")])
+        mock_db.scalars.return_value = _scalars_result([
+            make_event(1, title="Tonight Show")
+        ])
 
         result = await counts(request=make_request(), locale="en", db=mock_db)
 
@@ -322,7 +329,9 @@ class TestCounts:
         assert [e["title"] for e in result["tonight_events"]] == ["Tonight Show"]
 
     @pytest.mark.asyncio
-    async def test_today_count_is_exact_above_tonight_cap(self, mock_db, make_event, make_request):
+    async def test_today_count_is_exact_above_tonight_cap(
+        self, mock_db, make_event, make_request
+    ):
         import app.routers.public as public_module
         from app.routers.public import counts
 
@@ -334,6 +343,7 @@ class TestCounts:
         result = await counts(request=make_request(), locale="en", db=mock_db)
 
         assert result["today_count"] == 57
+
     @pytest.mark.asyncio
     async def test_returns_payload_shape(self, mock_db, make_event, make_request):
         import app.routers.public as public_module
@@ -341,7 +351,9 @@ class TestCounts:
 
         public_module._counts_cache.clear()
         mock_db.execute.return_value.one.return_value = _agg_row()
-        mock_db.scalars.return_value = _scalars_result([make_event(1, title="Tonight Show")])
+        mock_db.scalars.return_value = _scalars_result([
+            make_event(1, title="Tonight Show")
+        ])
 
         result = await counts(request=make_request(), locale="en", db=mock_db)
 
@@ -351,11 +363,17 @@ class TestCounts:
         assert result["cheapest_price"] == 1.0
         assert result["tonight_is_fallback"] is False
         assert result["tonight_events"] == [
-            {"title": "Tonight Show", "starts_at": "2026-05-15T18:00:00+00:00", "venue_name": "Test Venue"}
+            {
+                "title": "Tonight Show",
+                "starts_at": "2026-05-15T18:00:00+00:00",
+                "venue_name": "Test Venue",
+            }
         ]
 
     @pytest.mark.asyncio
-    async def test_empty_tonight_falls_back_to_wider_window(self, mock_db, make_event, make_request):
+    async def test_empty_tonight_falls_back_to_wider_window(
+        self, mock_db, make_event, make_request
+    ):
         import app.routers.public as public_module
         from app.routers.public import counts
 
@@ -379,7 +397,9 @@ class TestCounts:
         from app.routers.public import counts
 
         public_module._counts_cache.clear()
-        mock_db.execute.return_value.one.return_value = _agg_row(cheapest_price=None, furthest_date=None)
+        mock_db.execute.return_value.one.return_value = _agg_row(
+            cheapest_price=None, furthest_date=None
+        )
         mock_db.scalars.return_value = _scalars_result([])
 
         result = await counts(request=make_request(), locale="en", db=mock_db)
@@ -388,7 +408,9 @@ class TestCounts:
         assert result["furthest_date"] is None
 
     @pytest.mark.asyncio
-    async def test_second_call_within_ttl_hits_cache_not_db(self, mock_db, make_event, make_request):
+    async def test_second_call_within_ttl_hits_cache_not_db(
+        self, mock_db, make_event, make_request
+    ):
         import app.routers.public as public_module
         from app.routers.public import counts
 
@@ -431,9 +453,13 @@ class TestShowcaseRealDb:
 
         from app.models.events import EventClassification
 
-        ev = await make.event(starts_at=self.NOW + timedelta(days=days), ends_at=None, **kw)
+        ev = await make.event(
+            starts_at=self.NOW + timedelta(days=days), ends_at=None, **kw
+        )
         make.db.add(
-            EventClassification(event_id=ev.id, categories=["music"], vibes=[], quality_score=quality)
+            EventClassification(
+                event_id=ev.id, categories=["music"], vibes=[], quality_score=quality
+            )
         )
         await make.db.flush()
         return ev

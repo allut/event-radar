@@ -1,4 +1,5 @@
 """Tests for POST /feedback, DELETE /feedback/{event_id}, GET /feedback/events."""
+
 import http
 from datetime import datetime, timezone
 
@@ -28,7 +29,9 @@ class TestRecordFeedback:
         mock_db.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_upsert_uses_on_conflict(self, mock_db, make_user, make_event, make_request):
+    async def test_upsert_uses_on_conflict(
+        self, mock_db, make_user, make_event, make_request
+    ):
         from app.routers.feedback import record_feedback, FeedbackBody
 
         mock_db.scalar.return_value = make_event(10)
@@ -94,7 +97,9 @@ class TestRecordFeedback:
         assert result == {"ok": True}
 
     @pytest.mark.asyncio
-    async def test_invalid_signal_raises_422(self, mock_db, make_user, make_event, make_request):
+    async def test_invalid_signal_raises_422(
+        self, mock_db, make_user, make_event, make_request
+    ):
         from fastapi import HTTPException
         from app.routers.feedback import record_feedback, FeedbackBody
 
@@ -157,7 +162,9 @@ class TestDeleteFeedback:
         assert result == {"ok": True}
 
     @pytest.mark.asyncio
-    async def test_delete_scoped_to_preference_signals(self, mock_db, make_user, make_request):
+    async def test_delete_scoped_to_preference_signals(
+        self, mock_db, make_user, make_request
+    ):
         """DELETE must never remove view/click_external analytics history — only
         clear the preference (like/dislike/bookmark) row."""
         from app.routers.feedback import delete_feedback
@@ -204,25 +211,42 @@ class TestListFeedbackEventsPaging:
         user = make_user()
         envelope = ("total", "limit", "offset", "has_more")
         first = await self._list_page(
-            mock_db, make_request, user, 0,
-            [(make_event(1), TS, 5), (make_event(2), TS, 4), (make_event(3), TS, 3)], 5,
+            mock_db,
+            make_request,
+            user,
+            0,
+            [(make_event(1), TS, 5), (make_event(2), TS, 4), (make_event(3), TS, 3)],
+            5,
         )
         middle = await self._list_page(
-            mock_db, make_request, user, 2,
-            [(make_event(3), TS, 3), (make_event(4), TS, 2), (make_event(5), TS, 1)], 5,
+            mock_db,
+            make_request,
+            user,
+            2,
+            [(make_event(3), TS, 3), (make_event(4), TS, 2), (make_event(5), TS, 1)],
+            5,
         )
         last = await self._list_page(
             mock_db, make_request, user, 4, [(make_event(5), TS, 1)], 5
         )
 
         assert {k: first[k] for k in envelope} == {
-            "total": 5, "limit": 2, "offset": 0, "has_more": True,
+            "total": 5,
+            "limit": 2,
+            "offset": 0,
+            "has_more": True,
         }
         assert {k: middle[k] for k in envelope} == {
-            "total": 5, "limit": 2, "offset": 2, "has_more": True,
+            "total": 5,
+            "limit": 2,
+            "offset": 2,
+            "has_more": True,
         }
         assert {k: last[k] for k in envelope} == {
-            "total": 5, "limit": 2, "offset": 4, "has_more": False,
+            "total": 5,
+            "limit": 2,
+            "offset": 4,
+            "has_more": False,
         }
         assert [e["id"] for e in middle["events"]] == [3, 4]
         for page in (first, middle, last):
@@ -254,13 +278,18 @@ class TestListFeedbackEventsPaging:
             sqls.append(str(stmt.compile(compile_kwargs={"literal_binds": True})))
 
         for sql in sqls:
-            assert "ORDER BY user_event_feedback.created_at DESC, user_event_feedback.id DESC" in sql
+            assert (
+                "ORDER BY user_event_feedback.created_at DESC, user_event_feedback.id DESC"
+                in sql
+            )
         assert "LIMIT 3 OFFSET 0" in sqls[0]
         assert "LIMIT 3 OFFSET 2" in sqls[1]
         assert sqls[0].replace("OFFSET 0", "OFFSET 2") == sqls[1]
 
     @pytest.mark.asyncio
-    async def test_count_matches_the_page_filter(self, mock_db, make_user, make_request):
+    async def test_count_matches_the_page_filter(
+        self, mock_db, make_user, make_request
+    ):
         await self._list_page(mock_db, make_request, make_user(), 4, [], 0)
         count_stmt = mock_db.scalar.call_args.args[0]
         sql = str(count_stmt.compile(compile_kwargs={"literal_binds": True}))
@@ -270,11 +299,16 @@ class TestListFeedbackEventsPaging:
 
 class TestListFeedbackEvents:
     @pytest.mark.asyncio
-    async def test_returns_events_with_signal(self, mock_db, make_user, make_event, make_request):
+    async def test_returns_events_with_signal(
+        self, mock_db, make_user, make_event, make_request
+    ):
         from app.routers.feedback import list_feedback_events
 
         mock_db.scalar.return_value = 2
-        mock_db.execute.side_effect = [execute_rows([(make_event(1), TS, 11), (make_event(2), TS, 10)]), execute_rows([])]
+        mock_db.execute.side_effect = [
+            execute_rows([(make_event(1), TS, 11), (make_event(2), TS, 10)]),
+            execute_rows([]),
+        ]
 
         result = await list_feedback_events(
             request=make_request(method="GET", path="/feedback/events"),
@@ -290,7 +324,9 @@ class TestListFeedbackEvents:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("signal", ["view", "click_external"])
-    async def test_analytics_signals_rejected(self, signal, mock_db, make_user, make_request):
+    async def test_analytics_signals_rejected(
+        self, signal, mock_db, make_user, make_request
+    ):
         """view/click_external are valid POST signals but not listable — they can
         have multiple rows per event, so listing by them would return dupes."""
         from fastapi import HTTPException
@@ -320,11 +356,16 @@ class TestListFeedbackEvents:
         assert exc_info.value.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
 
     @pytest.mark.asyncio
-    async def test_pagination_fields(self, mock_db, make_user, make_event, make_request):
+    async def test_pagination_fields(
+        self, mock_db, make_user, make_event, make_request
+    ):
         from app.routers.feedback import list_feedback_events
 
         mock_db.scalar.return_value = 1
-        mock_db.execute.side_effect = [execute_rows([(make_event(1), TS, 11)]), execute_rows([])]
+        mock_db.execute.side_effect = [
+            execute_rows([(make_event(1), TS, 11)]),
+            execute_rows([]),
+        ]
 
         result = await list_feedback_events(
             request=make_request(method="GET", path="/feedback/events"),

@@ -96,7 +96,10 @@ def _verify_svix_signature(
     entries (Svix rotates keys, so more than one may be present) — any match wins.
     """
     if not secret.startswith(SVIX_SECRET_PREFIX):
-        log.error("RESEND_WEBHOOK_SECRET is not a valid Svix secret (missing %s prefix)", SVIX_SECRET_PREFIX)
+        log.error(
+            "RESEND_WEBHOOK_SECRET is not a valid Svix secret (missing %s prefix)",
+            SVIX_SECRET_PREFIX,
+        )
         return False
     try:
         key = base64.b64decode(secret[len(SVIX_SECRET_PREFIX) :])
@@ -124,7 +127,11 @@ def _request_signature_valid(request: Request, body: bytes) -> bool:
         and svix_signature
         and _timestamp_within_tolerance(svix_timestamp)
         and _verify_svix_signature(
-            settings.RESEND_WEBHOOK_SECRET, svix_id, svix_timestamp, body, svix_signature
+            settings.RESEND_WEBHOOK_SECRET,
+            svix_id,
+            svix_timestamp,
+            body,
+            svix_signature,
         )
     )
 
@@ -195,7 +202,8 @@ async def inbound_mail(
             extra={"event": LOG_EVENT_WEBHOOK_REJECTED},
         )
         return JSONResponse(
-            {"status": WEBHOOK_STATUS_REJECTED}, status_code=status.HTTP_401_UNAUTHORIZED
+            {"status": WEBHOOK_STATUS_REJECTED},
+            status_code=status.HTTP_401_UNAUTHORIZED,
         )
 
     # OWASP audit G-6: a captured, validly-signed request replayed inside
@@ -238,9 +246,10 @@ async def inbound_mail(
     # isn't.
     if not _sender_domain_allowed(from_addr):
         log.warning("inbound-mail: sender domain not allowlisted, skipping")
-        return JSONResponse(
-            {"status": WEBHOOK_STATUS_SKIPPED, "reason": WEBHOOK_REASON_SENDER_NOT_ALLOWLISTED}
-        )
+        return JSONResponse({
+            "status": WEBHOOK_STATUS_SKIPPED,
+            "reason": WEBHOOK_REASON_SENDER_NOT_ALLOWLISTED,
+        })
 
     to_raw = payload.get("to", "")
     to_addr = ", ".join(to_raw) if isinstance(to_raw, list) else str(to_raw)

@@ -156,13 +156,17 @@ async def load_claims_for_events(
 
     series_key_by_event: dict[int, str] = {
         e.id: serialize_event_series_key(
-            event_series_key(e.title_orig, resolved_venue_name_by_event.get(e.id, e.venue_name))
+            event_series_key(
+                e.title_orig, resolved_venue_name_by_event.get(e.id, e.venue_name)
+            )
         )
         for e in events
         if e.id not in publisher_ids_by_event
     }
 
-    all_publisher_ids = {pid for pids in publisher_ids_by_event.values() for pid in pids}
+    all_publisher_ids = {
+        pid for pids in publisher_ids_by_event.values() for pid in pids
+    }
     all_series_keys = set(series_key_by_event.values())
     if not all_publisher_ids and not all_series_keys:
         return {}
@@ -192,8 +196,12 @@ async def load_claims_for_events(
                 )
             )
         ).all()
-    claim_by_publisher = {c.publisher_id: c for c in claims if c.publisher_id is not None}
-    claim_by_series = {c.event_series_key: c for c in claims if c.event_series_key is not None}
+    claim_by_publisher = {
+        c.publisher_id: c for c in claims if c.publisher_id is not None
+    }
+    claim_by_series = {
+        c.event_series_key: c for c in claims if c.event_series_key is not None
+    }
 
     result: dict[int, Claim] = {}
     for event in events:

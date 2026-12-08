@@ -277,7 +277,9 @@ def _affinity_for_vector(
 # distinct persona vectors — so one build-scoped dict collapses the
 # U x E x P x |vec| work to (distinct vectors x distinct tag-sets) (Big-O
 # audit H4). Keyed on id(): the vectors are held alive by the build context.
-AffinityCache = dict[tuple[int, tuple[str, ...], tuple[str, ...], tuple[str, ...]], float]
+AffinityCache = dict[
+    tuple[int, tuple[str, ...], tuple[str, ...], tuple[str, ...]], float
+]
 
 
 def persona_affinity(
@@ -414,7 +416,13 @@ def locality_bonus(lat: float | None, lng: float | None) -> float:
 
 # (recency, quality, locality, time_slots, categories, vibes, category_set)
 EventFactors = tuple[
-    float, float, float, tuple[str, ...], tuple[str, ...], tuple[str, ...], frozenset[str]
+    float,
+    float,
+    float,
+    tuple[str, ...],
+    tuple[str, ...],
+    tuple[str, ...],
+    frozenset[str],
 ]
 
 
@@ -433,7 +441,9 @@ def precompute_event_factors(
     factors: dict[int, EventFactors] = {}
     for event in event_rows:
         cl = event.classification
-        quality = cl.quality_score if cl and cl.quality_score is not None else NEUTRAL_SCORE
+        quality = (
+            cl.quality_score if cl and cl.quality_score is not None else NEUTRAL_SCORE
+        )
         lat, lng = resolve_venue_coords(event)
         categories = tuple(cl.categories) if cl else ()
         factors[event.id] = (

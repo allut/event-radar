@@ -33,7 +33,9 @@ async def verify_fienta_token(
     characters an HTML serializer would escape (``generate_claim_token()``'s
     hex output never does).
     """
-    response = await http_get(client, base_url, params={"organizer": organizer_external_id})
+    response = await http_get(
+        client, base_url, params={"organizer": organizer_external_id}
+    )
     data = response.json()
     events = data.get("events", data.get("data", []))
     for event in events:

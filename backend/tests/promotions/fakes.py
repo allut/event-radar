@@ -40,7 +40,9 @@ class FakeRegistry:
         self.calls.append(registry_code)
         if self.outage:
             raise RegistryUnavailable("scripted outage")
-        return self.answers.get(registry_code, RegistryResult("not_found", registry_code))
+        return self.answers.get(
+            registry_code, RegistryResult("not_found", registry_code)
+        )
 
 
 class FakePaymentGateway:
@@ -66,17 +68,23 @@ class FakePaymentGateway:
     async def update_customer(self, customer_id: str, email: str, name: str) -> None:
         self.customer_updates.append((customer_id, email, name))
 
-    async def create_checkout_session(self, request: CheckoutSessionRequest) -> CheckoutSession:
+    async def create_checkout_session(
+        self, request: CheckoutSessionRequest
+    ) -> CheckoutSession:
         if self.fail_session:
             raise PaymentProviderError("scripted failure")
         self.sessions.append(request)
         n = len(self.sessions)
         return CheckoutSession(
-            id=f"cs_test_{n}", url=f"https://checkout.stripe.test/{n}", expires_at=request.expires_at
+            id=f"cs_test_{n}",
+            url=f"https://checkout.stripe.test/{n}",
+            expires_at=request.expires_at,
         )
 
     async def retrieve_invoice(self, invoice_id: str) -> InvoiceInfo:
-        return self.invoices.get(invoice_id, InvoiceInfo("ER-0001", f"https://invoice.test/{invoice_id}"))
+        return self.invoices.get(
+            invoice_id, InvoiceInfo("ER-0001", f"https://invoice.test/{invoice_id}")
+        )
 
     async def refund(self, request: RefundRequest) -> RefundResult:
         if self.fail_refund:
@@ -90,13 +98,18 @@ class FakePaymentGateway:
 
 def stripe_event(event_id: str, event_type: str, obj: dict[str, Any]) -> bytes:
     return json.dumps(
-        {"id": event_id, "type": event_type, "data": {"object": obj}}, separators=(",", ":")
+        {"id": event_id, "type": event_type, "data": {"object": obj}},
+        separators=(",", ":"),
     ).encode()
 
 
-def sign(payload: bytes, *, secret: str = WEBHOOK_SECRET, timestamp: int | None = None) -> str:
+def sign(
+    payload: bytes, *, secret: str = WEBHOOK_SECRET, timestamp: int | None = None
+) -> str:
     ts = int(time.time()) if timestamp is None else timestamp
-    digest = hmac.new(secret.encode(), f"{ts}.".encode() + payload, hashlib.sha256).hexdigest()
+    digest = hmac.new(
+        secret.encode(), f"{ts}.".encode() + payload, hashlib.sha256
+    ).hexdigest()
     return f"t={ts},v1={digest}"
 
 
@@ -108,4 +121,3 @@ def completed_session(session_id: str, **overrides: Any) -> dict[str, Any]:
         "invoice": "in_1",
         **overrides,
     }
-

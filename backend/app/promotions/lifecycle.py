@@ -81,16 +81,14 @@ from app.promotions.windows import (
 )
 
 # Fields an edit may change, and the ones that clear to NULL when blank.
-PROMOTION_EDITABLE_FIELDS = frozenset(
-    {
-        "start_date",
-        "end_date",
-        "advertiser_legal_name",
-        "advertiser_registry_code",
-        "billing_email",
-        "invoice_reference",
-    }
-)
+PROMOTION_EDITABLE_FIELDS = frozenset({
+    "start_date",
+    "end_date",
+    "advertiser_legal_name",
+    "advertiser_registry_code",
+    "billing_email",
+    "invoice_reference",
+})
 
 
 class PromotionNotFound(Exception):
@@ -123,7 +121,9 @@ async def _event_of(db: AsyncSession, promotion: Promotion) -> Event:
 
 def _is_holding(promotion: Promotion, today: date) -> bool:
     """Unpaid or paid, and not past its last day."""
-    return promotion.status in PROMOTION_HOLDING_STATUSES and today <= promotion.end_date
+    return (
+        promotion.status in PROMOTION_HOLDING_STATUSES and today <= promotion.end_date
+    )
 
 
 async def mark_paid(
@@ -142,7 +142,9 @@ async def mark_paid(
     if tallinn_today(now) >= promotion.start_date:
         raise _refuse(PROMOTION_ERROR_ALREADY_STARTED)
     reference = (invoice_reference or "").strip() or None
-    if reference is not None and not PROMOTION_INVOICE_REFERENCE_RE.fullmatch(reference):
+    if reference is not None and not PROMOTION_INVOICE_REFERENCE_RE.fullmatch(
+        reference
+    ):
         raise _refuse(PROMOTION_ERROR_INVALID_INVOICE_REFERENCE)
     if reference is not None:
         promotion.invoice_reference = reference
@@ -151,7 +153,11 @@ async def mark_paid(
     promotion.paid_at = now
     promotion.updated_at = now
     await take_snapshot(
-        db, promotion, await _event_of(db, promotion), now, PROMOTION_SNAPSHOT_TRIGGER_MARK_PAID
+        db,
+        promotion,
+        await _event_of(db, promotion),
+        now,
+        PROMOTION_SNAPSHOT_TRIGGER_MARK_PAID,
     )
     return promotion
 
@@ -170,7 +176,9 @@ def _normalize_changes(changes: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _field_violations(promotion: Promotion, diff: Mapping[str, Any]) -> list[RuleViolation]:
+def _field_violations(
+    promotion: Promotion, diff: Mapping[str, Any]
+) -> list[RuleViolation]:
     found: list[RuleViolation] = []
     if "advertiser_legal_name" in diff and not diff["advertiser_legal_name"]:
         found.append(RuleViolation(PROMOTION_ERROR_ADVERTISER_NAME_REQUIRED))
@@ -241,7 +249,9 @@ async def edit_promotion(
             setattr(promotion, key, value)
         if "start_date" in diff or "end_date" in diff:
             promotion.days = window_days(promotion.start_date, promotion.end_date)
-            promotion.net_price_cents = net_price_cents(promotion.days, promotion.is_complimentary)
+            promotion.net_price_cents = net_price_cents(
+                promotion.days, promotion.is_complimentary
+            )
         if "invoice_reference" in diff:
             promotion.invoice_source = (
                 PROMOTION_INVOICE_SOURCE_MANUAL if diff["invoice_reference"] else None
@@ -320,7 +330,10 @@ async def end_early(
     stops serving it."""
     cleaned = _required_reason(reason)
     promotion = await _load_locked(db, promotion_id)
-    if promotion.status != PROMOTION_STATUS_PAID or tallinn_today(now) > promotion.end_date:
+    if (
+        promotion.status != PROMOTION_STATUS_PAID
+        or tallinn_today(now) > promotion.end_date
+    ):
         raise _refuse(PROMOTION_ERROR_INVALID_TRANSITION)
     promotion.status = PROMOTION_STATUS_ENDED_EARLY
     promotion.ended_at = now
@@ -417,7 +430,9 @@ async def record_refund(
         ]
         recorded = f"{cleaned} ({', '.join(refs)})" if refs else cleaned
     promotion.refunded_cents += amount_cents
-    promotion.refund_note = f"{promotion.refund_note}\n{recorded}" if promotion.refund_note else recorded
+    promotion.refund_note = (
+        f"{promotion.refund_note}\n{recorded}" if promotion.refund_note else recorded
+    )
     promotion.updated_at = now
     await db.flush()
     return promotion

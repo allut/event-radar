@@ -29,13 +29,11 @@ def _existing_source(config: dict) -> Source:
 async def test_retired_organizer_not_resurrected_by_seed_union(mock_db):
     """A hardcoded settings.FIENTA_ORGANIZER_IDS entry that organizer_sync has
     since retired must not reappear in organizer_ids after re-seeding."""
-    existing = _existing_source(
-        {
-            "organizer_ids": [42, 99],
-            "organizer_names": {"42": "Org A", "99": "Retired Org"},
-            "retired_organizer_ids": [99],
-        }
-    )
+    existing = _existing_source({
+        "organizer_ids": [42, 99],
+        "organizer_names": {"42": "Org A", "99": "Retired Org"},
+        "retired_organizer_ids": [99],
+    })
     with patch("app.seeds.settings") as mock_settings:
         mock_settings.FIENTA_BASE_URL = "https://fienta.com/api/v1/public/events"
         mock_settings.FIENTA_ORGANIZER_IDS = [42, 99]  # 99 still hardcoded in config.py
@@ -50,12 +48,10 @@ async def test_retired_organizer_not_resurrected_by_seed_union(mock_db):
 @pytest.mark.asyncio
 async def test_auto_discovered_organizer_preserved_across_reseed(mock_db):
     """Non-retired auto-discovered IDs already in DB survive the union."""
-    existing = _existing_source(
-        {
-            "organizer_ids": [42, 555],
-            "organizer_names": {"42": "Org A", "555": "Auto-discovered Org"},
-        }
-    )
+    existing = _existing_source({
+        "organizer_ids": [42, 555],
+        "organizer_names": {"42": "Org A", "555": "Auto-discovered Org"},
+    })
     with patch("app.seeds.settings") as mock_settings:
         mock_settings.FIENTA_BASE_URL = "https://fienta.com/api/v1/public/events"
         mock_settings.FIENTA_ORGANIZER_IDS = [42]
@@ -69,14 +65,12 @@ async def test_auto_discovered_organizer_preserved_across_reseed(mock_db):
 @pytest.mark.asyncio
 async def test_retirement_metadata_survives_reseed(mock_db):
     """stale_since / retired_organizer_ids keys are preserved through the merge."""
-    existing = _existing_source(
-        {
-            "organizer_ids": [42],
-            "organizer_names": {"42": "Org A"},
-            "retired_organizer_ids": [99],
-            "stale_since": {"7": "2026-01-01T00:00:00+02:00"},
-        }
-    )
+    existing = _existing_source({
+        "organizer_ids": [42],
+        "organizer_names": {"42": "Org A"},
+        "retired_organizer_ids": [99],
+        "stale_since": {"7": "2026-01-01T00:00:00+02:00"},
+    })
     with patch("app.seeds.settings") as mock_settings:
         mock_settings.FIENTA_BASE_URL = "https://fienta.com/api/v1/public/events"
         mock_settings.FIENTA_ORGANIZER_IDS = [42]
@@ -96,7 +90,11 @@ async def test_retirement_metadata_survives_reseed(mock_db):
 
 def _kumu_source(id_: int) -> Source:
     return Source(
-        id=id_, slug=SOURCE_SLUG_KUMU, kind=SOURCE_KIND_HTML_SCRAPE, config={}, enabled=True
+        id=id_,
+        slug=SOURCE_SLUG_KUMU,
+        kind=SOURCE_KIND_HTML_SCRAPE,
+        config={},
+        enabled=True,
     )
 
 
@@ -144,7 +142,10 @@ async def test_seed_publishers_creates_both_constant_rows(mock_db):
 async def test_seed_publishers_idempotent_when_already_seeded(mock_db):
     kumu = _kumu_source(1)
     existing_publisher = Publisher(
-        source_id=1, external_id=None, name=PUBLISHER_NAME_KUMU, status=PUBLISHER_STATUS_ACTIVE
+        source_id=1,
+        external_id=None,
+        name=PUBLISHER_NAME_KUMU,
+        status=PUBLISHER_STATUS_ACTIVE,
     )
     mock_db.scalars.side_effect = [
         MagicMock(all=MagicMock(return_value=[kumu])),

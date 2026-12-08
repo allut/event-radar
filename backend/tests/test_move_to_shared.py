@@ -62,20 +62,23 @@ def _scalars(repo: Path) -> dict:
 
 
 def test_int_moves_to_scalars_and_backend_importer_is_repointed(repo: Path) -> None:
-    _write(repo, {
-        BACKEND_CONSTANTS: '''
+    _write(
+        repo,
+        {
+            BACKEND_CONSTANTS: '''
             """Fixture domain."""
 
             # Rows on one fixture page.
             FIXTURE_PAGE_SIZE: int = 25
             FIXTURE_LOCAL_ONLY = 3
         ''',
-        "backend/app/consumer.py": """
+            "backend/app/consumer.py": """
             from app.constants.fixture import FIXTURE_LOCAL_ONLY, FIXTURE_PAGE_SIZE
 
             print(FIXTURE_LOCAL_ONLY, FIXTURE_PAGE_SIZE)
         """,
-    })
+        },
+    )
 
     assert _run(repo, "fixture", "FIXTURE_PAGE_SIZE") == 0
 
@@ -92,28 +95,35 @@ def test_int_moves_to_scalars_and_backend_importer_is_repointed(repo: Path) -> N
 
         print(FIXTURE_LOCAL_ONLY, FIXTURE_PAGE_SIZE)
     """)
-    assert "FIXTURE_PAGE_SIZE: int = 25" in _read(repo, "backend/app/_generated/shared_constants.py")
-    assert "export const FIXTURE_PAGE_SIZE = 25;" in _read(repo, "frontend/src/_generated/sharedConstants.ts")
+    assert "FIXTURE_PAGE_SIZE: int = 25" in _read(
+        repo, "backend/app/_generated/shared_constants.py"
+    )
+    assert "export const FIXTURE_PAGE_SIZE = 25;" in _read(
+        repo, "frontend/src/_generated/sharedConstants.ts"
+    )
 
 
 def test_backend_imports_merge_keep_aliases_and_keep_their_scope(repo: Path) -> None:
-    _write(repo, {
-        BACKEND_CONSTANTS: """
+    _write(
+        repo,
+        {
+            BACKEND_CONSTANTS: """
             FIXTURE_PAGE_SIZE: int = 25
             FIXTURE_LABEL = "fixture"
         """,
-        "backend/app/merges.py": """
+            "backend/app/merges.py": """
             from app._generated.shared_constants import (
                 ADMIN_CLAIMS_QUEUE_PAGE_SIZE,
                 ADMIN_REPORTS_QUEUE_PAGE_SIZE,
             )
             from app.constants.fixture import FIXTURE_LABEL as _LABEL, FIXTURE_PAGE_SIZE
         """,
-        "backend/tests/test_local.py": """
+            "backend/tests/test_local.py": """
             def test_local() -> None:
                 from app.constants.fixture import FIXTURE_PAGE_SIZE  # noqa: F401
         """,
-    })
+        },
+    )
 
     assert _run(repo, "fixture", "FIXTURE_PAGE_SIZE", "FIXTURE_LABEL") == 0
 
@@ -132,12 +142,14 @@ def test_backend_imports_merge_keep_aliases_and_keep_their_scope(repo: Path) -> 
 
 
 def test_frontend_copy_is_removed_and_its_importers_repointed(repo: Path) -> None:
-    _write(repo, {
-        BACKEND_CONSTANTS: """
+    _write(
+        repo,
+        {
+            BACKEND_CONSTANTS: """
             FIXTURE_PAGE_SIZE: int = 25
             FIXTURE_KINDS = ("alpha", "beta")
         """,
-        FRONTEND_CONSTANTS: """
+            FRONTEND_CONSTANTS: """
             import { BROWSE_PAGE_SIZE } from '../_generated/sharedConstants.js';
 
             // Rows on one fixture page.
@@ -151,17 +163,17 @@ def test_frontend_copy_is_removed_and_its_importers_repointed(repo: Path) -> Non
             export const FIXTURE_DOUBLE = FIXTURE_PAGE_SIZE * 2;
             export const FIXTURE_BROWSE = BROWSE_PAGE_SIZE;
         """,
-        "frontend/src/constants/other.ts": """
+            "frontend/src/constants/other.ts": """
             import { FIXTURE_KINDS } from './fixture.js';
 
             export const OTHER = FIXTURE_KINDS;
         """,
-        "frontend/src/routes/Thing.tsx": """
+            "frontend/src/routes/Thing.tsx": """
             import { FIXTURE_DOUBLE, FIXTURE_PAGE_SIZE } from '../constants/fixture';
 
             export const thing = [FIXTURE_DOUBLE, FIXTURE_PAGE_SIZE];
         """,
-        "frontend/src/lib/merge.ts": """
+            "frontend/src/lib/merge.ts": """
             import {
               BROWSE_PAGE_SIZE,
             } from '../_generated/sharedConstants';
@@ -172,12 +184,13 @@ def test_frontend_copy_is_removed_and_its_importers_repointed(repo: Path) -> Non
 
             export const all = [BROWSE_PAGE_SIZE, FIXTURE_KINDS, FIXTURE_PAGE_SIZE];
         """,
-        "frontend/functions/api/thing.ts": """
+            "frontend/functions/api/thing.ts": """
             import { FIXTURE_KINDS } from '../../src/constants/fixture.js';
 
             export const kinds = FIXTURE_KINDS;
         """,
-    })
+        },
+    )
 
     assert _run(repo, "fixture", "FIXTURE_PAGE_SIZE", "FIXTURE_KINDS") == 0
 
@@ -228,10 +241,22 @@ def _snapshot(repo: Path) -> dict[str, bytes]:
 @pytest.mark.parametrize(
     ("files", "name", "reason"),
     [
-        ({BACKEND_CONSTANTS: "FIXTURE_X = frozenset({'a'})\n"}, "FIXTURE_X", "FIXTURE_X: not a literal"),
-        ({BACKEND_CONSTANTS: "FIXTURE_X = {'a', 'b'}\n"}, "FIXTURE_X", "FIXTURE_X: a set"),
+        (
+            {BACKEND_CONSTANTS: "FIXTURE_X = frozenset({'a'})\n"},
+            "FIXTURE_X",
+            "FIXTURE_X: not a literal",
+        ),
+        (
+            {BACKEND_CONSTANTS: "FIXTURE_X = {'a', 'b'}\n"},
+            "FIXTURE_X",
+            "FIXTURE_X: a set",
+        ),
         ({BACKEND_CONSTANTS: "FIXTURE_X = True\n"}, "FIXTURE_X", "FIXTURE_X: a bool"),
-        ({BACKEND_CONSTANTS: "FIXTURE_X = ()\n"}, "FIXTURE_X", "FIXTURE_X: an empty list"),
+        (
+            {BACKEND_CONSTANTS: "FIXTURE_X = ()\n"},
+            "FIXTURE_X",
+            "FIXTURE_X: an empty list",
+        ),
         ({BACKEND_CONSTANTS: "FIXTURE_Y = 1\n"}, "FIXTURE_X", "FIXTURE_X: not defined"),
         (
             {BACKEND_CONSTANTS: "ADMIN_REPORTS_QUEUE_PAGE_SIZE = 10\n"},
@@ -320,19 +345,29 @@ def _snapshot(repo: Path) -> dict[str, bytes]:
             "frontend/src/b.ts:1: FIXTURE_X is imported alongside a default import",
         ),
         (
-            {BACKEND_CONSTANTS: "FIXTURE_X = 1\n", FRONTEND_CONSTANTS: "export const FIXTURE_X = 2;\n"},
+            {
+                BACKEND_CONSTANTS: "FIXTURE_X = 1\n",
+                FRONTEND_CONSTANTS: "export const FIXTURE_X = 2;\n",
+            },
             "FIXTURE_X",
             f"{FRONTEND_CONSTANTS}:1: FIXTURE_X is 2 here, 1 in the backend",
         ),
         (
-            {BACKEND_CONSTANTS: "FIXTURE_X = 1\n", FRONTEND_CONSTANTS: "export const FIXTURE_X = ONE + 0;\n"},
+            {
+                BACKEND_CONSTANTS: "FIXTURE_X = 1\n",
+                FRONTEND_CONSTANTS: "export const FIXTURE_X = ONE + 0;\n",
+            },
             "FIXTURE_X",
             f"{FRONTEND_CONSTANTS}:1: FIXTURE_X is not a literal",
         ),
     ],
 )
 def test_refusal_names_the_problem_and_writes_nothing(
-    repo: Path, capsys: pytest.CaptureFixture[str], files: dict[str, str], name: str, reason: str
+    repo: Path,
+    capsys: pytest.CaptureFixture[str],
+    files: dict[str, str],
+    name: str,
+    reason: str,
 ) -> None:
     _write(repo, files)
     before = _snapshot(repo)
@@ -379,10 +414,15 @@ def test_report_lists_changes_flags_ignored_files_comments_and_renames(
     ):
         assert f"  {rel}\n" in out
     assert "  backend/scripts/_wizard.py  (gitignored)\n" in out
-    assert f"  {FRONTEND_CONSTANTS}:2: FIXTURE_ROWS has the value of FIXTURE_PAGE_SIZE" in out
+    assert (
+        f"  {FRONTEND_CONSTANTS}:2: FIXTURE_ROWS has the value of FIXTURE_PAGE_SIZE"
+        in out
+    )
 
 
-def test_dry_run_prints_the_plan_and_writes_nothing(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_dry_run_prints_the_plan_and_writes_nothing(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _write(repo, FULL_MOVE)
     before = _snapshot(repo)
 
@@ -395,7 +435,9 @@ def test_dry_run_prints_the_plan_and_writes_nothing(repo: Path, capsys: pytest.C
     assert _snapshot(repo) == before
 
 
-def test_second_run_with_the_same_names_changes_nothing(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_second_run_with_the_same_names_changes_nothing(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _write(repo, FULL_MOVE)
     assert _run(repo, "fixture", "FIXTURE_PAGE_SIZE", "FIXTURE_KINDS") == 0
     after_first = _snapshot(repo)
@@ -404,15 +446,21 @@ def test_second_run_with_the_same_names_changes_nothing(repo: Path, capsys: pyte
     assert _run(repo, "fixture", "FIXTURE_PAGE_SIZE", "FIXTURE_KINDS") == 0
 
     assert _snapshot(repo) == after_first
-    assert "already in shared/ scalars: FIXTURE_PAGE_SIZE, FIXTURE_KINDS" in capsys.readouterr().out
+    assert (
+        "already in shared/ scalars: FIXTURE_PAGE_SIZE, FIXTURE_KINDS"
+        in capsys.readouterr().out
+    )
 
 
 def test_failed_regeneration_restores_every_edited_file(repo: Path) -> None:
-    _write(repo, {
-        BACKEND_CONSTANTS: "FIXTURE_X = 1\n",
-        "backend/app/consumer.py": "from app.constants.fixture import FIXTURE_X\n",
-        "scripts/generate_shared.py": "import sys\nsys.exit(1)\n",
-    })
+    _write(
+        repo,
+        {
+            BACKEND_CONSTANTS: "FIXTURE_X = 1\n",
+            "backend/app/consumer.py": "from app.constants.fixture import FIXTURE_X\n",
+            "scripts/generate_shared.py": "import sys\nsys.exit(1)\n",
+        },
+    )
     before = _snapshot(repo)
 
     assert _run(repo, "fixture", "FIXTURE_X") == 1
@@ -421,19 +469,27 @@ def test_failed_regeneration_restores_every_edited_file(repo: Path) -> None:
 
 
 def test_numeric_separators_count_as_a_literal_copy(repo: Path) -> None:
-    _write(repo, {
-        BACKEND_CONSTANTS: "FIXTURE_X = 50_000\n",
-        FRONTEND_CONSTANTS: "export const FIXTURE_X = 50_000;\nexport const FIXTURE_OTHER = 1;\n",
-        "frontend/src/constants/fixture.test.ts": "export const FIXTURE_X = 7;\n",
-    })
+    _write(
+        repo,
+        {
+            BACKEND_CONSTANTS: "FIXTURE_X = 50_000\n",
+            FRONTEND_CONSTANTS: "export const FIXTURE_X = 50_000;\nexport const FIXTURE_OTHER = 1;\n",
+            "frontend/src/constants/fixture.test.ts": "export const FIXTURE_X = 7;\n",
+        },
+    )
 
     assert _run(repo, "fixture", "FIXTURE_X") == 0
 
     assert _read(repo, FRONTEND_CONSTANTS) == "export const FIXTURE_OTHER = 1;\n"
-    assert _read(repo, "frontend/src/constants/fixture.test.ts") == "export const FIXTURE_X = 7;\n"
+    assert (
+        _read(repo, "frontend/src/constants/fixture.test.ts")
+        == "export const FIXTURE_X = 7;\n"
+    )
 
 
-def test_new_key_lands_after_the_last_key_sharing_its_longest_name_prefix(repo: Path) -> None:
+def test_new_key_lands_after_the_last_key_sharing_its_longest_name_prefix(
+    repo: Path,
+) -> None:
     config = json.loads(_read(repo, "shared/app-config.json"))
     config["scalars"] = {
         "ADMIN_A_PAGE_SIZE": 1,
@@ -441,16 +497,23 @@ def test_new_key_lands_after_the_last_key_sharing_its_longest_name_prefix(repo: 
         "OTHER_LIST": ["x", "y"],
         "PROMO_X": "p",
     }
-    (repo / "shared/app-config.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-    _write(repo, {
-        BACKEND_CONSTANTS: """
+    (repo / "shared/app-config.json").write_text(
+        json.dumps(config, indent=2) + "\n", encoding="utf-8"
+    )
+    _write(
+        repo,
+        {
+            BACKEND_CONSTANTS: """
             ADMIN_FIXTURE_PAGE_SIZE = 3
             OTHER_EXTRA = "e"
             ZED_NEW = 4
         """,
-    })
+        },
+    )
 
-    assert _run(repo, "fixture", "ADMIN_FIXTURE_PAGE_SIZE", "OTHER_EXTRA", "ZED_NEW") == 0
+    assert (
+        _run(repo, "fixture", "ADMIN_FIXTURE_PAGE_SIZE", "OTHER_EXTRA", "ZED_NEW") == 0
+    )
 
     assert list(_scalars(repo)) == [
         "ADMIN_A_PAGE_SIZE",
@@ -464,14 +527,16 @@ def test_new_key_lands_after_the_last_key_sharing_its_longest_name_prefix(repo: 
 
 
 def test_hand_copies_are_same_named_literals_in_both_stacks(repo: Path) -> None:
-    _write(repo, {
-        BACKEND_CONSTANTS: """
+    _write(
+        repo,
+        {
+            BACKEND_CONSTANTS: """
             FIXTURE_COPIED = 25
             FIXTURE_DRIFTED = "a"
             FIXTURE_DERIVED = 3
             FIXTURE_SET = frozenset({"x"})
         """,
-        FRONTEND_CONSTANTS: """
+            FRONTEND_CONSTANTS: """
             import { BROWSE_PAGE_SIZE } from '../_generated/sharedConstants.js';
 
             export const FIXTURE_COPIED = 25;
@@ -479,12 +544,16 @@ def test_hand_copies_are_same_named_literals_in_both_stacks(repo: Path) -> None:
             export const FIXTURE_DERIVED = BROWSE_PAGE_SIZE;
             export const FIXTURE_SET = new Set(['x']);
         """,
-        "frontend/src/constants/fixture.test.ts": "export const FIXTURE_COPIED = 25;\n",
-    })
+            "frontend/src/constants/fixture.test.ts": "export const FIXTURE_COPIED = 25;\n",
+        },
+    )
 
     copies = mover.find_hand_copies(repo)
 
-    assert [(c.name, c.backend, c.frontend, c.backend_value, c.frontend_value) for c in copies] == [
+    assert [
+        (c.name, c.backend, c.frontend, c.backend_value, c.frontend_value)
+        for c in copies
+    ] == [
         ("FIXTURE_COPIED", BACKEND_CONSTANTS, f"{FRONTEND_CONSTANTS}:3", 25, 25),
         ("FIXTURE_DRIFTED", BACKEND_CONSTANTS, f"{FRONTEND_CONSTANTS}:4", "a", "b"),
     ]
@@ -499,10 +568,15 @@ HAND_COPIES_ALLOWED: dict[str, str] = {
 
 
 def test_no_constant_is_copied_by_hand_across_stacks() -> None:
-    copies = [c for c in mover.find_hand_copies(REPO) if c.name not in HAND_COPIES_ALLOWED]
+    copies = [
+        c for c in mover.find_hand_copies(REPO) if c.name not in HAND_COPIES_ALLOWED
+    ]
 
     assert copies == [], (
         "a literal defined under the same name in both stacks; move it into shared/ with "
         "`python scripts/move_to_shared.py <domain> NAME`, or allowlist it in HAND_COPIES_ALLOWED with the reason:\n"
-        + "\n".join(f"  {c.name}: {c.backend} = {c.backend_value!r}, {c.frontend} = {c.frontend_value!r}" for c in copies)
+        + "\n".join(
+            f"  {c.name}: {c.backend} = {c.backend_value!r}, {c.frontend} = {c.frontend_value!r}"
+            for c in copies
+        )
     )

@@ -52,7 +52,10 @@ from app.claims.lifecycle import (
 from app.claims.pinning import clear_claim_pins, representative_event_for_claim
 from app.claims.target_resolution import ClaimTarget, bulk_resolve_publisher_events
 from app.db import AsyncSessionLocal
-from app.email.claim_resolution import send_claim_declined_email, send_claim_granted_email
+from app.email.claim_resolution import (
+    send_claim_declined_email,
+    send_claim_granted_email,
+)
 from app.models.claims import Claim
 from app.models.events import Event
 from app.models.organizers import Organizer
@@ -158,7 +161,11 @@ async def admin_list_claims(
             await db.scalar(select(func.count(Claim.id)).where(*queue_filter))
         ) or 0
 
-        order_col = Claim.created_at if status_filter == CLAIM_STATUS_PENDING else Claim.resolved_at
+        order_col = (
+            Claim.created_at
+            if status_filter == CLAIM_STATUS_PENDING
+            else Claim.resolved_at
+        )
         stmt = (
             select(Claim)
             .options(selectinload(Claim.organizer), selectinload(Claim.publisher))
@@ -202,13 +209,17 @@ async def admin_list_claims(
 async def _claim_or_404(db: AsyncSession, claim_id: int) -> Claim:
     claim = await db.get(Claim, claim_id)
     if claim is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_CLAIM_NOT_FOUND)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_CLAIM_NOT_FOUND
+        )
     return claim
 
 
 @router.post("/claims/{claim_id}/grant", dependencies=[Depends(get_current_admin)])
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
-async def admin_grant_claim(claim_id: int, body: ResolutionBody, request: Request) -> dict:
+async def admin_grant_claim(
+    claim_id: int, body: ResolutionBody, request: Request
+) -> dict:
     """Manually approve a pending claim — available for any pending claim
     regardless of mechanism, letting an admin override an inconclusive or
     failed automated check (e.g. a DNS-TXT lookup that hasn't propagated
@@ -290,7 +301,9 @@ async def admin_grant_claim(claim_id: int, body: ResolutionBody, request: Reques
 
 @router.post("/claims/{claim_id}/decline", dependencies=[Depends(get_current_admin)])
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
-async def admin_decline_claim(claim_id: int, body: ResolutionBody, request: Request) -> dict:
+async def admin_decline_claim(
+    claim_id: int, body: ResolutionBody, request: Request
+) -> dict:
     """Decline a pending claim — frees its Publisher/Series key immediately
     (CLAIM_ACTIVE_STATUSES excludes revoked, same as a self-cancel). Unlike
     POST .../revoke this never touches Event.pinned_fields: a pending claim
@@ -316,7 +329,9 @@ async def admin_decline_claim(claim_id: int, body: ResolutionBody, request: Requ
             organizer = await db.get(Organizer, claim.organizer_id)
             event = await representative_event_for_claim(db, claim)
             result = {"id": claim.id, "status": claim.status, "note": note}
-            emit_admin_log = log_admin_action(db, ADMIN_ACTION_DECLINE_CLAIM, claim_id, result)
+            emit_admin_log = log_admin_action(
+                db, ADMIN_ACTION_DECLINE_CLAIM, claim_id, result
+            )
             await db.commit()
             emit_admin_log()
             if organizer is not None:
@@ -341,7 +356,9 @@ async def admin_decline_claim(claim_id: int, body: ResolutionBody, request: Requ
 
 @router.post("/claims/{claim_id}/revoke", dependencies=[Depends(get_current_admin)])
 @limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
-async def admin_revoke_claim(claim_id: int, body: ResolutionBody, request: Request) -> dict:
+async def admin_revoke_claim(
+    claim_id: int, body: ResolutionBody, request: Request
+) -> dict:
     """Revoke an already-granted claim (report escalation or discretion) —
     deletes the row outright (unlike decline, which just flips status) and
     reverts pinned fields on every event this claim covers to source
@@ -373,7 +390,9 @@ async def admin_revoke_claim(claim_id: int, body: ResolutionBody, request: Reque
                 "organizer_id": organizer_id,
                 "kind": kind,
             }
-            emit_admin_log = log_admin_action(db, ADMIN_ACTION_REVOKE_CLAIM, claim_id, result)
+            emit_admin_log = log_admin_action(
+                db, ADMIN_ACTION_REVOKE_CLAIM, claim_id, result
+            )
             await db.commit()
             emit_admin_log()
             return result

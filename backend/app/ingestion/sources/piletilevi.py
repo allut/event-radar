@@ -3,14 +3,17 @@
 import logging
 import re
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from bs4 import BeautifulSoup, NavigableString, Tag
 
 from app.constants.core import TALLINN_TZ
 from app.constants.http import HTTP_ACCEPT_JSON_HEADERS
-from app.constants.ingestion import PRICE_ERROR_BODY_SNIPPET_CHARS, SOURCE_SLUG_PILETILEVI
+from app.constants.ingestion import (
+    PRICE_ERROR_BODY_SNIPPET_CHARS,
+    SOURCE_SLUG_PILETILEVI,
+)
 from app.ingestion.adapter import NormalizedEvent, coords_in_tallinn
 from app.ingestion.http_client import http_get, http_post
 from app.ingestion.jsonld import (
@@ -57,7 +60,9 @@ _PILETILEVI_CODE_RE = re.compile(PILETILEVI_CODE_RE)
 _PILETILEVI_TALLINN_RE = re.compile(PILETILEVI_TALLINN_RE)
 
 
-def _price_bounds_from_store(data: dict[str, Any]) -> tuple[float | None, float | None, bool]:
+def _price_bounds_from_store(
+    data: dict[str, Any],
+) -> tuple[float | None, float | None, bool]:
     """Flatten a Piletilevi store prices response into (min, max, has_free_tier).
 
     Response shape: {"eventSections": [{"priceZones": [{"ticketTypes": [
@@ -111,7 +116,10 @@ def classify_store_price_400(body: Any) -> str | None:
             if not isinstance(entry, dict):
                 continue
             for error in entry.get("errors") or []:
-                if isinstance(error, dict) and str(error.get("message") or "").strip().casefold() == sold_out:
+                if (
+                    isinstance(error, dict)
+                    and str(error.get("message") or "").strip().casefold() == sold_out
+                ):
                     return PILETILEVI_PRICE_OUTCOME_SOLD_OUT
     return None
 
@@ -268,23 +276,42 @@ def piletilevi_localized_text(soup: BeautifulSoup) -> tuple[str | None, str | No
     return title, localized_description(soup, PILETILEVI_DETAIL_DESC_SELECTOR)
 
 
-def _card_in_area(card: dict[str, Any]) -> bool:
-    """Whether a card's event takes place in the Tallinn area.
+# Why area_miss placed an event outside the Tallinn area.
+AreaMiss = Literal["coords_outside", "address_not_tallinn", "venue_not_tallinn"]
+
+
+def area_miss(
+    address: str | None, lat: float | None, lng: float | None, venue: str | None
+) -> AreaMiss | None:
+    """Why an event isn't in the Tallinn area, or None when it is.
 
     The detail page decides: an address naming Tallinn, else its coordinates,
     so a suburb inside TALLINN_REGION_BBOX stays in. The venue text is read only
     when the detail page gave neither. An event placed by none of them is out,
     so a dead selector can't let every card through (#720).
     """
-    address = card.get("venue_address")
     if address and _PILETILEVI_TALLINN_RE.search(address):
-        return True
-    lat, lng = card.get("lat"), card.get("lng")
+        return None
     if lat is not None and lng is not None:
-        return coords_in_tallinn(lat, lng)
+        return None if coords_in_tallinn(lat, lng) else "coords_outside"
     if address:
-        return False
-    return bool(_PILETILEVI_TALLINN_RE.search(card.get("venue") or ""))
+        return "address_not_tallinn"
+    if _PILETILEVI_TALLINN_RE.search(venue or ""):
+        return None
+    return "venue_not_tallinn"
+
+
+def _card_in_area(card: dict[str, Any]) -> bool:
+    """Whether a card's event takes place in the Tallinn area (see area_miss)."""
+    return (
+        area_miss(
+            card.get("venue_address"),
+            card.get("lat"),
+            card.get("lng"),
+            card.get("venue"),
+        )
+        is None
+    )
 
 
 class PiletileviAdapter(HtmlListingAdapter):
@@ -311,7 +338,9 @@ class PiletileviAdapter(HtmlListingAdapter):
             cards = await super().fetch_raw(known_ids)
         finally:
             if self.price_outcomes:
-                log.info("%s price unavailable: %s", self.source.slug, self.price_outcomes)
+                log.info(
+                    "%s price unavailable: %s", self.source.slug, self.price_outcomes
+                )
 
         # Only a fetched detail page can place a card. parse_detail always sets
         # "description", so a card without it had its fetch fail: dropped here,
@@ -325,7 +354,8 @@ class PiletileviAdapter(HtmlListingAdapter):
                 len(cards) - len(detailed),
             )
         if detailed and not any(
-            card.get("venue_address") or card.get("lat") is not None for card in detailed
+            card.get("venue_address") or card.get("lat") is not None
+            for card in detailed
         ):
             log.warning(
                 "%s: none of %d detail pages has a JSON-LD location",
@@ -374,16 +404,14 @@ class PiletileviAdapter(HtmlListingAdapter):
                     raw_url = base_url + src if src.startswith("/") else src
                     image_url = full_res_piletilevi_image(raw_url)
 
-            cards.append(
-                {
-                    "external_id": href,
-                    "title": title,
-                    "date_str": date_str,
-                    "venue": venue_str,
-                    "image_url": image_url,
-                    "url": base_url + href,
-                }
-            )
+            cards.append({
+                "external_id": href,
+                "title": title,
+                "date_str": date_str,
+                "venue": venue_str,
+                "image_url": image_url,
+                "url": base_url + href,
+            })
         if cards and not any(card["venue"] for card in cards):
             log.warning(
                 "%s listing page: none of %d cards has a venue, selector %s may be dead",
@@ -417,7 +445,9 @@ class PiletileviAdapter(HtmlListingAdapter):
         self, client: httpx.AsyncClient, soup: BeautifulSoup, card: dict[str, Any]
     ) -> None:
         desc_tag = soup.select_one(PILETILEVI_DETAIL_DESC_SELECTOR)
-        card["description"] = sanitize_html(desc_tag.decode_contents()) if desc_tag else None
+        card["description"] = (
+            sanitize_html(desc_tag.decode_contents()) if desc_tag else None
+        )
         card["important_info"] = _piletilevi_important_info(soup, "en")
 
         location = location_from_jsonld_items(_cached_jsonld_items(soup))
@@ -433,7 +463,9 @@ class PiletileviAdapter(HtmlListingAdapter):
         if not await self._store_session.get(client):
             return
 
-        price_data, outcome = await fetch_store_prices(client, match.group(1), self.source.slug)
+        price_data, outcome = await fetch_store_prices(
+            client, match.group(1), self.source.slug
+        )
         if outcome is not None:
             self.price_outcomes[outcome] = self.price_outcomes.get(outcome, 0) + 1
         if price_data is None:
@@ -459,7 +491,9 @@ async def piletilevi_store_price_fields(
     match = _PILETILEVI_CODE_RE.search(url)
     if not match or not await session.get(client):
         return None, None, None, False
-    price_data, _ = await fetch_store_prices(client, match.group(1), SOURCE_SLUG_PILETILEVI)
+    price_data, _ = await fetch_store_prices(
+        client, match.group(1), SOURCE_SLUG_PILETILEVI
+    )
     if price_data is None:
         return None, None, None, False
     price_min, price_max, has_free_tier = _price_bounds_from_store(price_data)

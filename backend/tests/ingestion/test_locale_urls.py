@@ -1,4 +1,5 @@
 """Tests for the shared locale-variant fetch loop (fetch_locale_variants)."""
+
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx

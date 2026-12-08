@@ -129,7 +129,9 @@ class TestCreateClaim:
         mock_db.get.return_value = make_event()
         organizer = make_organizer(organizer_id=5)
 
-        claim, created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+        claim, created = await create_claim(
+            mock_db, AsyncMock(), organizer, event_id=10
+        )
 
         assert claim is existing
         assert created is False
@@ -170,7 +172,9 @@ class TestCreateClaim:
         assert exc.value.detail == ERROR_EVENT_NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_cancelled_event_rejected_404(self, mock_db, make_organizer, make_event):
+    async def test_cancelled_event_rejected_404(
+        self, mock_db, make_organizer, make_event
+    ):
         mock_db.scalar.return_value = 0
         mock_db.get.return_value = make_event(status="cancelled")
         organizer = make_organizer(organizer_id=5)
@@ -182,7 +186,9 @@ class TestCreateClaim:
         assert exc.value.detail == ERROR_EVENT_NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_non_canonical_duplicate_rejected_404(self, mock_db, make_organizer, make_event):
+    async def test_non_canonical_duplicate_rejected_404(
+        self, mock_db, make_organizer, make_event
+    ):
         mock_db.scalar.return_value = 0
         event = make_event(event_id=10)
         event.dedup_group_id = 999  # canonical representative is a different row
@@ -213,7 +219,9 @@ class TestCreateClaim:
         assert exc.value.status_code == 422
 
     @pytest.mark.asyncio
-    async def test_explicit_event_rejected_404(self, mock_db, make_organizer, make_event):
+    async def test_explicit_event_rejected_404(
+        self, mock_db, make_organizer, make_event
+    ):
         mock_db.scalar.return_value = 0
         event = make_event()
         event.is_explicit = True
@@ -227,7 +235,9 @@ class TestCreateClaim:
         assert exc.value.detail == ERROR_EVENT_NOT_FOUND
 
     @pytest.mark.asyncio
-    async def test_own_submission_rejected_422(self, mock_db, make_organizer, make_event):
+    async def test_own_submission_rejected_422(
+        self, mock_db, make_organizer, make_event
+    ):
         mock_db.scalar.return_value = 0
         mock_db.get.return_value = make_event(submitted_by_organizer_id=5)
         organizer = make_organizer(organizer_id=5)
@@ -257,12 +267,16 @@ class TestCreateClaim:
         assert exc.value.detail == ERROR_CLAIM_NOT_CLAIMABLE
 
     @pytest.mark.asyncio
-    async def test_ended_event_still_claimable(self, mock_db, make_organizer, make_event):
+    async def test_ended_event_still_claimable(
+        self, mock_db, make_organizer, make_event
+    ):
         """An already-ended Publisher/Series target stays claimable — the
         claim covers future re-matched occurrences too (#429)."""
         es = fake_event_source(publisher_id=99)
         mock_db.scalar = AsyncMock(side_effect=[0, es, None, None])
-        event = make_event(starts_at=datetime(2020, 1, 1, 18, 0, 0, tzinfo=timezone.utc))
+        event = make_event(
+            starts_at=datetime(2020, 1, 1, 18, 0, 0, tzinfo=timezone.utc)
+        )
         mock_db.get.return_value = event
         organizer = make_organizer(organizer_id=5)
 
@@ -270,16 +284,21 @@ class TestCreateClaim:
             "app.claims.lifecycle.verify_fienta_publisher_claim",
             new_callable=AsyncMock,
             return_value=VerificationResult(
-                CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN, CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT
+                CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+                CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
             ),
         ):
-            claim, created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+            claim, created = await create_claim(
+                mock_db, AsyncMock(), organizer, event_id=10
+            )
 
         assert claim.kind == CLAIM_KIND_PUBLISHER
         assert created is True
 
     @pytest.mark.asyncio
-    async def test_fienta_publisher_claim_auto_grants(self, mock_db, make_organizer, make_event):
+    async def test_fienta_publisher_claim_auto_grants(
+        self, mock_db, make_organizer, make_event
+    ):
         es = fake_event_source(publisher_id=99)
         mock_db.scalar = AsyncMock(side_effect=[0, es, None, None])
         mock_db.get.return_value = make_event()
@@ -289,10 +308,13 @@ class TestCreateClaim:
             "app.claims.lifecycle.verify_fienta_publisher_claim",
             new_callable=AsyncMock,
             return_value=VerificationResult(
-                CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN, CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT
+                CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+                CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
             ),
         ):
-            claim, created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+            claim, created = await create_claim(
+                mock_db, AsyncMock(), organizer, event_id=10
+            )
 
         assert claim.kind == CLAIM_KIND_PUBLISHER
         assert claim.publisher_id == 99
@@ -311,7 +333,9 @@ class TestCreateClaim:
         Claim row rather than only living in the transient VerificationResult."""
         es = fake_event_source(publisher_id=99, source_slug=SOURCE_SLUG_KUMU)
         institutional_publisher = MagicMock(id=99)
-        mock_db.scalar = AsyncMock(side_effect=[0, es, institutional_publisher, None, None])
+        mock_db.scalar = AsyncMock(
+            side_effect=[0, es, institutional_publisher, None, None]
+        )
         mock_db.get.return_value = make_event()
         organizer = make_organizer(organizer_id=5)
 
@@ -324,7 +348,9 @@ class TestCreateClaim:
                 domain=KUMU_VERIFICATION_DOMAIN,
             ),
         ):
-            claim, _created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+            claim, _created = await create_claim(
+                mock_db, AsyncMock(), organizer, event_id=10
+            )
 
         assert claim.verification_domain == KUMU_VERIFICATION_DOMAIN
 
@@ -348,7 +374,11 @@ class TestCreateClaim:
             side_effect=httpx.HTTPError("boom"),
         ):
             claim, created = await create_claim(
-                mock_db, AsyncMock(), organizer, event_id=10, justification="I run this series."
+                mock_db,
+                AsyncMock(),
+                organizer,
+                event_id=10,
+                justification="I run this series.",
             )
 
         assert claim.kind == CLAIM_KIND_SERIES
@@ -373,7 +403,9 @@ class TestCreateClaim:
             side_effect=httpx.HTTPError("boom"),
         ):
             with pytest.raises(ClaimError) as exc:
-                await create_claim(mock_db, AsyncMock(), organizer, event_id=10, justification="   ")
+                await create_claim(
+                    mock_db, AsyncMock(), organizer, event_id=10, justification="   "
+                )
 
         assert exc.value.status_code == 422
         assert exc.value.code == CLAIM_ERROR_CODE_JUSTIFICATION_REQUIRED
@@ -398,14 +430,20 @@ class TestCreateClaim:
             side_effect=httpx.HTTPError("boom"),
         ):
             claim, _created = await create_claim(
-                mock_db, AsyncMock(), organizer, event_id=10, justification="justification"
+                mock_db,
+                AsyncMock(),
+                organizer,
+                event_id=10,
+                justification="justification",
             )
 
         assert claim.status == CLAIM_STATUS_PENDING
         mock_db.scalars.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_auto_grant_sends_claim_granted_email(self, mock_db, make_organizer, make_event):
+    async def test_auto_grant_sends_claim_granted_email(
+        self, mock_db, make_organizer, make_event
+    ):
         """#421: create_claim's inline auto-grant path notifies the claimant
         immediately — no admin note, so the email falls back to its default
         copy (empty string in, fallback_note used)."""
@@ -506,7 +544,9 @@ class TestCreateClaim:
                 new_callable=AsyncMock,
                 return_value=publisher,
             ),
-            patch("app.claims.lifecycle.http_get_stored_url", new_callable=AsyncMock) as lifecycle_http_get,
+            patch(
+                "app.claims.lifecycle.http_get_stored_url", new_callable=AsyncMock
+            ) as lifecycle_http_get,
             patch(
                 "app.claims.verification.resolve_promoter_contact",
                 new_callable=AsyncMock,
@@ -518,7 +558,9 @@ class TestCreateClaim:
                 return_value=True,
             ),
         ):
-            claim, _created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+            claim, _created = await create_claim(
+                mock_db, AsyncMock(), organizer, event_id=10
+            )
 
         assert target_http_get.await_count == 1
         lifecycle_http_get.assert_not_awaited()
@@ -528,7 +570,9 @@ class TestCreateClaim:
         assert claim.status == CLAIM_STATUS_APPROVED
 
     @pytest.mark.asyncio
-    async def test_pending_admin_review_sends_no_email(self, mock_db, make_organizer, make_event):
+    async def test_pending_admin_review_sends_no_email(
+        self, mock_db, make_organizer, make_event
+    ):
         """A claim that stays pending (routed to admin review) must not send
         the granted email — only an actual grant does."""
         es = fake_event_source(publisher_id=None, source_slug=SOURCE_SLUG_PILETILEVI)
@@ -547,7 +591,11 @@ class TestCreateClaim:
             ) as send_mock,
         ):
             await create_claim(
-                mock_db, AsyncMock(), organizer, event_id=10, justification="justification"
+                mock_db,
+                AsyncMock(),
+                organizer,
+                event_id=10,
+                justification="justification",
             )
 
         send_mock.assert_not_awaited()
@@ -642,7 +690,9 @@ class TestCancelClaim:
         assert exc.value.status_code == 409
 
     @pytest.mark.asyncio
-    async def test_cancel_sends_self_cancelled_email(self, mock_db, make_organizer, make_event):
+    async def test_cancel_sends_self_cancelled_email(
+        self, mock_db, make_organizer, make_event
+    ):
         """#421: a self-cancel notifies the organizer, using the resolved
         representative event's title when one can be resolved."""
         claim = _fake_claim(status=CLAIM_STATUS_PENDING)
@@ -658,12 +708,15 @@ class TestCancelClaim:
                 return_value=event,
             ),
             patch(
-                "app.claims.lifecycle.send_claim_self_cancelled_email", new_callable=AsyncMock
+                "app.claims.lifecycle.send_claim_self_cancelled_email",
+                new_callable=AsyncMock,
             ) as send_mock,
         ):
             await cancel_claim(mock_db, organizer, claim_id=1)
 
-        send_mock.assert_awaited_once_with(organizer.email, "Jazz Night", organizer.locale)
+        send_mock.assert_awaited_once_with(
+            organizer.email, "Jazz Night", organizer.locale
+        )
 
 
 class TestContestedClaims:
@@ -687,10 +740,13 @@ class TestContestedClaims:
             "app.claims.lifecycle.verify_institutional_publisher_claim",
             new_callable=AsyncMock,
             return_value=VerificationResult(
-                CLAIM_VERIFICATION_MECHANISM_DNS_TXT, CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW
+                CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
+                CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
             ),
         ):
-            claim, created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+            claim, created = await create_claim(
+                mock_db, AsyncMock(), organizer, event_id=10
+            )
 
         assert claim.status == CLAIM_STATUS_PENDING
         assert claim.proof_token
@@ -734,7 +790,8 @@ class TestContestedClaims:
             "app.claims.lifecycle.verify_fienta_publisher_claim",
             new_callable=AsyncMock,
             return_value=VerificationResult(
-                CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN, CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT
+                CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+                CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
             ),
         ):
             with pytest.raises(ClaimError) as exc:
@@ -785,7 +842,9 @@ class TestContestedClaims:
                 "app.claims.lifecycle.send_claim_declined_email", new_callable=AsyncMock
             ) as decline_mock,
         ):
-            claim, _created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+            claim, _created = await create_claim(
+                mock_db, AsyncMock(), organizer, event_id=10
+            )
 
         assert claim.status == CLAIM_STATUS_APPROVED
         assert loser.status == CLAIM_STATUS_REVOKED
@@ -813,8 +872,12 @@ class TestContestedClaims:
         org_a = make_organizer(organizer_id=6)
         org_b = make_organizer(organizer_id=7)
         losers = [
-            _fake_claim(id=2, organizer_id=6, status=CLAIM_STATUS_PENDING, organizer=org_a),
-            _fake_claim(id=3, organizer_id=7, status=CLAIM_STATUS_PENDING, organizer=org_b),
+            _fake_claim(
+                id=2, organizer_id=6, status=CLAIM_STATUS_PENDING, organizer=org_a
+            ),
+            _fake_claim(
+                id=3, organizer_id=7, status=CLAIM_STATUS_PENDING, organizer=org_b
+            ),
         ]
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=losers))
         event = make_event()
@@ -865,7 +928,9 @@ class TestContestedClaims:
                 "app.claims.lifecycle.send_claim_declined_email", new_callable=AsyncMock
             ) as decline_mock,
         ):
-            claim, _created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+            claim, _created = await create_claim(
+                mock_db, AsyncMock(), organizer, event_id=10
+            )
 
         assert claim.status == CLAIM_STATUS_APPROVED
         decline_mock.assert_not_awaited()
@@ -879,12 +944,16 @@ class TestContestedClaims:
         no new row is inserted, instead of a confusing duplicate with its own
         proof token that would later auto-decline itself on grant."""
         es = fake_event_source(publisher_id=99)
-        existing = _fake_claim(id=7, organizer_id=5, publisher_id=99, status=CLAIM_STATUS_PENDING)
+        existing = _fake_claim(
+            id=7, organizer_id=5, publisher_id=99, status=CLAIM_STATUS_PENDING
+        )
         mock_db.scalar = AsyncMock(side_effect=[0, es, None, existing])
         mock_db.get.return_value = make_event()
         organizer = make_organizer(organizer_id=5)
 
-        claim, created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+        claim, created = await create_claim(
+            mock_db, AsyncMock(), organizer, event_id=10
+        )
 
         assert claim is existing
         assert created is False
@@ -907,10 +976,13 @@ class TestContestedClaims:
             "app.claims.lifecycle.verify_institutional_publisher_claim",
             new_callable=AsyncMock,
             return_value=VerificationResult(
-                CLAIM_VERIFICATION_MECHANISM_DNS_TXT, CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW
+                CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
+                CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
             ),
         ):
-            claim, created = await create_claim(mock_db, AsyncMock(), organizer, event_id=10)
+            claim, created = await create_claim(
+                mock_db, AsyncMock(), organizer, event_id=10
+            )
 
         assert claim.status == CLAIM_STATUS_PENDING
         assert created is True
@@ -949,7 +1021,8 @@ class TestRecheckClaim:
             "app.claims.lifecycle.verify_fienta_publisher_claim",
             new_callable=AsyncMock,
             return_value=VerificationResult(
-                CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN, CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW
+                CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+                CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
             ),
         ):
             result = await recheck_claim(mock_db, AsyncMock(), organizer, claim_id=1)
@@ -1028,9 +1101,7 @@ class TestClaimStatusFromClaim:
         event = make_event()
         event.submitted_by_organizer_id = 7
         assert (
-            claim_status_from_claim(
-                _fake_claim(status=CLAIM_STATUS_APPROVED), event
-            )
+            claim_status_from_claim(_fake_claim(status=CLAIM_STATUS_APPROVED), event)
             == CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE
         )
 
@@ -1045,7 +1116,9 @@ class TestResolveClaimForEvent:
     @pytest.mark.asyncio
     async def test_returns_active_claim_for_resolved_target(self, mock_db, make_event):
         claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
-        mock_db.scalar = AsyncMock(side_effect=[fake_event_source(publisher_id=99), claim])
+        mock_db.scalar = AsyncMock(
+            side_effect=[fake_event_source(publisher_id=99), claim]
+        )
 
         assert await resolve_claim_for_event(mock_db, make_event()) is claim
 
@@ -1056,10 +1129,14 @@ class TestOwnClaimForEvent:
     claimant's pending claim."""
 
     @pytest.mark.asyncio
-    async def test_no_event_source_returns_none(self, mock_db, make_event, make_organizer):
+    async def test_no_event_source_returns_none(
+        self, mock_db, make_event, make_organizer
+    ):
         mock_db.scalar = AsyncMock(return_value=None)
 
-        result = await own_claim_for_event(mock_db, make_organizer(organizer_id=5), make_event())
+        result = await own_claim_for_event(
+            mock_db, make_organizer(organizer_id=5), make_event()
+        )
 
         assert result is None
 
@@ -1069,17 +1146,23 @@ class TestOwnClaimForEvent:
         es = fake_event_source(publisher_id=99)
         mock_db.scalar = AsyncMock(side_effect=[es, None])
 
-        result = await own_claim_for_event(mock_db, make_organizer(organizer_id=6), make_event())
+        result = await own_claim_for_event(
+            mock_db, make_organizer(organizer_id=6), make_event()
+        )
 
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_own_pending_claim_returned(self, mock_db, make_event, make_organizer):
+    async def test_own_pending_claim_returned(
+        self, mock_db, make_event, make_organizer
+    ):
         es = fake_event_source(publisher_id=99)
         claim = _fake_claim(organizer_id=5, status=CLAIM_STATUS_PENDING)
         mock_db.scalar = AsyncMock(side_effect=[es, claim])
 
-        result = await own_claim_for_event(mock_db, make_organizer(organizer_id=5), make_event())
+        result = await own_claim_for_event(
+            mock_db, make_organizer(organizer_id=5), make_event()
+        )
 
         assert result is claim
 
@@ -1107,13 +1190,20 @@ class TestClaimingOrganizerName:
 
     @pytest.mark.asyncio
     async def test_pending_claim_returns_none(self, make_organizer):
-        claim = _fake_claim(status=CLAIM_STATUS_PENDING, organizer=make_organizer(name="Tallinn Jazz Club"))
+        claim = _fake_claim(
+            status=CLAIM_STATUS_PENDING,
+            organizer=make_organizer(name="Tallinn Jazz Club"),
+        )
 
         assert await claiming_organizer_name(claim) is None
 
     @pytest.mark.asyncio
-    async def test_approved_claim_with_no_organizer_name_returns_none(self, make_organizer):
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED, organizer=make_organizer(organizer_id=5))
+    async def test_approved_claim_with_no_organizer_name_returns_none(
+        self, make_organizer
+    ):
+        claim = _fake_claim(
+            status=CLAIM_STATUS_APPROVED, organizer=make_organizer(organizer_id=5)
+        )
 
         assert await claiming_organizer_name(claim) is None
 
@@ -1131,11 +1221,15 @@ class TestExpireStaleClaims:
     @pytest.mark.asyncio
     async def test_returns_expired_count(self, mock_db):
         expired_claims = [
-            MagicMock(id=i, organizer_id=100 + i, kind=CLAIM_KIND_SERIES, publisher_id=None)
+            MagicMock(
+                id=i, organizer_id=100 + i, kind=CLAIM_KIND_SERIES, publisher_id=None
+            )
             for i in (1, 2, 3)
         ]
         execute_result = MagicMock()
-        execute_result.scalars.return_value = MagicMock(all=MagicMock(return_value=expired_claims))
+        execute_result.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=expired_claims)
+        )
         mock_db.execute.return_value = execute_result
         # _send_claim_expiry_emails' organizer bulk-load — no matching
         # organizers, so it sends nothing (each row's send is a no-op skip).
@@ -1157,11 +1251,15 @@ class TestExpireStaleClaims:
             id=1, organizer_id=5, kind=CLAIM_KIND_SERIES, publisher_id=None
         )
         execute_result = MagicMock()
-        execute_result.scalars.return_value = MagicMock(all=MagicMock(return_value=[claim]))
+        execute_result.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=[claim])
+        )
         mock_db.execute.return_value = execute_result
 
         organizer = make_organizer(organizer_id=5)
-        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[organizer]))
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=[organizer])
+        )
 
         with patch(
             "app.claims.lifecycle.send_claim_expired_email", new_callable=AsyncMock
@@ -1223,13 +1321,19 @@ class TestExpireStaleClaims:
         assert days_by_organizer[organizer_6.email] == CLAIM_ADMIN_REVIEW_EXPIRY_DAYS
 
     @pytest.mark.asyncio
-    async def test_publisher_kind_expiry_resolves_event_title(self, mock_db, make_organizer, make_event):
+    async def test_publisher_kind_expiry_resolves_event_title(
+        self, mock_db, make_organizer, make_event
+    ):
         """A Publisher-kind expired claim's email gets a real event title,
         bulk-resolved via EventSource/Event (mirrors admin_list_claims'
         publisher-event bulk-load) rather than a per-row lookup."""
-        claim = MagicMock(id=1, organizer_id=5, kind=CLAIM_KIND_PUBLISHER, publisher_id=99)
+        claim = MagicMock(
+            id=1, organizer_id=5, kind=CLAIM_KIND_PUBLISHER, publisher_id=99
+        )
         execute_result = MagicMock()
-        execute_result.scalars.return_value = MagicMock(all=MagicMock(return_value=[claim]))
+        execute_result.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=[claim])
+        )
         # 2nd execute = bulk_resolve_publisher_events' DISTINCT ON rows.
         mock_db.execute = AsyncMock(
             side_effect=[
