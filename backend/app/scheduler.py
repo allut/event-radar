@@ -9,14 +9,18 @@ from app.cleanup import cleanup_stale_data
 from app.config import settings
 from app.constants.core import APP_ENV_DEVELOPMENT, MS_PER_SECOND, TALLINN_TZ_NAME
 from app.constants.jobs import (
+    BACKFILL_PUBLISHER_IDS_MINUTE,
+    CLASSIFY_PENDING_MINUTE,
     CLEANUP_HOUR,
     CLEANUP_MINUTE,
+    DEDUP_PASS_MINUTE,
     DIGEST_SEND_HOUR,
     DIGEST_SEND_MINUTE,
     EXPIRE_STALE_CLAIMS_HOUR,
     EXPIRE_STALE_CLAIMS_MINUTE,
     FEED_BUILD_HOUR,
     FEED_BUILD_MINUTE,
+    GEOCODE_PENDING_MINUTE,
     INGEST_INTERVAL_HOURS,
     JOB_ID_BACKFILL_PUBLISHER_IDS,
     JOB_ID_BUILD_DAILY_FEEDS,
@@ -35,9 +39,10 @@ from app.constants.jobs import (
     JOB_LABEL_DEDUP_PASS,
     JOB_LABEL_HOURLY_INGEST,
     JOB_LABEL_ORGANIZER_SYNC,
-    LLM_PASS_INTERVAL_HOURS,
+    LLM_PASS_HOURS,
     ORGANIZER_SYNC_HOUR,
     ORGANIZER_SYNC_MINUTE,
+    PUBLISH_PENDING_MINUTE,
     REFETCH_HOUR,
     REFETCH_MINUTE,
     SCHEDULER_DAY_OF_WEEK_SUNDAY,
@@ -197,46 +202,52 @@ def _register_scheduled_jobs(scheduler: AsyncIOScheduler) -> None:
         replace_existing=True,
     )
 
-    # Every LLM_PASS_INTERVAL_HOURS: dedup pass + classify pending
+    # At LLM_PASS_HOURS, a few minutes apart: dedup, classify, publish, geocode,
+    # publisher backfill. Cron, not interval, so a restart can't move them (#724).
     scheduler.add_job(
         _run_dedup_pass,
-        trigger="interval",
-        hours=LLM_PASS_INTERVAL_HOURS,
+        trigger="cron",
+        hour=LLM_PASS_HOURS,
+        minute=DEDUP_PASS_MINUTE,
         id=JOB_ID_DEDUP_PASS,
         replace_existing=True,
     )
     scheduler.add_job(
         _run_classify_pending,
-        trigger="interval",
-        hours=LLM_PASS_INTERVAL_HOURS,
+        trigger="cron",
+        hour=LLM_PASS_HOURS,
+        minute=CLASSIFY_PENDING_MINUTE,
         id=JOB_ID_CLASSIFY_PENDING,
         replace_existing=True,
     )
     scheduler.add_job(
         _run_publish_pending,
-        trigger="interval",
-        hours=LLM_PASS_INTERVAL_HOURS,
+        trigger="cron",
+        hour=LLM_PASS_HOURS,
+        minute=PUBLISH_PENDING_MINUTE,
         id=JOB_ID_PUBLISH_PENDING,
         replace_existing=True,
     )
     scheduler.add_job(
         _run_geocode_pending,
-        trigger="interval",
-        hours=LLM_PASS_INTERVAL_HOURS,
+        trigger="cron",
+        hour=LLM_PASS_HOURS,
+        minute=GEOCODE_PENDING_MINUTE,
         id=JOB_ID_GEOCODE_PENDING,
         replace_existing=True,
     )
     scheduler.add_job(
         _run_backfill_publisher_ids,
-        trigger="interval",
-        hours=LLM_PASS_INTERVAL_HOURS,
+        trigger="cron",
+        hour=LLM_PASS_HOURS,
+        minute=BACKFILL_PUBLISHER_IDS_MINUTE,
         id=JOB_ID_BACKFILL_PUBLISHER_IDS,
         replace_existing=True,
     )
     # Daily at REFETCH_HOUR: re-fetch every future event's detail page and reconcile
     # venue/address/coords/price against the source (after hourly ingest, before
     # the feed build). A coord NULLed here on an address change is repaired
-    # by the next geocode_pending interval pass — coords aren't a publish gate.
+    # by the next geocode_pending pass — coords aren't a publish gate.
     scheduler.add_job(
         _run_refetch_details,
         trigger="cron",

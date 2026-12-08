@@ -145,3 +145,31 @@ def test_weekly_jobs_fire_once_on_dst_change_days():
             fires = _fires_on_day(cron_jobs[job_id], day)
             assert len(fires) == 1, (job_id, day, fires)
             assert fires[0].astimezone(TALLINN_TZ).hour == hour
+
+
+# The five 6-hour jobs, in the order they start within each window (#724).
+_SIX_HOUR_JOB_IDS = (
+    "dedup_pass",
+    "classify_pending",
+    "publish_pending",
+    "geocode_pending",
+    "backfill_publisher_ids",
+)
+_ORDINARY_DAY = (2026, 12, 8)
+
+
+def test_six_hour_jobs_fire_at_fixed_tallinn_hours_in_order():
+    cron_jobs = _cron_jobs()
+    first_fires = []
+    for job_id in _SIX_HOUR_JOB_IDS:
+        assert job_id in cron_jobs, f"{job_id} is not a cron job"
+        local = [
+            f.astimezone(TALLINN_TZ)
+            for f in _fires_on_day(cron_jobs[job_id], _ORDINARY_DAY)
+        ]
+        assert [f.hour for f in local] == [1, 7, 13, 19], job_id
+        assert len({f.minute for f in local}) == 1, job_id
+        first_fires.append(local[0])
+    # Staggered: no two start together, and they start in pipeline order.
+    assert first_fires == sorted(first_fires)
+    assert len(set(first_fires)) == len(first_fires)
