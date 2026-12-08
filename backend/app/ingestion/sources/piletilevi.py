@@ -3,7 +3,7 @@
 import logging
 import re
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from bs4 import BeautifulSoup, NavigableString, Tag
@@ -276,23 +276,42 @@ def piletilevi_localized_text(soup: BeautifulSoup) -> tuple[str | None, str | No
     return title, localized_description(soup, PILETILEVI_DETAIL_DESC_SELECTOR)
 
 
-def _card_in_area(card: dict[str, Any]) -> bool:
-    """Whether a card's event takes place in the Tallinn area.
+# Why area_miss placed an event outside the Tallinn area.
+AreaMiss = Literal["coords_outside", "address_not_tallinn", "venue_not_tallinn"]
+
+
+def area_miss(
+    address: str | None, lat: float | None, lng: float | None, venue: str | None
+) -> AreaMiss | None:
+    """Why an event isn't in the Tallinn area, or None when it is.
 
     The detail page decides: an address naming Tallinn, else its coordinates,
     so a suburb inside TALLINN_REGION_BBOX stays in. The venue text is read only
     when the detail page gave neither. An event placed by none of them is out,
     so a dead selector can't let every card through (#720).
     """
-    address = card.get("venue_address")
     if address and _PILETILEVI_TALLINN_RE.search(address):
-        return True
-    lat, lng = card.get("lat"), card.get("lng")
+        return None
     if lat is not None and lng is not None:
-        return coords_in_tallinn(lat, lng)
+        return None if coords_in_tallinn(lat, lng) else "coords_outside"
     if address:
-        return False
-    return bool(_PILETILEVI_TALLINN_RE.search(card.get("venue") or ""))
+        return "address_not_tallinn"
+    if _PILETILEVI_TALLINN_RE.search(venue or ""):
+        return None
+    return "venue_not_tallinn"
+
+
+def _card_in_area(card: dict[str, Any]) -> bool:
+    """Whether a card's event takes place in the Tallinn area (see area_miss)."""
+    return (
+        area_miss(
+            card.get("venue_address"),
+            card.get("lat"),
+            card.get("lng"),
+            card.get("venue"),
+        )
+        is None
+    )
 
 
 class PiletileviAdapter(HtmlListingAdapter):
