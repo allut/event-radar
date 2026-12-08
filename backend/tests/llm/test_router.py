@@ -66,7 +66,6 @@ class TestLlmJsonProviderFallback:
             mock_settings.GROQ_API_KEY = "gsk_test"
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = ""
             mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-            mock_settings.MISTRAL_API_KEY = ""
 
             mock_client = AsyncMock()
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -107,7 +106,6 @@ class TestLlmJsonProviderFallback:
             mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = (
                 "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
             )
-            mock_settings.MISTRAL_API_KEY = ""
 
             mock_client = AsyncMock()
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -123,39 +121,34 @@ class TestLlmJsonProviderFallback:
 
     async def test_cloudflare_skipped_when_base_url_empty(self, mock_db):
         # Key set but base URL empty — provider is skipped entirely (never posted to),
-        # chain advances straight to Mistral.
-        mistral_resp = _make_openai_response({
-            "categories": ["music"],
-            "vibes": ["indie"],
-        })
+        # so a rate-limited Groq leaves no provider to fall back to.
+        groq_resp = MagicMock(status_code=http.HTTPStatus.TOO_MANY_REQUESTS)
 
         with (
             patch("app.llm.router.settings") as mock_settings,
             patch("httpx.AsyncClient") as mock_client_cls,
         ):
-            mock_settings.GROQ_API_KEY = ""
+            mock_settings.GROQ_API_KEY = "gsk_test"
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = "cfut_test"
             mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-            mock_settings.MISTRAL_API_KEY = "msk_test"
 
             mock_client = AsyncMock()
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
             mock_client.__aexit__ = AsyncMock(return_value=None)
-            mock_client.post = AsyncMock(return_value=mistral_resp)
+            mock_client.post = AsyncMock(return_value=groq_resp)
             mock_client_cls.return_value = mock_client
 
-            result, model_label = await llm_json("classify", "test prompt", mock_db)
+            with pytest.raises(LLMError):
+                await llm_json("classify", "test prompt", mock_db)
 
-        assert result == {"categories": ["music"], "vibes": ["indie"]}
-        assert model_label.startswith("mistral/")
         assert mock_client.post.call_count == 1
+        assert "api.groq.com" in mock_client.post.call_args.args[0]
 
     async def test_raises_llm_error_when_no_providers(self, mock_db):
         with patch("app.llm.router.settings") as mock_settings:
             mock_settings.GROQ_API_KEY = ""
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = ""
             mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-            mock_settings.MISTRAL_API_KEY = ""
 
             with pytest.raises(LLMError):
                 await llm_json("dedup", "test prompt", mock_db)
@@ -170,7 +163,6 @@ class TestLlmJsonProviderFallback:
             mock_settings.GROQ_API_KEY = "gsk_test"
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = ""
             mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-            mock_settings.MISTRAL_API_KEY = ""
 
             mock_client = AsyncMock()
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -200,7 +192,6 @@ class TestLlmJsonProviderFallback:
             mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = (
                 "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
             )
-            mock_settings.MISTRAL_API_KEY = ""
 
             mock_client = AsyncMock()
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -225,7 +216,7 @@ class TestLlmJsonProviderFallback:
         }
         empty_content_resp.raise_for_status = MagicMock()
 
-        mistral_resp = _make_openai_response({
+        cloudflare_resp = _make_openai_response({
             "categories": ["music"],
             "vibes": ["indie"],
         })
@@ -236,18 +227,17 @@ class TestLlmJsonProviderFallback:
             call_count["n"] += 1
             if call_count["n"] == 1:
                 return empty_content_resp
-            return mistral_resp
+            return cloudflare_resp
 
         with (
             patch("app.llm.router.settings") as mock_settings,
             patch("httpx.AsyncClient") as mock_client_cls,
         ):
-            mock_settings.GROQ_API_KEY = ""
+            mock_settings.GROQ_API_KEY = "gsk_test"
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = "cfut_test"
             mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = (
                 "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1"
             )
-            mock_settings.MISTRAL_API_KEY = "msk_test"
 
             mock_client = AsyncMock()
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -258,7 +248,7 @@ class TestLlmJsonProviderFallback:
             result, model_label = await llm_json("classify", "test prompt", mock_db)
 
         assert result == {"categories": ["music"], "vibes": ["indie"]}
-        assert model_label.startswith("mistral/")
+        assert model_label.startswith("cloudflare/")
         assert call_count["n"] == 2
 
     async def test_raises_llm_error_when_all_providers_fail(self, mock_db):
@@ -271,7 +261,6 @@ class TestLlmJsonProviderFallback:
             mock_settings.GROQ_API_KEY = "gsk_test"
             mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = ""
             mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-            mock_settings.MISTRAL_API_KEY = ""
 
             mock_client = AsyncMock()
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -305,7 +294,6 @@ async def _call_groq_only(mock_db, resp: MagicMock):
         mock_settings.GROQ_API_KEY = "gsk_test"
         mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = ""
         mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-        mock_settings.MISTRAL_API_KEY = ""
         mock_client = AsyncMock()
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=None)
@@ -381,55 +369,3 @@ class TestLlmJsonTolerantParsing:
             with pytest.raises(LLMError, match="JSON parse error"):
                 await _call_groq_only(mock_db, _raw_response("not json", "stop"))
         assert caplog.text.count("not json") == 1
-
-
-class TestLlmJsonProviderPacing:
-    @pytest.fixture(autouse=True)
-    def _cache_miss(self, mock_db):
-        mock_db.scalar.return_value = None
-
-    async def test_mistral_fallback_is_paced_and_groq_is_not(self, mock_db):
-        ok = _make_openai_response({"same": True})
-        limiter = MagicMock()
-        limiter.acquire = AsyncMock()
-
-        with (
-            patch("app.llm.router.settings") as mock_settings,
-            patch("httpx.AsyncClient") as mock_client_cls,
-            patch("app.llm.router._provider_limiters", {"mistral": limiter}),
-        ):
-            mock_settings.GROQ_API_KEY = "gsk_test"
-            mock_settings.CLOUDFLARE_WORKERS_AI_API_KEY = ""
-            mock_settings.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-            mock_settings.MISTRAL_API_KEY = "mk_test"
-
-            rate_limited = MagicMock(status_code=http.HTTPStatus.TOO_MANY_REQUESTS)
-            mock_client = AsyncMock()
-            mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-            mock_client.__aexit__ = AsyncMock(return_value=None)
-            mock_client.post = AsyncMock(side_effect=[rate_limited, ok])
-            mock_client_cls.return_value = mock_client
-
-            _, label = await llm_json("dedup", "prompt", mock_db)
-
-        assert label.startswith("mistral/")
-        limiter.acquire.assert_awaited_once()
-
-    def test_provider_without_interval_gets_no_limiter(self):
-        from app.llm.router import _provider_limiter
-
-        assert _provider_limiter({"name": "groq"}) is None
-
-
-def test_mistral_pacing_fits_the_tier_token_limit():
-    """One worst-case classify call per interval must stay under the tokens/min tier limit."""
-    from app.constants.llm import (
-        LLM_CLASSIFY_CALL_MAX_TOKENS,
-        LLM_MISTRAL_MIN_INTERVAL_SECONDS,
-        LLM_MISTRAL_TOKENS_PER_MINUTE,
-    )
-
-    calls_per_minute = 60 / LLM_MISTRAL_MIN_INTERVAL_SECONDS
-    assert (
-        calls_per_minute * LLM_CLASSIFY_CALL_MAX_TOKENS <= LLM_MISTRAL_TOKENS_PER_MINUTE
-    )

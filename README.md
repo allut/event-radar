@@ -31,7 +31,7 @@ The backend is one FastAPI process with an embedded APScheduler, so there is no 
 | Backend | Python 3.12, FastAPI, SQLAlchemy (async), Alembic, APScheduler, Pydantic Settings |
 | Frontend | Vite, React, TypeScript, TanStack Query, React Router, CSS Modules, Tiptap |
 | Database | Neon Postgres (asyncpg) |
-| LLM | Groq, Cloudflare Workers AI, Mistral |
+| LLM | Groq, Cloudflare Workers AI |
 | Email | Resend |
 | Payments | Stripe |
 | Images | Cloudinary |

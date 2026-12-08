@@ -39,17 +39,6 @@ LLM_LOG_CONTENT_EXCERPT_CHARS = 120
 LLM_PROBE_LIMIT_HEADER_MARKERS: tuple[str, ...] = ("ratelimit", "retry-after")
 LLM_PROBE_REASONING_FIELDS: tuple[str, ...] = ("reasoning_content", "reasoning")
 LLM_PROBE_BODY_EXCERPT_CHARS = 300
-# Min gap between Mistral fallback calls: the 5-wide fan-out lands all its
-# fallbacks at once, and Mistral answered 429 to every one last week (#636).
-# The tier allows 20k tokens/min and 1 req/s; a classify call costs ~2.2k tokens
-# (max 2.5k, llm_calls 14d, #638), so 8s keeps it under ~19k tokens/min.
-LLM_MISTRAL_MIN_INTERVAL_SECONDS = 8.0
-LLM_MISTRAL_TOKENS_PER_MINUTE = (
-    20_000  # account tier limit, read from the console 2026-10-25
-)
-LLM_CLASSIFY_CALL_MAX_TOKENS = (
-    2_500  # worst prompt+completion seen in llm_calls (14d, #638)
-)
 LLM_BATCH_FANOUT_CONCURRENCY = (
     5  # bounded in-flight LLM calls for classify/dedup/venue-extract batches
 )
@@ -152,13 +141,6 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         # answer and count against max_tokens, so it gets a larger cap and lower effort.
         "max_tokens": LLM_REASONING_MAX_TOKENS,
         "params": {"reasoning_effort": "low"},
-    },
-    {
-        "name": "mistral",
-        "base_url": "https://api.mistral.ai/v1",
-        "model": "mistral-small-latest",
-        "key_attr": "MISTRAL_API_KEY",
-        "min_interval_seconds": LLM_MISTRAL_MIN_INTERVAL_SECONDS,
     },
 ]
 

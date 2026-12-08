@@ -36,7 +36,6 @@ def groq_only():
         s.GROQ_API_KEY = "gsk_test"
         s.CLOUDFLARE_WORKERS_AI_API_KEY = ""
         s.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-        s.MISTRAL_API_KEY = ""
         yield
 
 
