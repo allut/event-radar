@@ -162,6 +162,35 @@ async def test_ingest_all_enabled_records_per_source_error(mock_db, monkeypatch)
 
 
 @pytest.mark.asyncio
+async def test_a_failing_source_logs_an_alertable_event(mock_db, monkeypatch, caplog):
+    """The #674 outage (fixed in #675): one source failed every hourly run for
+    two days while the job reported ok. The failure must log a tagged event
+    the Axiom "Scheduled job failed" monitor matches. The literal is that
+    monitor's query value."""
+    src = _make_source(slug="piletilevi")
+    scalars_result = MagicMock()
+    scalars_result.all.return_value = [src]
+    mock_db.scalars.return_value = scalars_result
+    mock_db.scalar.return_value = src
+
+    adapter = MagicMock()
+    adapter.run = AsyncMock(side_effect=RuntimeError("boom"))
+    monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
+    monkeypatch.setattr(
+        jobs, "ADAPTER_REGISTRY", {"piletilevi": MagicMock(return_value=adapter)}
+    )
+
+    with caplog.at_level("ERROR", logger="app.ingestion.jobs"):
+        await jobs.ingest_all_enabled()
+
+    tagged = [
+        r for r in caplog.records if getattr(r, "event", None) == "ingest_source_failed"
+    ]
+    assert len(tagged) == 1
+    assert tagged[0].source == "piletilevi"
+
+
+@pytest.mark.asyncio
 async def test_ingest_all_enabled_runs_sources_concurrently_within_the_cap(
     mock_db, monkeypatch
 ):

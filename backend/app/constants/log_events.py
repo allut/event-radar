@@ -40,6 +40,11 @@ LOG_EVENT_SCHEMA_DRIFT = (
 # (carries `ceiling`), so only the soonest events were ranked.
 LOG_EVENT_EXPLORE_CEILING_OVERFLOW = "explore_ceiling_overflow"
 
+# One source's ingest failed (carries `source`, the slug). Hourly ingest catches
+# it and still reports job_run ok, so the "Scheduled job failed" monitor matches
+# this event too (#675).
+LOG_EVENT_INGEST_SOURCE_FAILED = "ingest_source_failed"
+
 # `status` field values for LOG_EVENT_JOB_RUN.
 LOG_STATUS_OK = "ok"
 LOG_STATUS_ERROR = "error"
