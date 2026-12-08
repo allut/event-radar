@@ -6,14 +6,14 @@ os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production-32chars")
 
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import event as sa_event
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from starlette.requests import Request
@@ -29,10 +29,12 @@ from app._generated.shared_constants import (
 from app.constants.core import TALLINN_TZ
 from app.constants.events import TALLINN_CENTER_LAT, TALLINN_CENTER_LNG
 from app.constants.ops import PG_SQLSTATE_DEADLOCK_DETECTED
+from app.constants.promotions import PROMOTION_STATUS_PAID
 from app.models.ingestion import Source
 from app.models.claims import Claim, Publisher
 from app.models.events import Event, EventSource
 from app.models.organizers import Organizer, Venue
+from app.models.promotions import Promotion
 
 
 DEV_DB_NAME = "eventradar"
@@ -438,7 +440,8 @@ EVENT_END = at_tallinn(2090, 2, 28, 22)
 
 
 class Factory:
-    """Flushed rows on the `db` session: organizers, venues, events, claims."""
+    """Flushed rows on the `db` session: organizers, venues, events, listings,
+    claims, Promotions."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.db = session
@@ -485,6 +488,68 @@ class Factory:
         await self.db.refresh(ev)  # series_key is trigger-maintained
         return ev
 
+    async def source(self, slug: str | None = None) -> Source:
+        """The Source with `slug`, created if missing; with no slug, a new one."""
+        if slug is not None:
+            found = await self.db.scalar(select(Source).where(Source.slug == slug))
+            if found is not None:
+                return found
+        else:
+            slug = f"factory-src-{next(_factory_counter)}-{os.getpid()}"
+        source = Source(slug=slug, kind="html", config={})
+        self.db.add(source)
+        await self.db.flush()
+        return source
+
+    async def listing(
+        self,
+        event: Event,
+        source: Source | str | None = None,
+        *,
+        publisher: Publisher | None = None,
+    ) -> EventSource:
+        """List `event` under a Source (a slug names one, created if missing)."""
+        if not isinstance(source, Source):
+            source = await self.source(source)
+        row = EventSource(
+            event_id=event.id,
+            source_id=source.id,
+            publisher_id=publisher.id if publisher else None,
+        )
+        self.db.add(row)
+        await self.db.flush()
+        return row
+
+    async def promotion(
+        self,
+        event: Event,
+        organizer: Organizer,
+        *,
+        start: date,
+        end: date,
+        status: str = PROMOTION_STATUS_PAID,
+        **kw: Any,
+    ) -> Promotion:
+        """A Promotion over the inclusive `start`..`end` window; `kw` sets any
+        other column (`net_price_cents`, `paid_at`, `is_complimentary`...)."""
+        fields: dict[str, Any] = dict(
+            event_id=event.id,
+            organizer_id=organizer.id,
+            status=status,
+            start_date=start,
+            end_date=end,
+            days=(end - start).days + 1,
+            net_price_cents=0,
+            vat_rate_percent=24,
+            advertiser_legal_name=f"{organizer.name} OÜ",
+            advertiser_registry_code="12345678",
+        )
+        fields.update(kw)
+        promotion = Promotion(**fields)
+        self.db.add(promotion)
+        await self.db.flush()
+        return promotion
+
     async def publisher_claim(
         self,
         event: Event,
@@ -494,15 +559,11 @@ class Factory:
         status: str = CLAIM_STATUS_APPROVED,
     ) -> Claim:
         n = next(_factory_counter)
-        source = Source(slug=f"factory-src-{n}-{os.getpid()}", kind="html", config={})
-        self.db.add(source)
-        await self.db.flush()
+        source = await self.source()
         pub = Publisher(source_id=source.id, external_id=str(n), name=f"Pub {n}")
         self.db.add(pub)
         await self.db.flush()
-        self.db.add(
-            EventSource(event_id=event.id, source_id=source.id, publisher_id=pub.id)
-        )
+        await self.listing(event, source, publisher=pub)
         claim = Claim(
             organizer_id=organizer.id,
             kind=CLAIM_KIND_PUBLISHER,

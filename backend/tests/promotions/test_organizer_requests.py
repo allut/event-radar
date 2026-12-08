@@ -324,60 +324,13 @@ async def test_list_statuses_newest_first_with_paused_reason(
     _, awaiting = await promo(20, 24)
     _, scheduled = await promo(20, 24, paid=True)
     live_ev = await own_event(make, promotion_restriction="none")
-    live_p = Promotion(
-        event_id=live_ev.id,
-        organizer_id=org.id,
-        status="paid",
-        start_date=d(1),
-        end_date=d(5),
-        days=5,
-        net_price_cents=2500,
-        vat_rate_percent=24,
-        advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678",
-        paid_at=NOW,
-    )
+    live_p = await promo_row(make, live_ev, org, "paid", 1, 5, paid_at=NOW)
     paused_ev = await own_event(make, status="draft")
-    paused_p = Promotion(
-        event_id=paused_ev.id,
-        organizer_id=org.id,
-        status="paid",
-        start_date=d(1),
-        end_date=d(5),
-        days=5,
-        net_price_cents=2500,
-        vat_rate_percent=24,
-        advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678",
-        paid_at=NOW,
+    paused_p = await promo_row(make, paused_ev, org, "paid", 1, 5, paid_at=NOW)
+    ended_p = await promo_row(
+        make, live_ev, org, "ended_early", 20, 24, end_reason="admin"
     )
-    ended_p = Promotion(
-        event_id=live_ev.id,
-        organizer_id=org.id,
-        status="ended_early",
-        start_date=d(20),
-        end_date=d(24),
-        days=5,
-        net_price_cents=2500,
-        vat_rate_percent=24,
-        advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678",
-        end_reason="admin",
-    )
-    void_p = Promotion(
-        event_id=live_ev.id,
-        organizer_id=org.id,
-        status="void",
-        start_date=d(26),
-        end_date=d(28),
-        days=3,
-        net_price_cents=1500,
-        vat_rate_percent=24,
-        advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678",
-    )
-    db.add_all([live_p, paused_p, ended_p, void_p])
-    await db.flush()
+    void_p = await promo_row(make, live_ev, org, "void", 26, 28, net_price_cents=1500)
     # The clock for the list is the router's: freeze it inside the live windows.
     monkeypatch.setattr(
         router_module, "now_tallinn", lambda: at_tallinn(2090, 1, 3, 12)
@@ -503,21 +456,13 @@ async def test_report_survives_lost_ownership_and_hides_from_others(
     assert (await oclient.get("/organizer/promotions")).json()["items"] == []
 
 
-def _promo(
-    ev_id: int, org_id: int, status: str, start: int, end: int, **kw: Any
+async def promo_row(
+    make, ev, org, status: str, start: int, end: int, **kw: Any
 ) -> Promotion:
-    return Promotion(
-        event_id=ev_id,
-        organizer_id=org_id,
-        status=status,
-        start_date=d(start),
-        end_date=d(end),
-        days=end - start + 1,
-        net_price_cents=2500,
-        vat_rate_percent=24,
-        advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678",
-        **kw,
+    """A 25 € Promotion row over January days `start`..`end` of 2090."""
+    kw.setdefault("net_price_cents", 2500)
+    return await make.promotion(
+        ev, org, status=status, start=d(start), end=d(end), **kw
     )
 
 
@@ -525,19 +470,20 @@ def _promo(
 async def test_list_card_checkout_holds_and_invoice_url(oclient, db, make) -> None:
     org = Who.organizer
     ev = await own_event(make)
-    open_hold = _promo(
-        ev.id, org.id, "unpaid", 20, 24, stripe_checkout_session_id="cs_open"
+    open_hold = await promo_row(
+        make, ev, org, "unpaid", 20, 24, stripe_checkout_session_id="cs_open"
     )
-    abandoned = _promo(
-        ev.id, org.id, "void", 26, 28, stripe_checkout_session_id="cs_gone"
+    abandoned = await promo_row(
+        make, ev, org, "void", 26, 28, stripe_checkout_session_id="cs_gone"
     )
-    manual_void = _promo(ev.id, org.id, "void", 5, 6)
-    manual_unpaid = _promo(
-        ev.id, org.id, "unpaid", 7, 9, billing_email="pay@acme.example"
+    manual_void = await promo_row(make, ev, org, "void", 5, 6)
+    manual_unpaid = await promo_row(
+        make, ev, org, "unpaid", 7, 9, billing_email="pay@acme.example"
     )
-    paid_card = _promo(
-        ev.id,
-        org.id,
+    paid_card = await promo_row(
+        make,
+        ev,
+        org,
         "paid",
         11,
         13,
@@ -545,16 +491,7 @@ async def test_list_card_checkout_holds_and_invoice_url(oclient, db, make) -> No
         stripe_checkout_session_id="cs_paid",
         invoice_url="https://invoice.stripe.com/i/x",
     )
-    paid_manual = _promo(ev.id, org.id, "paid", 15, 17, paid_at=NOW)
-    db.add_all([
-        open_hold,
-        abandoned,
-        manual_void,
-        manual_unpaid,
-        paid_card,
-        paid_manual,
-    ])
-    await db.flush()
+    paid_manual = await promo_row(make, ev, org, "paid", 15, 17, paid_at=NOW)
     items = (await oclient.get("/organizer/promotions")).json()["items"]
     by_id = {i["id"]: i for i in items if i["kind"] == "promotion"}
     assert abandoned.id not in by_id
@@ -575,11 +512,9 @@ async def test_list_items_carry_billing_email(oclient, db, make) -> None:
             json=req_body(ev.id, billing_email="bill@acme.example"),
         )
     ).json()["id"]
-    unpaid = _promo(
-        ev.id, Who.organizer.id, "unpaid", 20, 22, billing_email="pay@acme.example"
+    unpaid = await promo_row(
+        make, ev, Who.organizer, "unpaid", 20, 22, billing_email="pay@acme.example"
     )
-    db.add(unpaid)
-    await db.flush()
     items = (await oclient.get("/organizer/promotions")).json()["items"]
     by = {(i["kind"], i["id"]): i for i in items}
     assert by[("request", rid)]["billing_email"] == "bill@acme.example"
@@ -606,12 +541,9 @@ async def test_context_card_eligibility(oclient, make, monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_event_list_badge_for_open_card_checkout(oclient, db, make) -> None:
     ev = await own_event(make)
-    db.add(
-        _promo(
-            ev.id, Who.organizer.id, "unpaid", 20, 24, stripe_checkout_session_id="cs_b"
-        )
+    await promo_row(
+        make, ev, Who.organizer, "unpaid", 20, 24, stripe_checkout_session_id="cs_b"
     )
-    await db.flush()
     rows = {
         r["id"]: r["promotion"]
         for r in (await oclient.get("/organizer/events")).json()["events"]

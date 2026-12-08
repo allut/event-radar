@@ -32,7 +32,7 @@ from app._generated.shared_constants import (
 )
 from app.auth.dependencies import get_optional_user
 from app.config import settings
-from app.constants.promotions import PROMOTION_STATUS_PAID, PROMOTION_STATUS_UNPAID
+from app.constants.promotions import PROMOTION_STATUS_UNPAID
 from app.db import get_db
 from app.events.queries import facet_conditions
 from app.constants.ranking import SIGNAL_BOOKMARK, SIGNAL_DISLIKE, SIGNAL_LIKE
@@ -44,7 +44,7 @@ from app.promotions.fill import evaluate_gate, gate_closed_reason
 from app.rate_limit import limiter
 from app.routers import browse
 from tests.conftest import count_statements
-from tests.conftest import EVENT_END, EVENT_START
+from tests.conftest import EVENT_END, EVENT_START, Factory
 from tests.promotions.conftest import NOW, at_tallinn, d
 
 TOKEN = "zqx603"
@@ -96,24 +96,10 @@ async def classified(make, i: int = 0, *, org=None, **kw: Any):
 
 async def promote(db, event, org, **kw: Any) -> Promotion:
     fields: dict[str, Any] = dict(
-        event_id=event.id,
-        organizer_id=org.id,
-        status=PROMOTION_STATUS_PAID,
-        start_date=d(1),
-        end_date=d(5),
-        days=5,
-        net_price_cents=0,
-        vat_rate_percent=24,
-        is_complimentary=True,
-        complimentary_note="pilot",
-        advertiser_legal_name=f"{org.name} OÜ",
-        advertiser_registry_code="12345678",
+        start=d(1), end=d(5), is_complimentary=True, complimentary_note="pilot"
     )
     fields.update(kw)
-    p = Promotion(**fields)
-    db.add(p)
-    await db.flush()
-    return p
+    return await Factory(db).promotion(event, org, **fields)
 
 
 async def clear(db, event, restriction: str | None = "none") -> None:
@@ -382,7 +368,7 @@ class TestGateReasons:
     @pytest.mark.asyncio
     async def test_outside_window(self, db, make) -> None:
         assert (
-            await self.reason(db, make, start_date=d(2), end_date=d(5))
+            await self.reason(db, make, start=d(2), end=d(5))
             == PROMOTION_NOT_SHOWING_OUTSIDE_WINDOW
         )
 
@@ -409,7 +395,7 @@ class TestGateReasons:
     async def test_ended(self, db, make) -> None:
         late = at_tallinn(2090, 3, 1)
         assert (
-            await self.reason(db, make, now=late, start_date=d(1, 3), end_date=d(5, 3))
+            await self.reason(db, make, now=late, start=d(1, 3), end=d(5, 3))
             == PROMOTION_NOT_SHOWING_EVENT_ENDED
         )
 

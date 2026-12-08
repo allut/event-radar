@@ -21,10 +21,9 @@ from app._generated.shared_constants import (
     PROMOTION_NOT_SHOWING_RESTRICTION_UNASSESSED,
     PROMOTION_NOT_SHOWING_SLOTS_DISABLED,
 )
-from app.constants.promotions import PROMOTION_STATUS_PAID
 from app.models.events import EventClassification
 from app.models.feeds import DailyFeed, UserEventFeedback
-from app.models.promotions import DailySponsoredSlot, Promotion, PromotionDailyStat
+from app.models.promotions import DailySponsoredSlot, PromotionDailyStat
 from app.models.users import User
 from app.promotions import counters
 from app.ranking.daily_feed import build_daily_feeds
@@ -93,24 +92,13 @@ async def promoted(
     make.db.add(EventClassification(event_id=ev.id, categories=["music"], vibes=[]))
     t = today()
     fields: dict[str, Any] = dict(
-        event_id=ev.id,
-        organizer_id=org.id,
-        status=PROMOTION_STATUS_PAID,
-        start_date=t - timedelta(days=1),
-        end_date=t + timedelta(days=5),
-        days=7,
-        net_price_cents=0,
-        vat_rate_percent=24,
+        start=t - timedelta(days=1),
+        end=t + timedelta(days=5),
         is_complimentary=True,
         complimentary_note="pilot",
-        advertiser_legal_name=f"{org.name} OÜ",
-        advertiser_registry_code="12345678",
     )
     fields.update(kw)
-    promo = Promotion(**fields)
-    make.db.add(promo)
-    await make.db.flush()
-    return ev, promo
+    return ev, await make.promotion(ev, org, **fields)
 
 
 async def slots(db) -> dict[int, DailySponsoredSlot]:
@@ -194,23 +182,16 @@ async def test_slot_is_never_an_event_already_in_the_five(db, make) -> None:
     org = await make.organizer("Acme")
     events = await organic(make)
     # Promote an organic event that is sure to be in the five: the earliest one.
-    promo = Promotion(
-        event_id=events[0].id,
-        organizer_id=org.id,
-        status=PROMOTION_STATUS_PAID,
-        start_date=today(),
-        end_date=today() + timedelta(days=4),
-        days=5,
-        net_price_cents=0,
-        vat_rate_percent=24,
+    await make.promotion(
+        events[0],
+        org,
+        start=today(),
+        end=today() + timedelta(days=4),
         is_complimentary=True,
         complimentary_note="pilot",
-        advertiser_legal_name="Acme OÜ",
-        advertiser_registry_code="12345678",
     )
     events[0].submitted_by_organizer_id = org.id
     events[0].promotion_restriction = "none"
-    db.add(promo)
     (user,) = await users(db, 1)
     await db.flush()
     await run_build(db)
@@ -355,8 +336,8 @@ async def test_reach_counts_distinct_users_and_freezes_after_the_window(
     _, old = await promoted(
         make,
         await make.organizer("Gamma"),
-        start_date=today() - timedelta(days=9),
-        end_date=today() - timedelta(days=2),
+        start=today() - timedelta(days=9),
+        end=today() - timedelta(days=2),
         daily5_reach=42,
     )
     await db.execute(

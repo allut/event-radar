@@ -4,8 +4,6 @@ from datetime import date, datetime
 from typing import Any
 
 import pytest
-from sqlalchemy import select
-
 from app._generated.shared_constants import CLAIM_STATUS_PENDING
 from app.constants.core import TALLINN_TZ
 from app.constants.ingestion import SOURCE_SLUG_PILETILEVI
@@ -14,29 +12,16 @@ from app.ingestion.out_of_area_cleanup import (
     find_out_of_area_piletilevi,
     unpublish_out_of_area,
 )
-from app.models.events import Event, EventClassification, EventSource
-from app.models.ingestion import Source
-from app.models.promotions import Promotion
+from app.models.events import Event, EventClassification
 from app.publish import publish_pending
 from tests.conftest import Factory, at_tallinn, count_statements
 
 TARTU = "Vanemuise 6, Tartu"
 
 
-async def source(make: Factory, slug: str) -> Source:
-    found = await make.db.scalar(select(Source).where(Source.slug == slug))
-    if found is not None:
-        return found
-    created = Source(slug=slug, kind="html", config={})
-    make.db.add(created)
-    await make.db.flush()
-    return created
-
-
 async def listed(make: Factory, slug: str = SOURCE_SLUG_PILETILEVI, **kw: Any) -> Event:
     ev = await make.event(**kw)
-    make.db.add(EventSource(event_id=ev.id, source_id=(await source(make, slug)).id))
-    await make.db.flush()
+    await make.listing(ev, slug)
     return ev
 
 
@@ -90,22 +75,8 @@ async def test_query_count_is_fixed_whatever_the_row_count(make):
 
 
 async def promote(make: Factory, ev: Event, status: str) -> None:
-    org = await make.organizer()
-    make.db.add(
-        Promotion(
-            event_id=ev.id,
-            organizer_id=org.id,
-            status=status,
-            start_date=date(2090, 1, 1),
-            end_date=date(2090, 1, 5),
-            days=5,
-            net_price_cents=0,
-            vat_rate_percent=24,
-            advertiser_legal_name="Acme OÜ",
-            advertiser_registry_code="12345678",
-        )
-    )
-    await make.db.flush()
+    window = {"start": date(2090, 1, 1), "end": date(2090, 1, 5)}
+    await make.promotion(ev, await make.organizer(), status=status, **window)
 
 
 @pytest.mark.asyncio
