@@ -4,6 +4,9 @@ Each check scans `app/` source text or its AST, so it needs no database.
 """
 
 import ast
+import io
+import re
+import tokenize
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
@@ -150,4 +153,25 @@ def test_routers_name_their_limits_and_error_details() -> None:
                 details += node.args[1:2]
                 if any(_is_str_literal(d) for d in details):
                     hits.append(f"{where} HTTPException(detail=<literal>)")
+    assert hits == []
+
+
+# A wall-clock time ("04:30") or a Tallinn UTC offset name ("EET", "EEST").
+_SCHEDULE_VALUE_IN_COMMENT = re.compile(r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\bEES?T\b")
+
+
+def test_schedule_comments_name_constants_not_times() -> None:
+    """A schedule comment names a constant (`REFETCH_HOUR`), never its value.
+
+    The value goes stale when the hour moves, and "EET" is the winter offset only.
+    The Scheduled Jobs table in docs/backend-ops.md is the one written copy.
+    """
+    hits = []
+    for rel in ("app/scheduler.py", "app/constants/jobs.py"):
+        source = (APP_DIR.parent / rel).read_text(encoding="utf-8")
+        for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+            if tok.type == tokenize.COMMENT and _SCHEDULE_VALUE_IN_COMMENT.search(
+                tok.string
+            ):
+                hits.append(f"{rel}:{tok.start[0]}: {tok.string.strip()}")
     assert hits == []
