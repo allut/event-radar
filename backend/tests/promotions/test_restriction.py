@@ -339,7 +339,6 @@ def groq_only(post: AsyncMock) -> Iterator[None]:
         cfg.GROQ_API_KEY = "gsk_test"
         cfg.CLOUDFLARE_WORKERS_AI_API_KEY = ""
         cfg.CLOUDFLARE_WORKERS_AI_BASE_URL = ""
-        cfg.MISTRAL_API_KEY = ""
         yield
 
 

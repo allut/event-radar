@@ -23,7 +23,10 @@ from app.constants.llm import (
     LLM_BACKLOG_RETRY_SECONDS,
     LLM_CLASSIFY_BATCH_SIZE,
 )
-from app.constants.log_events import LOG_EVENT_LLM_DEGRADED
+from app.constants.log_events import (
+    LOG_EVENT_INGEST_SOURCE_FAILED,
+    LOG_EVENT_LLM_DEGRADED,
+)
 from app.db import AsyncSessionLocal
 from app.dedup.llm_tiebreaker import run_dedup_pass_llm
 from app.ingestion.registry import ADAPTER_REGISTRY
@@ -76,7 +79,11 @@ async def ingest_source(slug: str) -> dict:
                     "ingest source=%s: committing the run record failed", slug
                 )
                 await db.rollback()
-            log.exception("ingest source=%s failed", slug)
+            log.exception(
+                "ingest source=%s failed",
+                slug,
+                extra={"event": LOG_EVENT_INGEST_SOURCE_FAILED, "source": slug},
+            )
             raise
 
 

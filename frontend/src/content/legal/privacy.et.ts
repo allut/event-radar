@@ -3,8 +3,8 @@ import type { LegalDoc } from './types';
 
 const doc: LegalDoc = {
   title: 'Privaatsuspoliitika',
-  lastUpdated: '2026-11-02',
-  lastUpdatedSlots: '2026-11-02',
+  lastUpdated: '2026-12-08',
+  lastUpdatedSlots: '2026-12-08',
   intro: [
     {
       kind: 'p',
@@ -148,7 +148,7 @@ const doc: LegalDoc = {
         {
           kind: 'p',
           content: [
-            'Pakkujad, kes töötlevad ainult sündmuste andmeid, mitte kunagi sinu isikuandmeid: meie keelemudelite pakkujad (Groq, Cloudflare Workers AI, Mistral) klassifitseerivad avalikke sündmuste kirjeid; OpenStreetMap Nominatim geokodeerib sündmuste toimumiskohtade aadresse; cron-job.org pingib teenust, et hoida see ärkvel. Võime andmeid avaldada ka seaduses nõutud juhtudel.',
+            'Pakkujad, kes töötlevad ainult sündmuste andmeid, mitte kunagi sinu isikuandmeid: meie keelemudelite pakkujad (Groq, Cloudflare Workers AI) klassifitseerivad avalikke sündmuste kirjeid; OpenStreetMap Nominatim geokodeerib sündmuste toimumiskohtade aadresse; cron-job.org pingib teenust, et hoida see ärkvel. Võime andmeid avaldada ka seaduses nõutud juhtudel.',
           ],
         },
       ],

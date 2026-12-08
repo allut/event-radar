@@ -223,7 +223,6 @@ class Settings(BaseSettings):
     # Workers AI base URL embeds the account id; both must be set or the provider is skipped
     CLOUDFLARE_WORKERS_AI_API_KEY: str = ""
     CLOUDFLARE_WORKERS_AI_BASE_URL: str = ""
-    MISTRAL_API_KEY: str = ""
 
     # CORS — pydantic-settings parses a JSON array from the env var (e.g. '["https://eventradar.ee"]')
     # In Render: set CORS_ORIGINS to your Cloudflare Pages URL before deploying.
