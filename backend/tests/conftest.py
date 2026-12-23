@@ -1,4 +1,5 @@
 import itertools
+import logging
 import os
 
 # Must be set before any app module import so pydantic-settings can validate Settings.
@@ -119,6 +120,12 @@ def session_factory(db):
         yield db
 
     return MagicMock(side_effect=lambda: _ctx())
+
+
+def degraded_records(caplog) -> list[logging.LogRecord]:
+    """The captured ``job_degraded`` lines. The literal is the value the Axiom
+    "Scheduled job failed" monitor queries (#733)."""
+    return [r for r in caplog.records if getattr(r, "event", None) == "job_degraded"]
 
 
 def deadlock_error() -> DBAPIError:

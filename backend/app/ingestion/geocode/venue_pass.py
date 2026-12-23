@@ -29,19 +29,23 @@ from app.ingestion.geocode.nominatim import (
     geocode_address,
     normalize_address_for_geocoding,
 )
+from app.job_health import FailureTally
 from app.models.organizers import Venue
 
 log = logging.getLogger(__name__)
 
 
-async def geocode_pending_venues(db: AsyncSession, now: datetime) -> tuple[int, int]:
+async def geocode_pending_venues(
+    db: AsyncSession, now: datetime, lookups: FailureTally
+) -> tuple[int, int]:
     """Resolve lat/lng for saved venues with an address but no coordinates.
 
     Excludes soft-deleted venues and, like the Event pass, excludes addresses
     that failed within the last GEOCODE_RETRY_INTERVAL_DAYS. A transient HTTP
     failure does NOT start the retry cooldown — only a definitive
     no-match/bbox-reject does, mirroring the Event Nominatim pass. Returns
-    (geocoded, failed); caller commits.
+    (geocoded, failed) and records each Nominatim request in ``lookups``;
+    caller commits.
     """
     due_before = now - timedelta(days=GEOCODE_RETRY_INTERVAL_DAYS)
     pending = (
@@ -83,6 +87,7 @@ async def geocode_pending_venues(db: AsyncSession, now: datetime) -> tuple[int, 
                     log.warning("venue geocode failed address=%s: %s", raw_address, exc)
                     cache[query] = None
                     transient_failure_queries.add(query)
+                lookups.record(ok=query not in transient_failure_queries)
                 await asyncio.sleep(GEOCODE_REQUEST_DELAY_SECONDS)
 
             coords = cache[query]

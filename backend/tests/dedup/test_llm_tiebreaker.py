@@ -144,7 +144,7 @@ class TestLlmConfirmsPair:
         )
 
     @pytest.mark.asyncio
-    async def test_rejects_on_llm_error(self, mock_db, monkeypatch, make_event):
+    async def test_no_verdict_on_llm_error(self, mock_db, monkeypatch, make_event):
         # llm_json_or_none returns None when every provider failed.
         monkeypatch.setattr(
             tiebreaker,
@@ -155,12 +155,12 @@ class TestLlmConfirmsPair:
             await tiebreaker._llm_confirms_pair(
                 _event(make_event, 1), _event(make_event, 2), mock_db
             )
-            is False
+            is None
         )
 
     @pytest.mark.asyncio
-    async def test_rejects_on_bad_response(self, mock_db, monkeypatch, make_event):
-        # confidence is non-numeric → float() raises ValueError → treated as distinct
+    async def test_no_verdict_on_bad_response(self, mock_db, monkeypatch, make_event):
+        # confidence is non-numeric → float() raises ValueError → no verdict
         monkeypatch.setattr(
             tiebreaker,
             "llm_json_or_none",
@@ -170,7 +170,7 @@ class TestLlmConfirmsPair:
             await tiebreaker._llm_confirms_pair(
                 _event(make_event, 1), _event(make_event, 2), mock_db
             )
-            is False
+            is None
         )
 
 
@@ -597,6 +597,34 @@ class TestRunDedupPassLlm:
         assert result["fresh_calls"] == 2
         assert result["deferred_pairs"] == 1
         assert confirm.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_unanswered_calls_are_counted_apart_from_rejects(
+        self, mock_db, monkeypatch, make_event
+    ):
+        # #733: an LLM outage merges nothing, exactly like a run of honest
+        # "not the same event" verdicts, so the summary must tell them apart.
+        monkeypatch.setattr(tiebreaker, "llm_available", lambda: True)
+        events = [_event(make_event, 1), _event(make_event, 2), _event(make_event, 3)]
+        _wire_db(mock_db, events)
+        _wire_execute(mock_db, [])
+        monkeypatch.setattr(
+            tiebreaker,
+            "candidate_pair_ids_in_window",
+            AsyncMock(return_value=[(1, 2), (1, 3), (2, 3)]),
+        )
+        reject = ({"same": False, "confidence": 0.9}, "groq/x")
+        monkeypatch.setattr(
+            tiebreaker,
+            "llm_json_or_none",
+            AsyncMock(side_effect=[reject, None, RuntimeError("boom")]),
+        )
+
+        result = await tiebreaker.run_dedup_pass_llm(mock_db)
+
+        assert result["fresh_calls"] == 3
+        assert result["failed_calls"] == 2
+        assert result["llm_confirmed"] == 0
 
     @pytest.mark.asyncio
     async def test_cached_pairs_do_not_consume_fresh_budget(

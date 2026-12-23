@@ -82,3 +82,11 @@ JOB_LABEL_DEDUP_PASS = "dedup pass"
 JOB_LABEL_ORGANIZER_SYNC = "organizer sync"
 JOB_LABEL_DEDUP_DRAIN = "dedup"
 SCHEDULER_DAY_OF_WEEK_SUNDAY = "sun"
+
+# When a run that caught its failures counts as degraded (app/job_health.py).
+JOB_DEGRADED_FAILURE_RATIO = 0.5
+# Below this many attempts a run says nothing: one event that never classifies
+# would otherwise alert on every LLM_PASS_HOURS run.
+JOB_DEGRADED_MIN_ATTEMPTS = 5
+# Digests alert however few were sent, since few users may be opted in.
+JOB_DEGRADED_DIGEST_MIN_ATTEMPTS = 1

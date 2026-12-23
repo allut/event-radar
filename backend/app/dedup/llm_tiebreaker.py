@@ -163,8 +163,11 @@ async def _llm_confirms_pair(
     db: AsyncSession,
     http_client: httpx.AsyncClient | None = None,
     fragment_cache: dict[int, _EventFragment] | None = None,
-) -> bool:
+) -> bool | None:
     """Return True if the LLM says the pair is the same event with sufficient confidence.
+
+    None means no usable verdict (every provider failed, or the response was
+    malformed). The caller treats the pair as distinct and counts the failure.
 
     Note: event_id=a.id is stored in llm_calls for audit; the pair identity is
     recoverable from the content_hash (which encodes both titles + dates).
@@ -184,7 +187,7 @@ async def _llm_confirms_pair(
         prefetched_cache={},
     )
     if response is None:
-        return False
+        return None
     result, _ = response
     try:
         confirmed = _verdict_confirms(result)
@@ -195,7 +198,7 @@ async def _llm_confirms_pair(
             b.id,
             exc,
         )
-        return False
+        return None
     log.debug(
         "llm dedup: a=%d b=%d result=%s → %s",
         a.id,
@@ -281,13 +284,14 @@ async def _resolve_survivor_pairs(
     *,
     max_fresh_calls: int = LLM_DEDUP_MAX_FRESH_LLM_CALLS_PER_PASS,
     fragment_cache: dict[int, _EventFragment] | None = None,
-) -> tuple[int, int, int]:
+) -> tuple[int, int, int, int]:
     """Stage 2: resolve each survivor via the cache, else a fresh LLM call
     (bounded by ``max_fresh_calls``). Unions confirmed pairs into ``parent``
     and records every freshly-decided verdict (confirmed or not) into
     ``cached_decisions`` in place, so a caller looping this function across
     sub-passes over the same survivor list never re-asks the LLM about a pair
-    it already resolved this run. Returns (llm_confirmed, fresh_calls, deferred).
+    it already resolved this run. Returns (llm_confirmed, fresh_calls, failed_calls,
+    deferred), where a failed call is one that gave no usable verdict.
 
     Fresh calls fan out concurrently (bounded by ``LLM_BATCH_FANOUT_CONCURRENCY``)
     in vertex-disjoint waves: within one wave no two pairs share an event id, so
@@ -300,6 +304,7 @@ async def _resolve_survivor_pairs(
     """
     llm_confirmed = 0
     fresh_calls = 0
+    failed_calls = 0
     deferred_pairs = 0
 
     # Filter pass: apply cached decisions immediately (cheap, sequential), and
@@ -322,7 +327,7 @@ async def _resolve_survivor_pairs(
 
     semaphore = asyncio.Semaphore(LLM_BATCH_FANOUT_CONCURRENCY)
 
-    async def _confirm_one(a: Event, b: Event) -> bool:
+    async def _confirm_one(a: Event, b: Event) -> bool | None:
         async with semaphore:
             return await _llm_confirms_pair(a, b, db, http_client, fragment_cache)
 
@@ -358,9 +363,12 @@ async def _resolve_survivor_pairs(
                     b.id,
                     result,
                 )
-                confirmed = False
+                verdict = None
             else:
-                confirmed = result
+                verdict = result
+            if verdict is None:
+                failed_calls += 1
+            confirmed = verdict is True
             cached_decisions[pair_hash] = confirmed
             if confirmed:
                 union(parent, a.id, b.id)
@@ -375,7 +383,7 @@ async def _resolve_survivor_pairs(
             max_fresh_calls,
             deferred_pairs,
         )
-    return llm_confirmed, fresh_calls, deferred_pairs
+    return llm_confirmed, fresh_calls, failed_calls, deferred_pairs
 
 
 async def run_dedup_pass_llm(
@@ -414,8 +422,8 @@ async def run_dedup_pass_llm(
     rule-only result).
 
     Returns a summary dict with ``total``, ``candidate_pairs``,
-    ``llm_confirmed``, ``fresh_calls``, ``deferred_pairs``, ``grouped``,
-    ``groups``, ``updated`` keys.
+    ``llm_confirmed``, ``fresh_calls``, ``failed_calls``, ``deferred_pairs``,
+    ``grouped``, ``groups``, ``updated`` keys.
     """
     # Graceful degradation: with no LLM provider configured (local dev, lapsed
     # keys), every LLM call would fail and merge nothing. Fall back to the
@@ -430,6 +438,7 @@ async def run_dedup_pass_llm(
         summary.setdefault("candidate_pairs", 0)
         summary.setdefault("llm_confirmed", 0)
         summary.setdefault("fresh_calls", 0)
+        summary.setdefault("failed_calls", 0)
         summary.setdefault("deferred_pairs", 0)
         return summary
 
@@ -442,6 +451,7 @@ async def run_dedup_pass_llm(
             "candidate_pairs": 0,
             "llm_confirmed": 0,
             "fresh_calls": 0,
+            "failed_calls": 0,
             "deferred_pairs": 0,
             "grouped": 0,
             "groups": 0,
@@ -476,11 +486,16 @@ async def run_dedup_pass_llm(
     # pre-H4 behavior exactly: jobs.py's external _drain_backlog is what re-runs
     # this whole function (fresh session, fresh reload) after its own sleep.
     max_sub_passes = LLM_BACKLOG_MAX_DRAIN_PASSES if retry_seconds == 0 else 1
-    llm_confirmed = fresh_calls = 0
+    llm_confirmed = fresh_calls = failed_calls = 0
     deferred_pairs = len(survivors)
     async with llm_http_client() as http_client:
         for _ in range(max_sub_passes):
-            sub_confirmed, sub_fresh, deferred_pairs = await _resolve_survivor_pairs(
+            (
+                sub_confirmed,
+                sub_fresh,
+                sub_failed,
+                deferred_pairs,
+            ) = await _resolve_survivor_pairs(
                 db,
                 survivors,
                 cached_decisions,
@@ -491,6 +506,7 @@ async def run_dedup_pass_llm(
             )
             llm_confirmed += sub_confirmed
             fresh_calls += sub_fresh
+            failed_calls += sub_failed
             if deferred_pairs == 0:
                 break
 
@@ -512,11 +528,12 @@ async def run_dedup_pass_llm(
     group_count = len({gid for gid in assignments.values()})
     log.info(
         "dedup-llm pass: %d events, %d candidate pairs, %d llm-confirmed "
-        "(%d fresh calls, %d deferred) → %d groups, %d updated",
+        "(%d fresh calls, %d failed, %d deferred) → %d groups, %d updated",
         len(events),
         len(survivors),
         llm_confirmed,
         fresh_calls,
+        failed_calls,
         deferred_pairs,
         group_count,
         updated,
@@ -526,6 +543,7 @@ async def run_dedup_pass_llm(
         "candidate_pairs": len(survivors),
         "llm_confirmed": llm_confirmed,
         "fresh_calls": fresh_calls,
+        "failed_calls": failed_calls,
         "deferred_pairs": deferred_pairs,
         "grouped": len(assignments),
         "groups": group_count,

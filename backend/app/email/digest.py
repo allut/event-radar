@@ -28,6 +28,7 @@ from app.constants.core import (
 from app.constants.email import (
     DIGEST_CATEGORY_FALLBACK,
     DIGEST_MAX_WHY_GO_BULLETS,
+    DIGEST_RESULT_ERRORED,
     DIGEST_RESULT_SENT,
     DIGEST_RESULT_SKIPPED,
     DIGEST_SEND_CONCURRENCY,
@@ -38,6 +39,10 @@ from app.constants.email import (
     RESEND_SEND_URL,
 )
 from app.constants.http import AUTHORIZATION_HEADER, BEARER_PREFIX
+from app.constants.jobs import (
+    JOB_DEGRADED_DIGEST_MIN_ATTEMPTS,
+    JOB_ID_SEND_DAILY_DIGESTS,
+)
 from app.constants.log_events import LOG_EVENT_EMAIL_SEND_FAILED
 from app._generated.shared_constants import LOCALE_RU, PROMOTION_REF_DIGEST_AD
 from app.constants.promotions import PROMOTION_STAT_DIGEST_SENT
@@ -68,6 +73,7 @@ from app.email.templates import (
     EVENT_TITLE_LINK,
     EVENT_VENUE,
 )
+from app.job_health import FailureTally, log_if_degraded
 from app.i18n import day_name, month_name, t, ti
 from app.ingestion.http_client import http_post
 from app.models.events import Event
@@ -523,7 +529,7 @@ async def send_daily_digests(
         return {
             DIGEST_RESULT_SENT: 0,
             DIGEST_RESULT_SKIPPED: 0,
-            "errored": 0,
+            DIGEST_RESULT_ERRORED: 0,
             "total_opted_in": 0,
             "dry_run": dry_run,
         }
@@ -540,7 +546,7 @@ async def send_daily_digests(
         http_client: httpx.AsyncClient | None,
         sponsored: DigestSlot | None,
     ) -> str:
-        """Returns 'sent' | 'skipped'."""
+        """Returns 'sent' | 'skipped' | 'errored'."""
         ordered_events = [event_map[eid] for eid in eids if eid in event_map]
         if not ordered_events:
             return DIGEST_RESULT_SKIPPED
@@ -565,7 +571,7 @@ async def send_daily_digests(
                     user.id,
                     extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
                 )
-                return DIGEST_RESULT_SKIPPED
+                return DIGEST_RESULT_ERRORED
 
     # One shared client for the whole run (Big-O audit M7) — dry runs never
     # send, so they skip opening a connection pool entirely.
@@ -588,7 +594,7 @@ async def send_daily_digests(
             slots = await _load_page_slots(db, user_map, feed_by_user, event_map)
 
             # return_exceptions=True is defence-in-depth: _send_one already catches
-            # every send error and returns "skipped", but a programming error inside
+            # every send error and returns "errored", but a programming error inside
             # the wrapper itself would otherwise abort the whole page's batch.
             results = await asyncio.gather(
                 *(
@@ -601,7 +607,11 @@ async def send_daily_digests(
                 return_exceptions=True,
             )
             sent += sum(1 for r in results if r == DIGEST_RESULT_SENT)
-            errored += sum(1 for r in results if isinstance(r, Exception))
+            errored += sum(
+                1
+                for r in results
+                if r == DIGEST_RESULT_ERRORED or isinstance(r, Exception)
+            )
             for r in results:
                 if isinstance(r, Exception):
                     log.error(
@@ -612,11 +622,16 @@ async def send_daily_digests(
 
     total_opted_in = len(user_ids)
     skipped = total_opted_in - sent - errored
+    log_if_degraded(
+        JOB_ID_SEND_DAILY_DIGESTS,
+        FailureTally(attempted=sent + errored, failed=errored),
+        min_attempts=JOB_DEGRADED_DIGEST_MIN_ATTEMPTS,
+    )
 
     return {
         DIGEST_RESULT_SENT: sent,
         DIGEST_RESULT_SKIPPED: skipped,
-        "errored": errored,
+        DIGEST_RESULT_ERRORED: errored,
         "total_opted_in": total_opted_in,
         "dry_run": dry_run,
     }

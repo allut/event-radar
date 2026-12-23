@@ -29,6 +29,7 @@ DIGEST_SEND_CONCURRENCY: int = 8
 # send_daily_digests per-user outcome sentinels.
 DIGEST_RESULT_SENT = "sent"
 DIGEST_RESULT_SKIPPED = "skipped"
+DIGEST_RESULT_ERRORED = "errored"
 
 # Resend inbound-mail webhook signature verification (Svix scheme; see
 # https://resend.com/docs/dashboard/webhooks/verify-webhooks-requests and
