@@ -1,0 +1,168 @@
+/* The Ledger (#685): one hairline table per area, each row carrying a state stamp. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.eyebrow { composes: adminEyebrow from '../../components/shared/Page.module.css'; }
+
+.title { composes: adminPageTitle from '../../components/shared/Page.module.css'; }
+
+.lede {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-top: var(--space-2);
+  max-width: var(--measure-prose);
+}
+
+.tally {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+
+.tally b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.areaHead {
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-w-hair) solid var(--border);
+}
+
+.areaTitle {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.areaNote {
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  margin-top: var(--space-0-125);
+}
+
+.srOnly { composes: srOnly from '../../components/shared/Visually.module.css'; }
+
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.ledger td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-w-hair) solid var(--border-subtle);
+  vertical-align: middle;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.nameCell { width: 30%; }
+.stateCell { width: 20%; }
+
+.key {
+  font-family: var(--font-mono);
+  font-size: var(--fs-3xs);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.value.placeholder {
+  color: var(--danger);
+  font-style: italic;
+}
+
+/* State stamps. Stale differs from override by its dashed shape, not a colour. */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-3xs);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: var(--space-0-125) var(--space-0-375);
+  border: var(--border-w-hair) solid;
+}
+
+.stamp::before {
+  content: '';
+  width: var(--space-0-375);
+  height: var(--space-0-375);
+  border-radius: var(--radius-full);
+  border: var(--border-w-hair) solid currentColor;
+}
+
+.stamp.repo_default,
+.stamp.orphaned {
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.stamp.override {
+  color: var(--accent-ink);
+  border-color: var(--accent-border);
+}
+
+.stamp.stale {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  border-style: dashed;
+}
+.stamp.stale::before { border-style: dashed; }
+
+.stamp.invalid {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-faint);
+}
+
+.stamp.not_supplied {
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.stamp.supplied {
+  color: var(--success);
+  border-color: var(--success-border);
+}
+
+.stamp.override::before,
+.stamp.invalid::before,
+.stamp.supplied::before { background: currentColor; }
+
+.stamp.invalid::before {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.stamp.orphaned {
+  border-style: dotted;
+  text-decoration: line-through;
+}

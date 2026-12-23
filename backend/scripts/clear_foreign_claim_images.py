@@ -21,8 +21,10 @@ async def main(confirm: bool) -> None:
     from app.claims.image_cleanup import clear_foreign_pinned_images
     from app.config import settings
     from app.db import AsyncSessionLocal, engine
+    from app.runtime_config.store import load_runtime_config
 
     print(f"DB: {mask_db_url(settings.DATABASE_URL)}")
+    await load_runtime_config()
     async with AsyncSessionLocal() as db:
         cleared = await clear_foreign_pinned_images(db)
         if confirm:

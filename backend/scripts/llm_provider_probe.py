@@ -33,6 +33,7 @@ from app.constants.llm import (
 )
 from app.llm.prompts import LLM_PROBE_PROMPT
 from app.llm.router import provider_request
+from app.runtime_config.store import load_runtime_config
 
 
 @dataclass
@@ -105,6 +106,7 @@ def format_result(result: ProbeResult) -> str:
 
 
 async def main() -> None:
+    await load_runtime_config()
     async with httpx.AsyncClient(timeout=LLM_REQUEST_TIMEOUT_SECONDS) as client:
         for provider in LLM_PROVIDERS:
             result = await probe(provider, client)

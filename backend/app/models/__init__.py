@@ -10,6 +10,7 @@ from app.models import (
     llm,
     organizers,
     promotions,
+    runtime_config,
     types,
     users,
 )

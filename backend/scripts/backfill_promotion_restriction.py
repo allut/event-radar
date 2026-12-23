@@ -27,8 +27,10 @@ async def main(confirm: bool) -> None:
     from app.models.events import Event
     from app.promotions.restriction import backfill_restrictions
     from app.promotions.windows import now_tallinn
+    from app.runtime_config.store import load_runtime_config
 
     print(f"DB: {mask_db_url(settings.DATABASE_URL)}")
+    await load_runtime_config()
     now = now_tallinn()
     async with AsyncSessionLocal() as db:
         if not confirm:

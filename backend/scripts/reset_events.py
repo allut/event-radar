@@ -50,8 +50,10 @@ async def _counts(conn: AsyncConnection) -> dict[str, int]:
 async def main(confirm: bool) -> None:
     from app.config import settings
     from app.db import engine
+    from app.runtime_config.store import load_runtime_config
 
     print(f"DB: {mask_db_url(settings.DATABASE_URL)}")
+    await load_runtime_config()
     print(f"Tables: {', '.join(WIPE_TABLES)}\n")
 
     try:

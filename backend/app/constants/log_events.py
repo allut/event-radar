@@ -50,6 +50,12 @@ LOG_EVENT_INGEST_SOURCE_FAILED = "ingest_source_failed"
 # "Scheduled job failed" monitor matches it too (#733).
 LOG_EVENT_JOB_DEGRADED = "job_degraded"
 
+# Runtime config rows that need an admin (each carries `key`, never the value, and is
+# logged once while the problem lasts). The "Scheduled job failed" monitor matches the invalid one.
+LOG_EVENT_RUNTIME_VALUE_INVALID = "runtime_value_invalid"
+LOG_EVENT_RUNTIME_VALUE_STALE = "runtime_value_stale"
+LOG_EVENT_RUNTIME_VALUE_ORPHANED = "runtime_value_orphaned"
+
 # `status` field values for LOG_EVENT_JOB_RUN.
 LOG_STATUS_OK = "ok"
 LOG_STATUS_ERROR = "error"

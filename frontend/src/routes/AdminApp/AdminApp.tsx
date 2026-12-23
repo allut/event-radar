@@ -15,6 +15,7 @@ import AdminPipeline from '../AdminPipeline';
 import AdminDedup from '../AdminDedup';
 import AdminPromotionDetail from '../AdminPromotionDetail';
 import AdminPromotions from '../AdminPromotions';
+import AdminRuntimeConfig from '../AdminRuntimeConfig';
 
 // Mirrors App.tsx's Protected/OrganizerProtected — a third guard on the
 // admin session track (useAdminAuth, redirect to /admin/login).
@@ -44,6 +45,7 @@ function screenFor(pathname: string): ReactNode | null {
   if (pathname === ROUTES.adminPipeline) return <AdminPipeline />;
   if (pathname === ROUTES.adminDedup) return <AdminDedup />;
   if (pathname === ROUTES.adminPromotions) return <AdminPromotions />;
+  if (pathname === ROUTES.adminRuntimeConfig) return <AdminRuntimeConfig />;
   if (
     pathname.startsWith(ROUTES.adminPromotionDetailPrefix) &&
     pathname.length > ROUTES.adminPromotionDetailPrefix.length

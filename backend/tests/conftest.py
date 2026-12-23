@@ -5,7 +5,7 @@ import os
 # Must be set before any app module import so pydantic-settings can validate Settings.
 os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production-32chars")
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timezone
 from typing import Any
@@ -53,6 +53,32 @@ def pytest_configure(config: pytest.Config) -> None:
             "Run bash backend/scripts/scratch-test.sh [pytest args] instead.",
             returncode=2,
         )
+
+
+@pytest.fixture(autouse=True)
+def _clear_runtime_config() -> Iterator[None]:
+    """The runtime config cache is module-level, so one test's override would
+    reach the next."""
+    from app.runtime_config import store
+
+    store._applied.clear()
+    store._logged.clear()
+    yield
+    store._applied.clear()
+    store._logged.clear()
+
+
+@pytest.fixture
+def override_runtime_value() -> Callable[[str, Any], None]:
+    """Factory: make `runtime_value(key)` return `value` (in JSON form) for this
+    test. Raises the registry validator's ValueError on a value a save would reject."""
+    from app.runtime_config import store
+    from app.runtime_config.registry import RUNTIME_VALUES
+
+    def _override(key: str, value: Any) -> None:
+        store._applied[key] = RUNTIME_VALUES[key].checked(value)
+
+    return _override
 
 
 @pytest.fixture

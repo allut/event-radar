@@ -126,7 +126,13 @@
     "PROMOTION_SNAPSHOT_TRIGGER_REPOINT": "repoint",
     "PROMOTION_CHECKOUT_PATH_SUCCESS": "/organizer/promotions/checkout/success",
     "LOCALE_EN": "en",
-    "LOCALE_RU": "ru"
+    "LOCALE_RU": "ru",
+    "RUNTIME_STATE_REPO_DEFAULT": "repo_default",
+    "RUNTIME_STATE_OVERRIDE": "override",
+    "RUNTIME_STATE_STALE": "stale",
+    "RUNTIME_STATE_INVALID": "invalid",
+    "RUNTIME_STATE_NOT_SUPPLIED": "not_supplied",
+    "RUNTIME_STATE_SUPPLIED": "supplied"
   },
   "promotion_vat_rate_percent": "24.00",
   "organizer_max_categories": 3,

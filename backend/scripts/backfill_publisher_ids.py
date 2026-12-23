@@ -22,8 +22,10 @@ async def main(confirm: bool) -> None:
     from app.config import settings
     from app.db import AsyncSessionLocal, engine
     from app.ingestion.publisher_backfill import backfill_publisher_ids
+    from app.runtime_config.store import load_runtime_config
 
     print(f"DB: {mask_db_url(settings.DATABASE_URL)}")
+    await load_runtime_config()
 
     if not confirm:
         print("Dry run — pass --yes to backfill.")

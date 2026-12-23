@@ -121,6 +121,12 @@ export const PROMOTION_SNAPSHOT_TRIGGER_REPOINT = 'repoint';
 export const PROMOTION_CHECKOUT_PATH_SUCCESS = '/organizer/promotions/checkout/success';
 export const LOCALE_EN = 'en';
 export const LOCALE_RU = 'ru';
+export const RUNTIME_STATE_REPO_DEFAULT = 'repo_default';
+export const RUNTIME_STATE_OVERRIDE = 'override';
+export const RUNTIME_STATE_STALE = 'stale';
+export const RUNTIME_STATE_INVALID = 'invalid';
+export const RUNTIME_STATE_NOT_SUPPLIED = 'not_supplied';
+export const RUNTIME_STATE_SUPPLIED = 'supplied';
 export const PROMOTION_VAT_RATE_PERCENT = 24;
 
 export const ORGANIZER_IMAGE_ALLOWED_MIME: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];

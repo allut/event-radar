@@ -70,6 +70,7 @@ export const ROUTES = {
   adminEventDetailPrefix: '/admin/events/',
   adminPipeline: '/admin/pipeline',
   adminDedup: '/admin/dedup',
+  adminRuntimeConfig: '/admin/runtime-config',
   adminPromotions: '/admin/promotions',
   adminPromotionDetail: (id: number | string) => `/admin/promotions/${id}`,
   // Path-prefix form for AdminApp's manual pathname dispatch.
@@ -92,6 +93,7 @@ export const ADMIN_NAV_ITEMS = [
   { route: ROUTES.adminPromotions, label: 'Promotions' },
   { route: ROUTES.adminPipeline, label: 'Pipeline' },
   { route: ROUTES.adminDedup, label: 'Dedup groups' },
+  { route: ROUTES.adminRuntimeConfig, label: 'Runtime config' },
 ] as const;
 
 export interface NavItem {

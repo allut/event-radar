@@ -34,6 +34,7 @@ from app.constants.jobs import (
     JOB_ID_INGEST_ALL_SOURCES,
     JOB_ID_PUBLISH_PENDING,
     JOB_ID_REFETCH_EVENT_DETAILS,
+    JOB_ID_RELOAD_RUNTIME_CONFIG,
     JOB_ID_SEND_DAILY_DIGESTS,
     JOB_ID_SYNC_FIENTA_ORGANIZERS,
     JOB_LABEL_DEDUP_PASS,
@@ -45,6 +46,7 @@ from app.constants.jobs import (
     PUBLISH_PENDING_MINUTE,
     REFETCH_HOUR,
     REFETCH_MINUTE,
+    RUNTIME_CONFIG_RELOAD_SECONDS,
     SCHEDULER_DAY_OF_WEEK_SUNDAY,
 )
 from app.constants.log_events import (
@@ -71,6 +73,7 @@ from app.ingestion.organizer_sync import sync_fienta_organizers
 from app.promotions.counters import flush as flush_promotion_counters
 from app.promotions.sweep import sweep_promotions
 from app.ranking.daily_feed import build_daily_feeds
+from app.runtime_config.store import reload_runtime_config
 
 log = logging.getLogger(__name__)
 
@@ -166,6 +169,11 @@ _run_flush_promotion_counters = _scheduled(
 # Automatic Promotion void/end sweep (#602) commits internally, then emails.
 _run_sweep_promotions = _scheduled(
     JOB_ID_SWEEP_PROMOTIONS, _in_session(sweep_promotions, commit=False)
+)
+
+# Runtime config (ADR 0007): picks up what another instance wrote.
+_run_reload_runtime_config = _scheduled(
+    JOB_ID_RELOAD_RUNTIME_CONFIG, _in_session(reload_runtime_config, commit=False)
 )
 
 
@@ -289,6 +297,14 @@ def _register_scheduled_jobs(scheduler: AsyncIOScheduler) -> None:
         trigger="interval",
         seconds=PROMOTION_SWEEP_SECONDS,
         id=JOB_ID_SWEEP_PROMOTIONS,
+        replace_existing=True,
+    )
+    # Every RUNTIME_CONFIG_RELOAD_SECONDS: reload the runtime config cache (ADR 0007).
+    scheduler.add_job(
+        _run_reload_runtime_config,
+        trigger="interval",
+        seconds=RUNTIME_CONFIG_RELOAD_SECONDS,
+        id=JOB_ID_RELOAD_RUNTIME_CONFIG,
         replace_existing=True,
     )
     # Daily at EXPIRE_STALE_CLAIMS_HOUR: expire a pending automated-mechanism claim

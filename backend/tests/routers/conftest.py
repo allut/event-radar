@@ -21,6 +21,7 @@ ADMIN_ROUTER_MODULES = (
     "app.routers.admin_promotions",
     "app.routers.admin_promotion_commands",
     "app.routers.admin_reports",
+    "app.routers.admin_runtime_config",
     "app.routers.admin_submissions",
 )
 

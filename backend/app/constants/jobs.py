@@ -35,6 +35,9 @@ FEED_BUILD_MINUTE = 0
 EXPIRE_STALE_CLAIMS_HOUR = 5
 EXPIRE_STALE_CLAIMS_MINUTE = 0
 
+# How long an override can go unseen by the other instance in a deploy overlap.
+RUNTIME_CONFIG_RELOAD_SECONDS = 60
+
 DIGEST_SEND_HOUR = 7  # daily, after FEED_BUILD_HOUR's build_daily_feeds
 DIGEST_SEND_MINUTE = 0
 
@@ -66,6 +69,7 @@ JOB_ID_SEND_DAILY_DIGESTS = "send_daily_digests"
 JOB_ID_EXPIRE_STALE_CLAIMS = "expire_stale_claims"
 JOB_ID_FLUSH_PROMOTION_COUNTERS = "flush_promotion_counters"
 JOB_ID_SWEEP_PROMOTIONS = "sweep_promotions"
+JOB_ID_RELOAD_RUNTIME_CONFIG = "reload_runtime_config"
 
 # Per-minute jobs whose successful job_run lines are not shipped to the log
 # drain (73% of volume, ~1 ms per run, issue #637). Error runs still ship, so
@@ -73,6 +77,7 @@ JOB_ID_SWEEP_PROMOTIONS = "sweep_promotions"
 LOG_SHIP_SUPPRESS_OK_JOBS: frozenset[str] = frozenset({
     JOB_ID_FLUSH_PROMOTION_COUNTERS,
     JOB_ID_SWEEP_PROMOTIONS,
+    JOB_ID_RELOAD_RUNTIME_CONFIG,
 })
 
 # Scheduler job labels whose runtime string is load-bearing: the "hourly

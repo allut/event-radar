@@ -36,6 +36,7 @@ from app.routers.admin_promotion_commands import (
     router as admin_promotion_commands_router,
 )
 from app.routers.admin_reports import router as admin_reports_router
+from app.routers.admin_runtime_config import router as admin_runtime_config_router
 from app.routers.admin_submissions import router as admin_submissions_router
 from app.routers.auth import router as auth_router
 from app.routers.browse import router as browse_router
@@ -72,6 +73,7 @@ from app.middleware import (
     add_security_headers,
     resolve_allowed_hosts,
 )
+from app.runtime_config.store import reload_runtime_config
 from app.scheduler import start_scheduler
 from app.seeds import seed_personas, seed_publishers, seed_sources
 
@@ -105,6 +107,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     _check_dev_database_host()
     await assert_schema_at_head()
     async with AsyncSessionLocal() as db:
+        await reload_runtime_config(db)
         await seed_sources(db)
         await seed_personas(db)
         await seed_publishers(db)
@@ -261,6 +264,7 @@ app.include_router(admin_promotion_requests_router)
 app.include_router(admin_promotions_router)
 app.include_router(admin_promotion_commands_router)
 app.include_router(admin_reports_router)
+app.include_router(admin_runtime_config_router)
 app.include_router(admin_submissions_router)
 app.include_router(auth_router)
 app.include_router(browse_router)
