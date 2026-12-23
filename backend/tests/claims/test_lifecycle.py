@@ -42,7 +42,7 @@ from app._generated.shared_constants import (
     CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
 )
 from app.constants.claims import (
-    CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+    CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
     CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
     ERROR_CLAIM_NOT_CLAIMABLE,
     ERROR_CLAIM_OWN_SUBMISSION,
@@ -741,7 +741,7 @@ class TestContestedClaims:
             new_callable=AsyncMock,
             return_value=VerificationResult(
                 CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
-                CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+                CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
             ),
         ):
             claim, created = await create_claim(
@@ -977,7 +977,7 @@ class TestContestedClaims:
             new_callable=AsyncMock,
             return_value=VerificationResult(
                 CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
-                CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+                CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
             ),
         ):
             claim, created = await create_claim(
@@ -1022,7 +1022,7 @@ class TestRecheckClaim:
             new_callable=AsyncMock,
             return_value=VerificationResult(
                 CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
-                CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+                CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
             ),
         ):
             result = await recheck_claim(mock_db, AsyncMock(), organizer, claim_id=1)

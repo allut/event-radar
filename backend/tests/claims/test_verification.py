@@ -21,7 +21,7 @@ from app._generated.shared_constants import (
     CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
 )
 from app.constants.claims import (
-    CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+    CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
     CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
 )
 from app.constants.ingestion import KUMU_VERIFICATION_DOMAIN, SOURCE_SLUG_KUMU
@@ -65,7 +65,7 @@ class TestVerifyFientaPublisherClaim:
 
         assert result == VerificationResult(
             CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
-            CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+            CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
         )
 
 
@@ -100,7 +100,7 @@ class TestVerifyInstitutionalPublisherClaim:
 
         assert result == VerificationResult(
             CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
-            CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+            CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
             domain=KUMU_VERIFICATION_DOMAIN,
         )
 
@@ -150,7 +150,7 @@ class TestVerifyPiletileviClaim:
 
         assert result == VerificationResult(
             CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
-            CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+            CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
             domain="own-domain.example",
         )
 
@@ -187,7 +187,7 @@ class TestVerifyPiletileviClaim:
 
         assert result == VerificationResult(
             CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
-            CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+            CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
             contact="promoter@other.example",
         )
 
@@ -204,7 +204,7 @@ class TestVerifyPiletileviClaim:
 
         assert result == VerificationResult(
             CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
-            CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+            CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
             contact=None,
         )
 
@@ -229,7 +229,7 @@ class TestVerifyPiletileviClaim:
         dns_mock.assert_not_awaited()
         assert result == VerificationResult(
             CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
-            CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+            CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
         )
 
 
@@ -238,7 +238,7 @@ def test_series_claim_always_routes_to_admin_review():
     only outcome a Series claim can ever get from the verification engine."""
     assert series_claim_result() == VerificationResult(
         CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
-        CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+        CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
     )
 
 
