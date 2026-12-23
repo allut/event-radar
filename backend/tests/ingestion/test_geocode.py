@@ -7,10 +7,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
+from sqlalchemy.exc import DBAPIError
 
 from app.constants.core import TALLINN_TZ
 from app.constants.events import EVENT_STATUS_CLASSIFIED, EVENT_STATUS_PUBLISHED
 from app.constants.ingestion import TALLINN_REGION_BBOX
+from app.job_health import FailureTally
 from app.ingestion.geocode import (
     _self_heal_out_of_bbox_coords,
     address_names_locality,
@@ -26,6 +28,7 @@ from app.ingestion.geocode import (
     lookup_address,
     normalize_address_for_geocoding,
 )
+from tests.conftest import deadlock_error, degraded_records
 
 _NOW = datetime.now(TALLINN_TZ)
 
@@ -1676,7 +1679,9 @@ class TestGeocodePendingVenues:
         with patch(
             "app.ingestion.geocode.venue_pass.geocode_address", new=AsyncMock()
         ) as mock_geo:
-            geocoded, failed = await geocode_pending_venues(mock_db, _NOW)
+            geocoded, failed = await geocode_pending_venues(
+                mock_db, _NOW, FailureTally()
+            )
         assert (geocoded, failed) == (0, 0)
         mock_geo.assert_not_called()
 
@@ -1697,7 +1702,9 @@ class TestGeocodePendingVenues:
             ) as mock_geo,
             patch("app.ingestion.geocode.venue_pass.asyncio.sleep", new=AsyncMock()),
         ):
-            geocoded, failed = await geocode_pending_venues(mock_db, _NOW)
+            geocoded, failed = await geocode_pending_venues(
+                mock_db, _NOW, FailureTally()
+            )
 
         assert (geocoded, failed) == (1, 0)
         assert (venue.lat, venue.lng) == (59.44, 24.75)
@@ -1721,7 +1728,9 @@ class TestGeocodePendingVenues:
             ),
             patch("app.ingestion.geocode.venue_pass.asyncio.sleep", new=AsyncMock()),
         ):
-            geocoded, failed = await geocode_pending_venues(mock_db, _NOW)
+            geocoded, failed = await geocode_pending_venues(
+                mock_db, _NOW, FailureTally()
+            )
 
         assert (geocoded, failed) == (0, 1)
         assert venue.lat is None
@@ -1744,7 +1753,9 @@ class TestGeocodePendingVenues:
             ),
             patch("app.ingestion.geocode.venue_pass.asyncio.sleep", new=AsyncMock()),
         ):
-            geocoded, failed = await geocode_pending_venues(mock_db, _NOW)
+            geocoded, failed = await geocode_pending_venues(
+                mock_db, _NOW, FailureTally()
+            )
 
         assert (geocoded, failed) == (0, 1)
         assert venue.geocode_attempted_at is None
@@ -1754,7 +1765,7 @@ class TestGeocodePendingVenues:
         """Asserts on the compiled SQL since mock_db.scalars doesn't execute a
         real query — must filter on deleted_at and geocode_attempted_at."""
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
-        await geocode_pending_venues(mock_db, _NOW)
+        await geocode_pending_venues(mock_db, _NOW, FailureTally())
         compiled = str(mock_db.scalars.call_args.args[0])
         assert "deleted_at" in compiled
         assert "geocode_attempted_at" in compiled
@@ -1854,3 +1865,80 @@ class TestGeocodePendingHoldsNoRowLockOverTheNetwork:
             if "write" in before:
                 last_write = len(before) - 1 - before[::-1].index("write")
                 assert "commit" in before[last_write:], calls
+
+
+class TestDegradedNominatim:
+    """#733: ``failed`` also counts addresses Nominatim doesn't know, so only
+    lookups that errored may alert."""
+
+    async def _run(self, mock_db, make_event, make_venue, lookup: AsyncMock) -> dict:
+        venue = make_venue(venue_id=1)
+        venue.address = "Venue Street 1, Tallinn"
+        venue.lat = venue.lng = venue.geocode_attempted_at = None
+        events = []
+        for i in range(1, 6):
+            event = make_event(event_id=i)
+            event.venue_address = f"Street {i}, Tallinn"
+            event.lat = event.lng = None
+            events.append(event)
+        # Two events share an address: one lookup, so one attempt.
+        events[4].venue_address = events[3].venue_address
+        mock_db.scalars.side_effect = [
+            MagicMock(all=MagicMock(return_value=rows)) for rows in ([venue], events)
+        ]
+        mock_db.execute.return_value = MagicMock(
+            rowcount=0, all=MagicMock(return_value=[])
+        )
+        with (
+            patch(
+                "app.ingestion.geocode.extract_address_from_venue_name",
+                new=AsyncMock(return_value=0),
+            ),
+            patch(
+                "app.ingestion.geocode.copy_venue_from_siblings",
+                new=AsyncMock(return_value=0),
+            ),
+            patch("app.ingestion.geocode.lookup_address", new=lookup),
+            patch("app.ingestion.geocode.venue_pass.geocode_address", new=lookup),
+            patch("app.ingestion.geocode.asyncio.sleep", new=AsyncMock()),
+        ):
+            return await geocode_pending(mock_db)
+
+    @pytest.mark.asyncio
+    async def test_nominatim_outage_logs_one_event_across_both_passes(
+        self, mock_db, make_event, make_venue, caplog
+    ):
+        lookup = AsyncMock(side_effect=httpx.ConnectError("down"))
+        await self._run(mock_db, make_event, make_venue, lookup)
+
+        [record] = degraded_records(caplog)
+        assert record.job == "geocode_pending"
+        assert (record.failed, record.attempted) == (5, 5)
+
+    @pytest.mark.asyncio
+    async def test_a_run_that_deadlocks_on_its_last_write_does_not_alert_yet(
+        self, mock_db, make_event, make_venue, caplog
+    ):
+        # The job runs again after a deadlock, and that run logs the line.
+        lookup = AsyncMock(side_effect=httpx.ConnectError("down"))
+
+        async def _commit():
+            if lookup.await_count == 5:
+                raise deadlock_error()
+
+        mock_db.commit.side_effect = _commit
+        with pytest.raises(DBAPIError):
+            await self._run(mock_db, make_event, make_venue, lookup)
+
+        assert degraded_records(caplog) == []
+
+    @pytest.mark.asyncio
+    async def test_unknown_addresses_do_not_alert(
+        self, mock_db, make_event, make_venue, caplog
+    ):
+        summary = await self._run(
+            mock_db, make_event, make_venue, AsyncMock(return_value=None)
+        )
+
+        assert summary["failed"] == 5
+        assert degraded_records(caplog) == []

@@ -22,6 +22,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.constants.core import TALLINN_TZ
 from app.constants.events import EVENT_STATUS_CLASSIFIED, EVENT_STATUS_PUBLISHED
 from app.constants.http import HTTP_TIMEOUT_SECONDS
+from app.constants.jobs import JOB_ID_GEOCODE_PENDING
 from app.constants.ingestion import (
     GEOCODE_COMMIT_INTERVAL_SECONDS,
     GEOCODE_DONOR_LOOKBACK_DAYS,
@@ -50,6 +51,7 @@ from app.ingestion.geocode.venue_extract import (
     is_suspect_venue_name,
 )
 from app.ingestion.geocode.venue_pass import geocode_pending_venues
+from app.job_health import FailureTally, log_if_degraded
 from app.models.events import Event
 from app.models.organizers import Venue
 
@@ -238,10 +240,12 @@ async def _run_nominatim_pass(
     pending: list[Event],
     cache: dict[str, GeocodeHit | None],
     now: datetime,
+    lookups: FailureTally,
 ) -> Counter[GeocodeOutcome]:
     """Geocode pending events serially (Nominatim policy: max 1 req/s).
 
-    Returns per-outcome counts (see ``_apply_geocode_hit``). A transient HTTP
+    Returns per-outcome counts (see ``_apply_geocode_hit``) and records each
+    Nominatim request in ``lookups``. A transient HTTP
     failure counts as failed and changes nothing on the event: it neither
     starts the retry cooldown (geocode_attempted_at), mirroring refetch's
     throttle behavior, nor drops an out-of-bbox coord, which keeps failing the
@@ -266,6 +270,7 @@ async def _run_nominatim_pass(
                     log.warning("geocode failed address=%s: %s", raw_address, exc)
                     cache[query] = None
                     transient_failure_queries.add(query)
+                lookups.record(ok=query not in transient_failure_queries)
                 await asyncio.sleep(GEOCODE_REQUEST_DELAY_SECONDS)
 
             if query in transient_failure_queries:
@@ -331,7 +336,10 @@ async def geocode_pending(db: AsyncSession) -> dict:
     # next Nominatim or LLM call, so no lock is held over the network (#723).
     healed = await _self_heal_out_of_bbox_coords(db, now)
     await db.commit()
-    venues_geocoded, venues_failed = await geocode_pending_venues(db, now)
+    # Both Nominatim passes share one tally. The summary's ``failed`` can't stand
+    # in for it: that also counts addresses Nominatim doesn't know.
+    lookups = FailureTally()
+    venues_geocoded, venues_failed = await geocode_pending_venues(db, now, lookups)
     synced = await _sync_venue_linked_coords(db, now)
     await db.commit()
     extracted = await extract_address_from_venue_name(db)
@@ -365,7 +373,10 @@ async def geocode_pending(db: AsyncSession) -> dict:
     counts: Counter[GeocodeOutcome] = Counter()
     if pending:
         cache = await _build_geocode_cache(db, now)
-        counts = await _run_nominatim_pass(db, list(pending), cache, now)
+        counts = await _run_nominatim_pass(db, list(pending), cache, now, lookups)
+    # Commit first: a deadlock here re-runs the job, which would log twice.
+    await db.commit()
+    log_if_degraded(JOB_ID_GEOCODE_PENDING, lookups)
 
     return {
         "pending": len(pending),

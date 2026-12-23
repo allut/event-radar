@@ -45,6 +45,11 @@ LOG_EVENT_EXPLORE_CEILING_OVERFLOW = "explore_ceiling_overflow"
 # this event too (#675).
 LOG_EVENT_INGEST_SOURCE_FAILED = "ingest_source_failed"
 
+# A scheduled job caught failures on at least half its items and still reported job_run
+# ok (carries `job`, `failed`, `attempted`, and `host` for a per-site job). The
+# "Scheduled job failed" monitor matches it too (#733).
+LOG_EVENT_JOB_DEGRADED = "job_degraded"
+
 # `status` field values for LOG_EVENT_JOB_RUN.
 LOG_STATUS_OK = "ok"
 LOG_STATUS_ERROR = "error"

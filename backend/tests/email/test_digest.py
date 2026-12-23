@@ -16,6 +16,7 @@ from app.email.digest import (
 from app.email.styles import _THEME_CLASS_RULES
 from app.i18n import TRANSLATIONS, t, ti
 from app.promotions.digest_slot import DigestSlot
+from tests.conftest import degraded_records
 
 
 # ---------------------------------------------------------------------------
@@ -668,6 +669,55 @@ class TestSendDailyDigestsDryRun:
 
         assert "dry_run" in result
         assert result["dry_run"] is False
+
+
+class TestSendDailyDigestsFailures:
+    """#733: a failed send is caught, so the job still reports ok. The literals
+    are the "Scheduled job failed" monitor's query values."""
+
+    async def _run(self, mock_db, make_user, make_event, *, failing: set[int]):
+        users = [make_user(user_id=i) for i in (1, 2, 3, 4)]
+        feeds = [MagicMock(user_id=u.id, event_ids=[100]) for u in users[:3]]
+        pages = [[u.id for u in users], users, feeds, [make_event(event_id=100)]]
+        mock_db.scalars = AsyncMock(
+            side_effect=[MagicMock(all=MagicMock(return_value=p)) for p in pages]
+        )
+
+        async def _send(_email, _locale, _events, _today, user_id, **_kwargs):
+            if user_id in failing:
+                raise RuntimeError("Resend returned 500")
+
+        with (
+            patch("app.email.digest.send_digest_email", new=_send),
+            patch("app.email.digest._load_page_slots", new=AsyncMock(return_value={})),
+        ):
+            return await send_daily_digests(mock_db)
+
+    @pytest.mark.asyncio
+    async def test_failed_sends_are_counted_apart_from_users_without_a_feed(
+        self, mock_db, make_user, make_event
+    ):
+        result = await self._run(mock_db, make_user, make_event, failing={1})
+
+        assert (result["sent"], result["errored"], result["skipped"]) == (2, 1, 1)
+
+    @pytest.mark.asyncio
+    async def test_mostly_failed_run_logs_one_alertable_event(
+        self, mock_db, make_user, make_event, caplog
+    ):
+        await self._run(mock_db, make_user, make_event, failing={1, 2})
+
+        [record] = degraded_records(caplog)
+        assert record.job == "send_daily_digests"
+        assert (record.failed, record.attempted) == (2, 3)
+
+    @pytest.mark.asyncio
+    async def test_one_failure_among_several_does_not_alert(
+        self, mock_db, make_user, make_event, caplog
+    ):
+        await self._run(mock_db, make_user, make_event, failing={1})
+
+        assert degraded_records(caplog) == []
 
 
 class TestThemeClassHooksPresent:

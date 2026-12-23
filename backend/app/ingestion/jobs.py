@@ -30,6 +30,7 @@ from app.constants.log_events import (
 from app.db import AsyncSessionLocal
 from app.dedup.llm_tiebreaker import run_dedup_pass_llm
 from app.ingestion.registry import ADAPTER_REGISTRY
+from app.job_health import FailureTally, log_if_degraded
 from app.models.ingestion import Source
 from app.db import is_deadlock, run_in_session
 
@@ -241,7 +242,7 @@ def _aggregate_summaries(summaries: list[dict]) -> dict:
     """Combine numeric fields (excluding bools) across pass summaries.
 
     Covers both summary shapes: classify (attempted/succeeded/failed, all
-    summed) and dedup (fresh_calls/llm_confirmed/deferred_pairs/updated summed;
+    summed) and dedup (fresh_calls/failed_calls/llm_confirmed/deferred_pairs/updated summed;
     total/candidate_pairs/grouped/groups take the last pass's value).
     """
     totals: dict = {}
@@ -317,16 +318,51 @@ async def _drain_backlog(
     return _aggregate_summaries(summaries) if aggregate else summary
 
 
+def _tallied(
+    run_once: Callable[[], Awaitable[dict]],
+    tally: FailureTally,
+    *,
+    attempted_key: str,
+    failed_key: str,
+) -> Callable[[], Awaitable[dict]]:
+    """``run_once``, adding each pass's attempts and failures to ``tally``, so a
+    drain is judged as one run however many passes it takes."""
+
+    async def _run() -> dict:
+        summary = await run_once()
+        tally.attempted += summary.get(attempted_key, 0)
+        tally.failed += summary.get(failed_key, 0)
+        return summary
+
+    return _run
+
+
 async def dedup_pass_drained() -> dict:
     """dedup_pass, re-run on a short interval while pairs remain deferred."""
-    return await _drain_backlog(dedup_pass, _dedup_has_backlog, JOB_LABEL_DEDUP_DRAIN)
+    tally = FailureTally()
+    summary = await _drain_backlog(
+        _tallied(
+            dedup_pass, tally, attempted_key="fresh_calls", failed_key="failed_calls"
+        ),
+        _dedup_has_backlog,
+        JOB_LABEL_DEDUP_DRAIN,
+    )
+    log_if_degraded(JOB_LABEL_DEDUP_PASS, tally)
+    return summary
 
 
 async def classify_pending_drained() -> dict:
     """classify_pending, re-run while a full batch keeps making progress."""
-    return await _drain_backlog(
-        classify_pending_job, _classify_has_backlog, JOB_ID_CLASSIFY_PENDING
+    tally = FailureTally()
+    summary = await _drain_backlog(
+        _tallied(
+            classify_pending_job, tally, attempted_key="attempted", failed_key="failed"
+        ),
+        _classify_has_backlog,
+        JOB_ID_CLASSIFY_PENDING,
     )
+    log_if_degraded(JOB_ID_CLASSIFY_PENDING, tally)
+    return summary
 
 
 async def dedup_pass_drain_now() -> dict:

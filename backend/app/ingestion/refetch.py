@@ -63,6 +63,7 @@ from app.constants.ingestion import (
     SOURCE_SLUG_PILETILEVI,
     VENUE_NAME_MAX_LEN,
 )
+from app.constants.jobs import JOB_ID_REFETCH_EVENT_DETAILS
 from app.constants.reports import REPORT_AUTO_RESOLVE_NOTE
 from app.ingestion.selectors import (
     ESTONIA_CONCERT_HALL_HOST,
@@ -113,6 +114,7 @@ from app.ingestion.sources.piletilevi import (
     piletilevi_store_login,
     piletilevi_store_price_fields,
 )
+from app.job_health import FailureTally, log_if_degraded
 from app.models.ingestion import Source
 from app.models.events import Event, EventSource
 
@@ -522,6 +524,8 @@ async def refetch_event_details(db: AsyncSession) -> dict:
         client: httpx.AsyncClient, host_events: list[Event]
     ) -> None:
         nonlocal last_commit
+        # Judged per host: a blocked site must not be averaged away by the others.
+        tally = FailureTally()
         async with host_semaphore:
             for event in host_events:
                 if time.monotonic() >= run_deadline:
@@ -538,6 +542,7 @@ async def refetch_event_details(db: AsyncSession) -> dict:
                     gone_due,
                     store_session,
                 )
+                tally.record(ok=fetched)
                 if fetched:
                     await asyncio.sleep(REFETCH_REQUEST_DELAY_SECONDS)
                 if time.monotonic() - last_commit >= REFETCH_COMMIT_INTERVAL_SECONDS:
@@ -549,6 +554,11 @@ async def refetch_event_details(db: AsyncSession) -> dict:
                     async with commit_lock:
                         await db.commit()
                         last_commit = time.monotonic()
+        log_if_degraded(
+            JOB_ID_REFETCH_EVENT_DETAILS,
+            tally,
+            host=normalized_hostname(host_events[0].url),
+        )
 
     # Follow Fienta's locale 302-redirects with a host-pinning SSRF guard
     # (see _allowed_refetch_hosts for why the allowlist is intersected).

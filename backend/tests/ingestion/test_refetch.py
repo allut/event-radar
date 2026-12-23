@@ -37,7 +37,7 @@ from app.ingestion.sources.kumu import kumu_localized_text
 from app.email.resend import resend_http_client
 from app.models.events import Event, EventReport
 from app.models.users import User
-from tests.conftest import count_statements
+from tests.conftest import count_statements, degraded_records
 
 # --- HTML builders -----------------------------------------------------------
 
@@ -584,6 +584,46 @@ class TestThrottleBump:
         ):
             summary = await refetch_event_details(mock_db)
         assert summary["failed"] == 1
+
+
+class TestDegradedHost:
+    @pytest.mark.asyncio
+    async def test_blocked_host_alerts_though_another_host_is_healthy(
+        self, mock_db, caplog
+    ):
+        """#733: Piletilevi refusing every page must not be averaged away by a
+        healthy Fienta. A 404 is an answer from the site, not a failure."""
+        piletilevi = [
+            _future_event(id=i, url=f"https://www.piletilevi.ee/en/tickets/{i}/x")
+            for i in range(1, 7)
+        ]
+        fienta = [
+            _future_event(id=i, url=f"https://fienta.com/event-{i}")
+            for i in range(11, 31)
+        ]
+        mock_db.scalars.return_value = MagicMock(
+            all=MagicMock(return_value=piletilevi + fienta)
+        )
+
+        async def fake_get(_client, url, **_kwargs):
+            if "piletilevi" not in url:
+                return _resp("<html><body>no jsonld here</body></html>")
+            status = 404 if url.endswith("/1/x") else 403
+            request = httpx.Request("GET", url)
+            raise httpx.HTTPStatusError(
+                str(status), request=request, response=httpx.Response(status)
+            )
+
+        with (
+            patch("app.ingestion.refetch.http_get", new=fake_get),
+            patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
+        ):
+            await refetch_event_details(mock_db)
+
+        [record] = degraded_records(caplog)
+        assert record.job == "refetch_event_details"
+        assert "piletilevi" in record.host
+        assert (record.failed, record.attempted) == (5, 6)
 
 
 class TestRunDeadline:

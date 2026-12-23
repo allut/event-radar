@@ -13,7 +13,7 @@ from app.ingestion.jobs import (
     dedup_pass_drain_now,
     dedup_pass_drained,
 )
-from tests.conftest import deadlock_error
+from tests.conftest import deadlock_error, degraded_records
 
 
 @pytest.mark.asyncio
@@ -283,3 +283,46 @@ async def test_classify_pending_drain_now_no_sleep_aggregated(monkeypatch):
         "succeeded": 65,
         "passes": 3,
     }
+
+
+@pytest.mark.asyncio
+async def test_classify_outage_logs_one_alertable_event(monkeypatch, caplog):
+    # #733: every LLM call failed, yet job_run says ok.
+    monkeypatch.setattr(
+        "app.ingestion.jobs.classify_pending_job",
+        AsyncMock(return_value={"attempted": 8, "succeeded": 0, "failed": 8}),
+    )
+
+    await classify_pending_drained()
+
+    [record] = degraded_records(caplog)
+    assert record.job == "classify_pending"
+    assert (record.failed, record.attempted) == (8, 8)
+
+
+@pytest.mark.asyncio
+async def test_dedup_outage_over_several_passes_logs_one_event(monkeypatch, caplog):
+    monkeypatch.setattr("app.ingestion.jobs.asyncio.sleep", AsyncMock())
+    passes = [
+        {"fresh_calls": 100, "failed_calls": 90, "deferred_pairs": 20},
+        {"fresh_calls": 20, "failed_calls": 20, "deferred_pairs": 0},
+    ]
+    monkeypatch.setattr("app.ingestion.jobs.dedup_pass", AsyncMock(side_effect=passes))
+
+    await dedup_pass_drained()
+
+    [record] = degraded_records(caplog)
+    assert record.job == "dedup pass"
+    assert (record.failed, record.attempted) == (110, 120)
+
+
+@pytest.mark.asyncio
+async def test_one_event_that_never_classifies_does_not_alert(monkeypatch, caplog):
+    monkeypatch.setattr(
+        "app.ingestion.jobs.classify_pending_job",
+        AsyncMock(return_value={"attempted": 1, "succeeded": 0, "failed": 1}),
+    )
+
+    await classify_pending_drained()
+
+    assert degraded_records(caplog) == []
