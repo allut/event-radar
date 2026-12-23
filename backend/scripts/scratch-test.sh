@@ -1,13 +1,62 @@
 #!/usr/bin/env bash
 # Run pytest against a throwaway Postgres database, never the dev one.
 # Usage (from anywhere): bash backend/scripts/scratch-test.sh [--no-db] [pytest args]
+#                        bash backend/scripts/scratch-test.sh --shards N [pytest options]
 # Test paths may be relative to backend/ (tests/...) or to the repo root (backend/tests/...).
 # --no-db skips creating and migrating the database, for tests that never touch one
 # (tests/test_move_to_shared.py). DATABASE_URL still names a scratch database, so conftest
 # keeps refusing the dev one, but that database does not exist.
+# --shards N runs the whole suite as N parallel pytest processes, each on its own database.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+MAX_SHARDS=5  # each pytest process holds a few hundred MB
+
+# Deal the test files out largest first, each to the shard with the fewest bytes so far.
+run_shards() {
+  local n="$1" logs failed=0 i pids=() files
+  shift
+  logs="$(mktemp -d)"
+  find tests -name 'test_*.py' -exec wc -c {} + | awk '$2 != "total"' | sort -k1,1nr -k2 \
+    | awk -v n="$n" -v dir="$logs" '{
+        best = 1
+        for (i = 2; i <= n; i++) if (load[i] < load[best]) best = i
+        load[best] += $1
+        print $2 > (dir "/" best ".files")
+      }'
+  for ((i = 1; i <= n; i++)); do
+    mapfile -t files <"$logs/$i.files"
+    bash scripts/scratch-test.sh "${files[@]}" "$@" >"$logs/$i.log" 2>&1 &
+    pids+=($!)
+  done
+  for ((i = 1; i <= n; i++)); do
+    if wait "${pids[i - 1]}"; then
+      echo "shard $i/$n: $(tail -n 1 "$logs/$i.log")"
+    else
+      failed=1
+      echo "shard $i/$n FAILED:"
+      cat "$logs/$i.log"
+    fi
+  done
+  rm -rf "$logs"
+  return "$failed"
+}
+
+if [[ "${1:-}" == "--shards" ]]; then
+  if ! [[ "${2:-}" =~ ^[0-9]+$ ]] || (($2 < 1 || $2 > MAX_SHARDS)); then
+    echo "--shards takes a number from 1 to $MAX_SHARDS" >&2
+    exit 2
+  fi
+  for arg in "${@:3}"; do
+    case "$arg" in
+      --cov*) echo "--shards can't measure coverage: the shards would overwrite one data file" >&2; exit 2 ;;
+      tests/* | backend/tests/*) echo "--shards runs the whole suite; drop it to run $arg" >&2; exit 2 ;;
+    esac
+  done
+  run_shards "${@:2}"
+  exit
+fi
 
 NO_DB=false
 if [[ "${1:-}" == "--no-db" ]]; then
