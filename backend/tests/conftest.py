@@ -11,6 +11,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 import pytest_asyncio
 from sqlalchemy import event as sa_event
@@ -157,6 +158,19 @@ def patch_client(monkeypatch):
         return post
 
     return _factory
+
+
+@pytest.fixture
+def admin_notice_post(patch_client, monkeypatch):
+    """The mock Resend `.post` with sending configured and admin notices going to
+    owner@radar.example."""
+    from app.config import settings
+    from app.email import resend
+
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "re_key")
+    monkeypatch.setattr(settings, "CONTACT_TO_ADDRESS", "owner@radar.example")
+    monkeypatch.setattr(settings, "FRONTEND_URL", "https://radar.example")
+    return patch_client(resend, MagicMock(status_code=httpx.codes.OK, text="ok"))
 
 
 @pytest.fixture

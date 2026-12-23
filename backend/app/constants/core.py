@@ -35,12 +35,14 @@ LOGIN_PATH = "/login"
 HOME_PATH = "/"
 ONBOARDING_PATH = "/onboarding"
 # Frontend paths linked from transactional emails (app/email/report_notify.py,
-# report_reporter.py, digest.py) — built with settings.FRONTEND_URL as a prefix,
+# organizer_admin.py, report_reporter.py, digest.py) — built with settings.FRONTEND_URL as a prefix,
 # plus the recipient's locale prefix (app/email/links.py) for the
 # user-facing ones.
 EVENTS_PATH = "/events"
 SETTINGS_PATH = "/settings"
 ADMIN_REPORTS_PATH = "/admin/reports"
+ADMIN_SUBMISSIONS_PATH = "/admin/submissions"
+ADMIN_CLAIMS_PATH = "/admin/claims"
 UNSUBSCRIBE_PATH = "/unsubscribe"
 ADS_OFF_PATH = "/email-consent-off"
 

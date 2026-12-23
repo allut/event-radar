@@ -221,3 +221,58 @@ PROMOTION_REQUEST_NOTIFY_TEXT = (
 PROMOTION_PAYMENT_NOTIFY_SUBJECT = "[Event Radar] {headline}"
 PROMOTION_PAYMENT_NOTIFY_HTML = "<p><strong>{headline}</strong></p><p>{detail}</p><p><a href='{href}'>Open in the admin console</a></p>"
 PROMOTION_PAYMENT_NOTIFY_TEXT = "{headline}\n\n{detail}\n\nOpen: {href}\n"
+
+# Admin notice: an organizer submitted an event (#738).
+SUBMISSION_NOTIFY_SUBJECT = "New submission ({outcome}): {title}"
+SUBMISSION_NOTIFY_HTML = (
+    "<p><strong>Event:</strong> {title}</p>"
+    "<p><strong>Starts:</strong> {starts_at} (Tallinn)</p>"
+    "<p><strong>Organizer:</strong> {organizer}</p>"
+    "<p><strong>Outcome:</strong> {outcome}</p>"
+    "<p><a href='{href}'>Open in the admin console</a></p>"
+)
+SUBMISSION_NOTIFY_TEXT = (
+    "Event: {title}\n"
+    "Starts: {starts_at} (Tallinn)\n"
+    "Organizer: {organizer}\n"
+    "Outcome: {outcome}\n\n"
+    "Open: {href}\n"
+)
+SUBMISSION_NOTIFY_SUBJECT_LIVE = "live"
+SUBMISSION_NOTIFY_SUBJECT_WAITING = "waiting for approval"
+SUBMISSION_NOTIFY_SUBJECT_NOT_LIVE = "not live"
+SUBMISSION_NOTIFY_OUTCOME_LIVE = "Live"
+SUBMISSION_NOTIFY_OUTCOME_WAITING = "Waiting for approval: the organizer is unverified"
+SUBMISSION_NOTIFY_OUTCOME_NOT_LIVE = "Not live (current status: {status})"
+
+# Admin notice: an organizer created a claim (#738). The subject says whether
+# the admin has to act.
+CLAIM_NOTIFY_SUBJECT = "{outcome}: {title}"
+CLAIM_NOTIFY_HTML = (
+    "<p><strong>Event:</strong> {title}</p>"
+    "<p><strong>Claim kind:</strong> {kind}</p>"
+    "<p><strong>Organizer:</strong> {organizer}</p>"
+    "<p><strong>Verification:</strong> {mechanism}</p>"
+    "{justification_line}"
+    "<p><strong>Outcome:</strong> {outcome}</p>"
+    "<p><a href='{href}'>Open in the admin console</a></p>"
+)
+CLAIM_NOTIFY_JUSTIFICATION_HTML = "<p><strong>Justification:</strong> {text}</p>"
+CLAIM_NOTIFY_TEXT = (
+    "Event: {title}\n"
+    "Claim kind: {kind}\n"
+    "Organizer: {organizer}\n"
+    "Verification: {mechanism}\n"
+    "{justification_line}"
+    "Outcome: {outcome}\n\n"
+    "Open: {href}\n"
+)
+CLAIM_NOTIFY_JUSTIFICATION_TEXT = "Justification: {text}\n"
+CLAIM_NOTIFY_KIND_PUBLISHER = "Publisher"
+CLAIM_NOTIFY_KIND_SERIES = "Series"
+CLAIM_NOTIFY_SUBJECT_GRANTED = "New claim (auto-granted)"
+CLAIM_NOTIFY_SUBJECT_REVIEW = "Action needed: claim to review"
+CLAIM_NOTIFY_SUBJECT_PROOF = "New claim (waiting for the organizer's proof)"
+CLAIM_NOTIFY_OUTCOME_GRANTED = "Auto-granted"
+CLAIM_NOTIFY_OUTCOME_REVIEW = "Needs admin review"
+CLAIM_NOTIFY_OUTCOME_PROOF = "Waiting for the organizer's proof, nothing to do"

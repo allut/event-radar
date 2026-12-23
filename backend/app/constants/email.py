@@ -106,3 +106,6 @@ WEBHOOK_REASON_SENDER_NOT_ALLOWLISTED = "sender not allowlisted"
 HEADER_LIST_UNSUBSCRIBE_POST = "List-Unsubscribe-Post"
 LIST_UNSUBSCRIBE_ONE_CLICK = "List-Unsubscribe=One-Click"
 DIGEST_CATEGORY_FALLBACK = "event"
+
+# Tallinn-time event start in admin notices (app/email/organizer_admin.py).
+ADMIN_NOTICE_DATETIME_FORMAT = "%Y-%m-%d %H:%M"

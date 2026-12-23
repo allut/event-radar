@@ -50,6 +50,7 @@ from app.constants.events import (
 )
 from app.constants.http import HTTP_TIMEOUT_SECONDS
 from app.constants.ingestion import SOURCE_SLUG_USER_SUBMISSION
+from app.constants.log_events import LOG_EVENT_EMAIL_SEND_FAILED
 from app.constants.organizer import (
     CLOUDINARY_UPLOAD_URL_TEMPLATE,
     ERROR_DAILY_IMAGE_UPLOAD_LIMIT,
@@ -85,6 +86,7 @@ from app.constants.rate_limits import RATE_LIMIT_BROWSE, RATE_LIMIT_SUBMIT
 from app.constants.reports import REPORT_AUTO_RESOLVE_NOTE
 from app.constants.security import URL_MAX_LEN
 from app.db import get_db
+from app.email.organizer_admin import send_submission_notice
 from app.promotions.organizer_view import promotion_flags_for
 from app.promotions.restriction import reassess_after_edit
 from app.promotions.windows import now_tallinn
@@ -402,6 +404,8 @@ async def submit_event(
     # for the same underlying pitfall).
     event_id = event.id
     event_slug = event.slug
+    event_title = event.title_orig
+    event_starts_at = event.starts_at
 
     if venue is not None:
         # event.venue_name/venue_address were written NULL (FK is the sole
@@ -430,6 +434,22 @@ async def submit_event(
     await publish_pending(db, event_ids=[event_id], diagnostics=False)
     final_status = await db.scalar(select(Event.status).where(Event.id == event_id))
     await db.commit()
+
+    try:
+        await send_submission_notice(
+            event_id=event_id,
+            title=event_title,
+            starts_at=event_starts_at,
+            event_status=final_status,
+            organizer=current_organizer,
+        )
+    except Exception:
+        log.error(
+            "Failed to send submission notice (event_id=%s)",
+            event_id,
+            exc_info=True,
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
+        )
 
     return {"id": event_id, "slug": event_slug, "status": final_status}
 
