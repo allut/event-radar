@@ -1,4 +1,7 @@
 {
+  "env": {
+    "GH_REPO": "allut/event-radar"
+  },
   "hooks": {
     "PreToolUse": [
       {
