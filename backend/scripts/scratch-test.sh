@@ -7,11 +7,31 @@
 # (tests/test_move_to_shared.py). DATABASE_URL still names a scratch database, so conftest
 # keeps refusing the dev one, but that database does not exist.
 # --shards N runs the whole suite as N parallel pytest processes, each on its own database.
+# A whole-suite run waits for any other one, backend or frontend: together they can use up the
+# memory of a small machine. frontend/src/test/heavyRunLock.ts takes the same lock.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 MAX_SHARDS=5  # each pytest process holds a few hundred MB
+HEAVY_RUN_LOCK="${TMPDIR:-/tmp}/event-radar-heavy-run.lock"
+
+# Hold the lock until this script exits. The caller closes fd 9 for its children.
+take_heavy_run_lock() {
+  command -v flock >/dev/null || return 0
+  exec 9>>"$HEAVY_RUN_LOCK"
+  flock -n 9 && return
+  echo "Waiting for another full test run to finish ($HEAVY_RUN_LOCK)" >&2
+  flock 9
+}
+
+names_a_test() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in tests/* | backend/tests/* | *.py | *.py::*) return 0 ;; esac
+  done
+  return 1
+}
 
 # Deal the test files out largest first, each to the shard with the fewest bytes so far.
 run_shards() {
@@ -27,7 +47,7 @@ run_shards() {
       }'
   for ((i = 1; i <= n; i++)); do
     mapfile -t files <"$logs/$i.files"
-    bash scripts/scratch-test.sh "${files[@]}" "$@" >"$logs/$i.log" 2>&1 &
+    bash scripts/scratch-test.sh "${files[@]}" "$@" >"$logs/$i.log" 2>&1 9>&- &
     pids+=($!)
   done
   for ((i = 1; i <= n; i++)); do
@@ -54,9 +74,12 @@ if [[ "${1:-}" == "--shards" ]]; then
       tests/* | backend/tests/*) echo "--shards runs the whole suite; drop it to run $arg" >&2; exit 2 ;;
     esac
   done
+  take_heavy_run_lock
   run_shards "${@:2}"
   exit
 fi
+
+names_a_test "$@" || take_heavy_run_lock
 
 NO_DB=false
 if [[ "${1:-}" == "--no-db" ]]; then
