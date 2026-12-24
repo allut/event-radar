@@ -78,5 +78,6 @@ if staged '^(backend/app/constants/|frontend/src/constants/|shared/)'; then
     git checkout-index -a --prefix="$copies_root/"
   fi
   out=$(bash "$copies_root/backend/scripts/scratch-test.sh" --no-db \
-    tests/test_move_to_shared.py::test_no_constant_is_copied_by_hand_across_stacks -q 2>&1) || { echo "$out"; exit 1; }
+    tests/test_move_to_shared.py::test_no_constant_is_copied_by_hand_across_stacks \
+    tests/test_move_to_shared.py::test_no_set_of_values_is_copied_by_hand_across_stacks -q 2>&1) || { echo "$out"; exit 1; }
 fi

@@ -883,6 +883,149 @@ def find_hand_copies(root: Path = REPO) -> list[HandCopy]:
 
 
 # ---------------------------------------------------------------------------
+# Value copies
+# ---------------------------------------------------------------------------
+
+VALUE_COPY_MIN_SHARED = 3
+_TS_STRING_OR_COMMENT = re.compile(
+    r"'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`(?:\\.|[^`\\])*`|//[^\n]*|/\*.*?\*/",
+    re.S,
+)
+# `type Name =`, `field:` or `field?:`, then two or more quoted alternatives.
+_TS_STRING_UNION = re.compile(
+    r"(?P<name>[A-Za-z_$][\w$]*)\??\s*[:=]\s*(?:\|\s*)?"
+    r"(?P<members>'[^'\n]+'(?:\s*\|\s*'[^'\n]+')+)"
+)
+_TS_OBJECT_STRING_VALUE = re.compile(r":\s*'([^'\n]+)'")
+
+
+@dataclass
+class ValueCopy:
+    """A frontend set of strings that repeats a backend or shared/ family's values."""
+
+    name: str
+    backend: str  # repo-relative path: family
+    frontend: str  # repo-relative path:line
+    shared: list[str]
+
+
+def _prefix_families(strings: dict[str, str]) -> dict[str, set[str]]:
+    """`PREFIX_*` to its constants' values, for each prefix enough constants share."""
+    members: dict[str, set[str]] = {}
+    for name in strings:
+        words = name.split("_")
+        for i in range(1, len(words)):
+            members.setdefault("_".join(words[:i]) + "_*", set()).add(name)
+    return {
+        prefix: {strings[n] for n in names}
+        for prefix, names in members.items()
+        if len(names) >= VALUE_COPY_MIN_SHARED
+    }
+
+
+def _families(values: dict[str, object]) -> dict[str, set[str]]:
+    families = _prefix_families({n: v for n, v in values.items() if isinstance(v, str)})
+    for name, value in values.items():
+        if isinstance(value, (list, tuple, set, frozenset)):
+            families[name] = {v for v in value if isinstance(v, str)}
+    return families
+
+
+def _backend_values(tree: ast.Module) -> dict[str, object]:
+    """Each definition's literal value, reading `frozenset({...})` as its set."""
+    values: dict[str, object] = {}
+    for name, definition in _definitions(tree).items():
+        node = definition.value
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in ("frozenset", "set", "tuple")
+            and len(node.args) == 1
+        ):
+            node = node.args[0]
+        if node is not None:
+            try:
+                values[name] = ast.literal_eval(node)
+            except ValueError:
+                continue
+    return values
+
+
+def _ts_string_sets(ws: Workspace, path: Path) -> list[tuple[int, str, set[str]]]:
+    """(line, name, strings) of each string union, string list, object of strings and
+    `PREFIX_*` group of constants. An object keyed by the strings isn't a copy of them:
+    TypeScript checks its keys against the type that is."""
+    text = _TS_STRING_OR_COMMENT.sub(
+        lambda m: re.sub(r"[^\n]", " ", m[0]) if m[0][0] == "/" else m[0],
+        ws.read(path),
+    )
+    sets = [
+        (
+            text.count("\n", 0, m.start()) + 1,
+            m["name"],
+            set(re.findall(r"'([^']+)'", m["members"])),
+        )
+        for m in _TS_STRING_UNION.finditer(text)
+    ]
+    strings: dict[str, str] = {}
+    lines: dict[str, int] = {}
+    for d in _ts_definitions(ws, path):
+        if isinstance(d.value, list):
+            sets.append((d.line, d.name, set(d.value)))
+        elif isinstance(d.value, str):
+            strings[d.name] = d.value
+            lines[d.name] = d.line
+        elif d.value is None:
+            sets.append((
+                d.line,
+                d.name,
+                set(_TS_OBJECT_STRING_VALUE.findall(text[d.start : d.end])),
+            ))
+    for prefix, group in _prefix_families(strings).items():
+        first = min(lines[n] for n in strings if n.startswith(prefix[:-1]))
+        sets.append((first, prefix, group))
+    return sorted(sets, key=lambda s: (s[0], s[1]))
+
+
+def find_value_copies(root: Path = REPO) -> list[ValueCopy]:
+    """Frontend string sets mostly made of one backend or shared/ family's values,
+    whatever the names. `find_hand_copies` sees only a copy that kept its name."""
+    ws = Workspace(root.resolve())
+    families: dict[str, set[str]] = {}
+    for path in sorted((ws.root / "backend" / "app" / "constants").glob("*.py")):
+        for name, group in _families(_backend_values(ast.parse(ws.read(path)))).items():
+            families[f"{ws.rel(path)}: {name}"] = group
+    config = ws.root / "shared" / "app-config.json"
+    for name, group in _families(json.loads(ws.read(config))["scalars"]).items():
+        families[f"{ws.rel(config)}: {name}"] = group
+
+    copies = []
+    for path in _ts_constants_files(ws.root):
+        for line, name, strings in _ts_string_sets(ws, path):
+            # Most values in common, then the tightest family, then the most specific name.
+            family = min(
+                families,
+                key=lambda f: (
+                    -len(strings & families[f]),
+                    len(families[f]),
+                    -len(f),
+                    f,
+                ),
+                default=None,
+            )
+            shared = strings & families[family] if family else set()
+            if (
+                family
+                and len(shared) >= VALUE_COPY_MIN_SHARED
+                and len(shared) * 2 > len(strings)
+            ):
+                copies.append(
+                    ValueCopy(name, family, f"{ws.rel(path)}:{line}", sorted(shared))
+                )
+    return copies
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 

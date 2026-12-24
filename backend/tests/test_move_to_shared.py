@@ -559,6 +559,71 @@ def test_hand_copies_are_same_named_literals_in_both_stacks(repo: Path) -> None:
     ]
 
 
+def test_value_copies_are_sets_that_repeat_a_backend_family_under_other_names(
+    repo: Path,
+) -> None:
+    _write(
+        repo,
+        {
+            BACKEND_CONSTANTS: """
+            FIXTURE_STATE_REPO_DEFAULT = "fx_repo_default"
+            FIXTURE_STATE_STALE = "fx_stale"
+            FIXTURE_STATE_INVALID = "fx_invalid"
+            FIXTURE_KINDS = frozenset({"fx_a", "fx_b", "fx_c"})
+        """,
+            FRONTEND_CONSTANTS: """
+            import { BROWSE_PAGE_SIZE } from '../_generated/sharedConstants.js';
+
+            export type Status =
+              | 'fx_repo_default'
+              | 'fx_stale' // not a 'quoted' value
+              | 'fx_invalid'
+              | 'orphaned';
+            export const CHOICES = ['fx_a', 'fx_b', 'fx_c'] as const;
+            export const LOOKUP = { A: 'fx_a', B: 'fx_b', C: 'fx_c' } as const;
+            export const TAB_ONE = 'fx_a';
+            export const TAB_TWO = 'fx_b';
+            export const TAB_THREE = 'fx_c';
+            export interface Row {
+              state: 'fx_repo_default' | 'fx_stale' | 'fx_invalid';
+            }
+
+            export type TwoShared = 'fx_a' | 'fx_b';
+            export type MostlyOther = 'fx_a' | 'fx_b' | 'fx_c' | 'p' | 'q' | 'r';
+            export const LABELS = { fx_a: 'One', fx_b: 'Two', fx_c: 'Three' };
+            export const DERIVED = BROWSE_PAGE_SIZE;
+        """,
+        },
+    )
+
+    copies = mover.find_value_copies(repo)
+
+    states = ["fx_invalid", "fx_repo_default", "fx_stale"]
+    kinds = ["fx_a", "fx_b", "fx_c"]
+    state_family = f"{BACKEND_CONSTANTS}: FIXTURE_STATE_*"
+    kind_set = f"{BACKEND_CONSTANTS}: FIXTURE_KINDS"
+    assert [(c.name, c.frontend, c.backend, c.shared) for c in copies] == [
+        ("Status", f"{FRONTEND_CONSTANTS}:3", state_family, states),
+        ("CHOICES", f"{FRONTEND_CONSTANTS}:8", kind_set, kinds),
+        ("LOOKUP", f"{FRONTEND_CONSTANTS}:9", kind_set, kinds),
+        ("TAB_*", f"{FRONTEND_CONSTANTS}:10", kind_set, kinds),
+        ("state", f"{FRONTEND_CONSTANTS}:14", state_family, states),
+    ]
+
+
+def test_value_copies_cover_values_already_in_shared(repo: Path) -> None:
+    config = json.loads(_read(repo, "shared/app-config.json"))
+    config["scalars"] = {
+        f"FIXTURE_TONE_{v[-1].upper()}": v for v in ("fx_x", "fx_y", "fx_z")
+    }
+    (repo / "shared/app-config.json").write_text(json.dumps(config), encoding="utf-8")
+    _write(repo, {FRONTEND_CONSTANTS: "export type Tone = 'fx_x' | 'fx_y' | 'fx_z';\n"})
+
+    assert [(c.name, c.backend) for c in mover.find_value_copies(repo)] == [
+        ("Tone", "shared/app-config.json: FIXTURE_TONE_*")
+    ]
+
+
 # A same-named literal that stays in both stacks, with the reason it stays.
 _DERIVED_IN_FILE = "its backend constants file derives another value from it, so move_to_shared.py refuses the move"
 HAND_COPIES_ALLOWED: dict[str, str] = {
@@ -579,4 +644,35 @@ def test_no_constant_is_copied_by_hand_across_stacks() -> None:
             f"  {c.name}: {c.backend} = {c.backend_value!r}, {c.frontend} = {c.frontend_value!r}"
             for c in copies
         )
+    )
+
+
+# A set of strings that repeats a backend family under its own names, with the reason it stays.
+_PREDATES = "predates the check; move its values to shared/ when next changing them"
+VALUE_COPIES_ALLOWED: dict[str, str] = {
+    "admin.ts AdminTriggerId": _PREDATES,
+    "explore.ts SortOption": _PREDATES,
+    "feedback.ts Signal": _PREDATES,
+    "organizerPromotions.ts PROMOTION_LIST_STATUS": _PREDATES,
+    "promotions.ts PROMOTION_REQUEST_STATUS": _PREDATES,
+    "promotions.ts PROMOTION_STATE": _PREDATES,
+    "promotions.ts PROMOTION_STATUS": _PREDATES,
+    "promotions.ts PromotionPillTone": "pill colour names, three of them shared with the states by chance",
+    "sponsored.ts SponsoredExplanation": _PREDATES,
+}
+
+
+def test_no_set_of_values_is_copied_by_hand_across_stacks() -> None:
+    copies = {
+        f"{Path(c.frontend.rpartition(':')[0]).name} {c.name}": c
+        for c in mover.find_value_copies(REPO)
+    }
+
+    assert [c for key, c in copies.items() if key not in VALUE_COPIES_ALLOWED] == [], (
+        "a frontend set of strings repeats a backend one; define the values in shared/ "
+        "(docs/frontend.md i18n) and build the frontend set from _generated/, or allowlist "
+        "it in VALUE_COPIES_ALLOWED with the reason"
+    )
+    assert [key for key in VALUE_COPIES_ALLOWED if key not in copies] == [], (
+        "no longer a copy; drop it from VALUE_COPIES_ALLOWED"
     )
