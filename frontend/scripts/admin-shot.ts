@@ -1,0 +1,82 @@
+/**
+ * Hand-run: signs in to the local admin console, opens one route and saves a
+ * screenshot, so checking an admin change needs no throwaway Playwright script.
+ *
+ * Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--click <button name>]...
+ * Example: npx tsx scripts/admin-shot.ts /admin/runtime-config /tmp/shot.png --dark --click "Edit Seat"
+ *
+ * Restart the frontend dev server after the last edit: Vite may still serve the
+ * old module. The script waits for the server to come up.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { chromium } from 'playwright';
+import { TOTP_CODE_LENGTH } from '../src/constants/auth';
+import { ROUTES } from '../src/constants/routes';
+
+const ORIGIN = 'http://localhost:5173';
+const ENV_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'backend', '.env');
+// Covers the server's start and a first page load off the slow devcontainer mount.
+const SERVER_WAIT_MS = 60_000;
+const ACTION_TIMEOUT_MS = 10_000;
+// Lets fonts, queries and transitions finish.
+const SETTLE_MS = 500;
+
+function readEnv(name: string): string {
+  const value = new RegExp(`^${name}=(.*)$`, 'm').exec(readFileSync(ENV_PATH, 'utf8'))?.[1]?.trim();
+  if (!value) throw new Error(`${name} is missing from backend/.env`);
+  return value.replace(/^(["'])(.*)\1$/, '$2');
+}
+
+async function waitForServers(): Promise<void> {
+  const deadline = Date.now() + SERVER_WAIT_MS;
+  for (const url of [ORIGIN, `${ORIGIN}/api/health`]) {
+    while (!(await fetch(url).then((r) => r.ok, () => false))) {
+      if (Date.now() > deadline) throw new Error(`${url} did not answer in ${SERVER_WAIT_MS / 1000} s`);
+      await sleep(500);
+    }
+  }
+}
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    dark: { type: 'boolean', default: false },
+    click: { type: 'string', multiple: true, default: [] },
+  },
+});
+const [route, out] = positionals;
+if (!route || !out) {
+  console.error('Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--click <button name>]...');
+  process.exit(1);
+}
+
+await waitForServers();
+const browser = await chromium.launch();
+try {
+  // Without a stored override the console follows the device theme.
+  const page = await browser.newPage({ colorScheme: values.dark ? 'dark' : 'light', viewport: { width: 1360, height: 860 } });
+  page.setDefaultTimeout(ACTION_TIMEOUT_MS);
+  page.setDefaultNavigationTimeout(SERVER_WAIT_MS);
+  page.on('pageerror', (err) => console.error(`page error: ${err.message}`));
+
+  await page.goto(ORIGIN + ROUTES.adminLogin);
+  await page.getByLabel('Username').fill(readEnv('ADMIN_USERNAME'));
+  await page.getByLabel('Password').fill(readEnv('ADMIN_PASSWORD'));
+  // With ALLOW_INSECURE_DEV and no ADMIN_TOTP_SECRET, any code passes.
+  await page.getByLabel('TOTP code').fill('0'.repeat(TOTP_CODE_LENGTH));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((url) => url.pathname !== ROUTES.adminLogin);
+
+  await page.goto(ORIGIN + route);
+  for (const name of values.click) await page.getByRole('button', { name }).first().click();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(SETTLE_MS);
+  await page.screenshot({ path: out });
+  console.log(`Wrote ${out}`);
+} finally {
+  await browser.close();
+}

@@ -108,7 +108,7 @@ python -m mypy app ../scripts                # type-check
 
 The frontend's commands are the `frontend/package.json` scripts: `dev`, `build`, `type-check`, `lint`, `test` and `test:coverage`.
 
-- **CI runs ruff, mypy, eslint and type-check.** `.githooks/pre-commit` runs them on staged areas.
+- **CI runs ruff, mypy, eslint and type-check.** `bash scripts/check.sh` runs them on what you changed, and `.githooks/pre-commit` on what you stage.
 - **Shared values and translations live in `shared/`.** After an edit, run `python scripts/generate_shared.py` and commit the JSON and the regenerated `_generated/` files together.
 - **Bump the version with `python scripts/bump_version.py [patch|minor|major]`** on `master`. The version lives in `frontend/package.json`. The script commits, tags `vX.Y.Z` and pushes `master` with the tag, so local commits not yet on `origin` go out too. `--help` lists the dry-run and no-push flags.
 - **Running the pipeline locally:** with the scheduler off, the feed stays empty until you trigger the stages yourself. Sign in at `/admin/login` and run them from `/admin/pipeline`. Locally, either set `ADMIN_PASSWORD` and `ADMIN_TOTP_SECRET`, or set `ALLOW_INSECURE_DEV=true` and leave both unset.

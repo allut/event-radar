@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# The quick checks: the ones CI's lint job runs plus the guard tests, on the areas
+# that changed. No database and no full test suite.
+# Usage: bash scripts/check.sh            # everything changed since HEAD
+#        bash scripts/check.sh --staged   # what the commit stages (.githooks/pre-commit)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+if [ "${1:-}" = --staged ]; then
+  staged_only=true
+  files=$(git diff --cached --name-only --diff-filter=ACMR)
+else
+  staged_only=false
+  files=$(git diff --name-only --diff-filter=ACMR HEAD; git ls-files --others --exclude-standard)
+fi
+
+changed() { grep -qE "$1" <<<"$files"; }
+
+# Whether files under the given paths differ from the index, untracked ones included.
+unstaged() { ! git diff --quiet -- "$@" || [ -n "$(git ls-files --others --exclude-standard -- "$@")" ]; }
+
+if changed '^(shared/|backend/app/_generated/|frontend/src/_generated/)'; then
+  echo "check: generated files"
+  python scripts/generate_shared.py --check
+fi
+
+# The backend checks read files from disk, so with unstaged or untracked backend
+# or scripts/ changes they would pass on the working tree while the commit itself
+# is broken.
+# With --staged, check a copy of the index instead; its mypy cache persists under
+# .git. The copy holds frontend/src/ too, which the file-length guard scans.
+backend=backend
+mypy_cache=()
+if $staged_only && changed '^(backend/|shared/|scripts/)' && unstaged backend/ scripts/; then
+  snapshot="$(git rev-parse --absolute-git-dir)/precommit-snapshot"
+  rm -rf "$snapshot"
+  git ls-files -z -- backend/ scripts/ frontend/src/ | git checkout-index -z --stdin --prefix="$snapshot/"
+  backend="$snapshot/backend"
+  mypy_cache=(--cache-dir "$(git rev-parse --absolute-git-dir)/precommit-mypy-cache")
+  echo "check: unstaged backend changes, checking the staged snapshot"
+fi
+
+# ../scripts holds the repo-root scripts (generate_shared.py and the rest).
+if changed '^(backend/|shared/|scripts/)'; then
+  echo "check: ruff"
+  (cd "$backend" && python -m ruff check . ../scripts)
+  (cd "$backend" && python -m ruff format --check . ../scripts)
+fi
+
+if changed '^backend/'; then
+  echo "check: backend guard tests"
+  out=$(bash "$backend/scripts/scratch-test.sh" --no-db tests/test_code_rules.py tests/test_constants_unique.py -q 2>&1) || { echo "$out"; exit 1; }
+fi
+
+if changed '^(backend/app/|frontend/src/)'; then
+  echo "check: file length"
+  out=$(bash "$backend/scripts/scratch-test.sh" --no-db tests/test_file_length.py -q 2>&1) || { echo "$out"; exit 1; }
+fi
+
+if changed '^(backend/|shared/|scripts/)'; then
+  echo "check: mypy"
+  (cd "$backend" && python -m mypy app ../scripts "${mypy_cache[@]}")
+fi
+
+# A fresh worktree has no node_modules; link frontend/node_modules from the main
+# checkout to run these. CI runs them either way.
+frontend_ready=true
+if [ ! -d frontend/node_modules ] && changed '^(frontend/|shared/)'; then
+  echo "check: frontend/node_modules missing, skipping eslint, type-check and the vitest guards"
+  frontend_ready=false
+fi
+
+if $frontend_ready && changed '^(frontend/|shared/)'; then
+  echo "check: eslint"
+  if $staged_only; then
+    (cd frontend && npm run --silent lint)
+  else
+    # Linting everything takes over a minute, so before the commit only what changed.
+    mapfile -t lintable < <(grep -E '^frontend/(src|scripts|functions|tests)/.*\.tsx?$' <<<"$files" | sed 's|^frontend/||')
+    [ ${#lintable[@]} -eq 0 ] || (cd frontend && npx eslint "${lintable[@]}")
+  fi
+  echo "check: type-check"
+  (cd frontend && npm run --silent type-check)
+fi
+
+if $frontend_ready && changed '^frontend/src/(.*\.css$|constants/)'; then
+  echo "check: guard tests"
+  (cd frontend && npx vitest run src/cssRules.test.ts src/constants/mirrors.test.ts src/displayTokens.test.ts)
+fi
+
+if changed '^(backend/app/constants/|frontend/src/constants/|shared/)'; then
+  echo "check: cross-stack hand copies"
+  # The test reads both stacks' constants, so it needs the whole tree, not the
+  # backend snapshot; with --staged and other changes about, a checkout of the index.
+  copies_root=.
+  if $staged_only && unstaged .; then
+    copies_root="$(git rev-parse --absolute-git-dir)/precommit-copies-snapshot"
+    rm -rf "$copies_root"
+    git checkout-index -a --prefix="$copies_root/"
+  fi
+  out=$(bash "$copies_root/backend/scripts/scratch-test.sh" --no-db \
+    tests/test_move_to_shared.py::test_no_constant_is_copied_by_hand_across_stacks \
+    tests/test_move_to_shared.py::test_no_set_of_values_is_copied_by_hand_across_stacks -q 2>&1) || { echo "$out"; exit 1; }
+fi
