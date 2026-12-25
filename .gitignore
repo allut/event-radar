@@ -59,6 +59,7 @@ frontend/coverage/
 *.local
 
 .eslintcache
+*.tsbuildinfo
 .parcel-cache/
 .turbo/
 .next/

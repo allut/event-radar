@@ -77,7 +77,7 @@ if $frontend_ready && changed '^(frontend/|shared/)'; then
   else
     # Linting everything takes over a minute, so before the commit only what changed.
     mapfile -t lintable < <(grep -E '^frontend/(src|scripts|functions|tests)/.*\.tsx?$' <<<"$files" | sed 's|^frontend/||')
-    [ ${#lintable[@]} -eq 0 ] || (cd frontend && npx eslint "${lintable[@]}")
+    [ ${#lintable[@]} -eq 0 ] || (cd frontend && npx eslint --cache --cache-strategy content "${lintable[@]}")
   fi
   echo "check: type-check"
   (cd frontend && npm run --silent type-check)
