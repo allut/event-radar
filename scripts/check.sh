@@ -36,17 +36,17 @@ if changed '^(shared/|backend/app/_generated/|frontend/src/_generated/)'; then
   python scripts/generate_shared.py --check
 fi
 
-# The backend checks read files from disk, so with unstaged or untracked backend
-# or scripts/ changes they would pass on the working tree while the commit itself
+# The backend checks read files from disk, so with unstaged or untracked backend,
+# scripts/ or .gitleaks.toml changes they would pass on the working tree while the commit itself
 # is broken.
 # With --staged, check a copy of the index instead; its mypy cache persists under
 # .git. The copy holds frontend/src/ too, which the file-length guard scans.
 backend=backend
 mypy_cache=()
-if $staged_only && changed '^(backend/|shared/|scripts/)' && unstaged backend/ scripts/; then
+if $staged_only && changed '^(backend/|shared/|scripts/|\.gitleaks\.toml$)' && unstaged backend/ scripts/ .gitleaks.toml; then
   snapshot="$(git rev-parse --absolute-git-dir)/precommit-snapshot"
   rm -rf "$snapshot"
-  git ls-files -z -- backend/ scripts/ frontend/src/ | git checkout-index -z --stdin --prefix="$snapshot/"
+  git ls-files -z -- backend/ scripts/ frontend/src/ .gitleaks.toml | git checkout-index -z --stdin --prefix="$snapshot/"
   backend="$snapshot/backend"
   mypy_cache=(--cache-dir "$(git rev-parse --absolute-git-dir)/precommit-mypy-cache")
   echo "check: unstaged backend changes, checking the staged snapshot"
@@ -59,7 +59,7 @@ if changed '^(backend/|shared/|scripts/)'; then
   (cd "$backend" && python -m ruff format --check . ../scripts)
 fi
 
-if changed '^backend/'; then
+if changed '^(backend/|\.gitleaks\.toml$)'; then
   echo "check: backend guard tests"
   out=$(bash "$backend/scripts/scratch-test.sh" --no-db tests/test_code_rules.py tests/test_constants_unique.py -q 2>&1) || { echo "$out"; exit 1; }
 fi
