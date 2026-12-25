@@ -215,6 +215,9 @@ ERROR_ADMIN_DISABLED = (
     "Admin endpoints disabled: ADMIN_USERNAME left at its default value"
 )
 ERROR_ADMIN_INCORRECT_CREDENTIALS = "Incorrect credentials"
+ERROR_ADMIN_STEP_UP_REJECTED = (
+    "That code didn’t match or was already used. Enter the current one."
+)
 
 # Request-body bounds (OWASP audit L-6).
 AUTH_TOKEN_MAX_LEN = 2048

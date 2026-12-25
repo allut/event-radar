@@ -69,10 +69,11 @@ def check_admin_lockout(key: str) -> float:
     return now
 
 
-def record_admin_auth_failure(key: str, now: float, username: str) -> None:
+def record_admin_auth_failure(key: str, now: float, username: str | None) -> None:
     """Bump the consecutive-failure count for `key`, locking it out once
     ADMIN_AUTH_MAX_FAILURES is reached. Shared with routers/admin_auth.py —
-    see check_admin_lockout."""
+    see check_admin_lockout. `username` is None for a TOTP step-up
+    (auth/admin_step_up.py), which submits only a code."""
     count, _locked = _admin_auth_failures.get(key, (0, 0.0))
     failures = count + 1
     locked_until = (
@@ -85,8 +86,10 @@ def record_admin_auth_failure(key: str, now: float, username: str) -> None:
     # Log only whether the attempted username matched — never the value: a
     # password mistyped into the username field would otherwise be shipped
     # verbatim to the third-party log sink (OWASP audit L-12).
-    username_ok = secrets.compare_digest(
-        username.encode(), settings.ADMIN_USERNAME.encode()
+    username_ok = (
+        None
+        if username is None
+        else secrets.compare_digest(username.encode(), settings.ADMIN_USERNAME.encode())
     )
     log.warning(
         "admin auth failed: username_ok=%s failures=%d",

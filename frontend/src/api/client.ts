@@ -21,6 +21,9 @@ export class ApiError extends Error {
      * `detail`, empty for every other error shape — lets a form highlight
      * the fields FastAPI rejected without parsing English `msg` text. */
     public readonly fields?: string[],
+    /** The whole object `detail`, for an endpoint whose error carries data
+     * beyond `message` and `code` (the runtime config 409's `current`). */
+    public readonly detail?: Readonly<Record<string, unknown>>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -112,7 +115,7 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
       throw new ApiError(res.status, t('validation_error_generic', getLocale()), VALIDATION_ERROR_CODE, fields);
     }
     if (typeof detail === 'object' && detail !== null) {
-      throw new ApiError(res.status, detail.message ?? `HTTP ${res.status}`, detail.code);
+      throw new ApiError(res.status, detail.message ?? `HTTP ${res.status}`, detail.code, undefined, { ...detail });
     }
     throw new ApiError(res.status, detail ?? `HTTP ${res.status}`);
   }
@@ -140,13 +143,20 @@ export const api = {
       body: jsonOrFormBody(body),
       ...opts,
     }),
+  put: <T>(path: string, body?: unknown, opts?: CallOptions) =>
+    request<T>(path, {
+      method: 'PUT',
+      body: jsonOrFormBody(body),
+      ...opts,
+    }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
     request<T>(path, {
       method: 'PATCH',
       body: jsonOrFormBody(body),
       ...opts,
     }),
-  delete: <T>(path: string, opts?: CallOptions) => request<T>(path, { method: 'DELETE', ...opts }),
+  delete: <T>(path: string, opts?: CallOptions, body?: unknown) =>
+    request<T>(path, { method: 'DELETE', body: jsonOrFormBody(body), ...opts }),
 };
 
 // Thin organizer-scoped wrapper — every call carries { organizer: true } so
@@ -164,7 +174,9 @@ export const organizerApi = {
 export const adminApi = {
   get: <T>(path: string) => api.get<T>(path, { admin: true }),
   post: <T>(path: string, body?: unknown) => api.post<T>(path, body, { admin: true }),
+  put: <T>(path: string, body?: unknown) => api.put<T>(path, body, { admin: true }),
   patch: <T>(path: string, body?: unknown) => api.patch<T>(path, body, { admin: true }),
+  delete: <T>(path: string, body?: unknown) => api.delete<T>(path, { admin: true }, body),
 };
 
 export interface NdjsonLine {

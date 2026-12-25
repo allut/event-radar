@@ -3,7 +3,7 @@ import { SAVE_MSG_CLEAR_DELAY_MS, UI_STATE, TOAST_IDLE, type ToastState } from '
 
 export interface UseToastResult {
   toast: ToastState;
-  showToast: (status: typeof UI_STATE.success | typeof UI_STATE.error, message: string) => void;
+  showToast: (status: typeof UI_STATE.success | typeof UI_STATE.error, message: string, clearAfterMs?: number) => void;
 }
 
 /** Local toast state with auto-clear, shared by any page that needs a
@@ -12,10 +12,10 @@ export interface UseToastResult {
 export function useToast(): UseToastResult {
   const [toast, setToast] = useState<ToastState>(TOAST_IDLE);
 
-  function showToast(status: typeof UI_STATE.success | typeof UI_STATE.error, message: string) {
+  function showToast(status: typeof UI_STATE.success | typeof UI_STATE.error, message: string, clearAfterMs = SAVE_MSG_CLEAR_DELAY_MS) {
     setToast({ status, message });
     if (status === UI_STATE.success) {
-      setTimeout(() => setToast(TOAST_IDLE), SAVE_MSG_CLEAR_DELAY_MS);
+      setTimeout(() => setToast(TOAST_IDLE), clearAfterMs);
     }
   }
 

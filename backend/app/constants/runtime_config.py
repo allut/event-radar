@@ -1,17 +1,21 @@
-"""Runtime config: value kinds and the keys callers read. The RUNTIME_STATE_* values,
-what a stored row does to the value that applies, are cross-stack: shared/app-config.json."""
+"""Runtime config: tunable kind, editor types, the write lock and API messages. The
+RUNTIME_KEY_* keys, the RUNTIME_STATE_* values and the private kind are cross-stack:
+shared/app-config.json."""
 
 # A tunable has a repo default; a private value has none and reads None until supplied.
 RUNTIME_KIND_TUNABLE = "tunable"
-RUNTIME_KIND_PRIVATE = "private"
 
 # How the admin console renders and edits a value.
 RUNTIME_TYPE_TEXT = "text"
 
 RUNTIME_AREA_OPERATOR = "operator"
-RUNTIME_KEY_OPERATOR_NAME = "operator.name"
-RUNTIME_KEY_OPERATOR_REGISTRY_CODE = "operator.registry_code"
-RUNTIME_KEY_OPERATOR_SEAT = "operator.seat"
-RUNTIME_KEY_OPERATOR_VAT_NUMBER = "operator.vat_number"
 
-OPERATOR_VAT_NUMBER_PATTERN = r"EE[0-9]{9}"
+# One transaction-scoped Postgres advisory lock serializes every write.
+RUNTIME_CONFIG_LOCK_KEY = 6_000_695
+
+ERROR_RUNTIME_VALUE_UNKNOWN = "Event Radar doesn’t define this value."
+ERROR_RUNTIME_VALUE_NO_OVERRIDE = "There is no stored value to remove."
+ERROR_RUNTIME_VALUE_CHANGED = "{label} changed while you were editing."
+# `reason` is the validator's own message, such as "must be 8 digits".
+ERROR_RUNTIME_VALUE_INVALID = "{label} {reason}"
+ERROR_RUNTIME_VALUE_WRITE_FAILED = "The change wasn’t saved; see server logs."

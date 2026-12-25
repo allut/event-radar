@@ -132,7 +132,13 @@
     "RUNTIME_STATE_STALE": "stale",
     "RUNTIME_STATE_INVALID": "invalid",
     "RUNTIME_STATE_NOT_SUPPLIED": "not_supplied",
-    "RUNTIME_STATE_SUPPLIED": "supplied"
+    "RUNTIME_STATE_SUPPLIED": "supplied",
+    "RUNTIME_KIND_PRIVATE": "private",
+    "RUNTIME_KEY_OPERATOR_NAME": "operator.name",
+    "RUNTIME_KEY_OPERATOR_REGISTRY_CODE": "operator.registry_code",
+    "RUNTIME_KEY_OPERATOR_SEAT": "operator.seat",
+    "RUNTIME_KEY_OPERATOR_VAT_NUMBER": "operator.vat_number",
+    "OPERATOR_VAT_NUMBER_PATTERN": "EE[0-9]{9}"
   },
   "promotion_vat_rate_percent": "24.00",
   "organizer_max_categories": 3,

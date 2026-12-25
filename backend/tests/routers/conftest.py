@@ -80,6 +80,7 @@ def patch_admin_settings() -> Iterator[MagicMock]:
     with ExitStack() as stack:
         for target in (
             "app.auth.admin_lockout.settings",
+            "app.auth.admin_step_up.settings",
             "app.auth.dependencies.settings",
         ):
             stack.enter_context(patch(target, mock_settings))
@@ -113,6 +114,20 @@ def _reset_admin_auth_failures():
     admin_lockout._admin_auth_failures.clear()
     yield
     admin_lockout._admin_auth_failures.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_totp_replay_state():
+    """_last_accepted_step (app/auth/totp.py) is process-global — isolate
+    each test, since every test here mints its own TOTP secret but the
+    replay guard tracks accepted steps across all secrets (single-admin
+    design). Without this, a later test's "current" step can collide with
+    an earlier test's accepted step within the same wall-clock second."""
+    from app.auth import totp
+
+    totp._last_accepted_step = None
+    yield
+    totp._last_accepted_step = None
 
 
 @pytest.fixture(autouse=True)

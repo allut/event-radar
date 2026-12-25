@@ -30,16 +30,13 @@ from app._generated.shared_constants import (
 )
 from app.constants.core import TALLINN_TZ
 from app.constants.events import TALLINN_CENTER_LAT, TALLINN_CENTER_LNG
-from app.constants.ops import PG_SQLSTATE_DEADLOCK_DETECTED
+from app.constants.ops import DEV_DB_NAME, PG_SQLSTATE_DEADLOCK_DETECTED
 from app.constants.promotions import PROMOTION_STATUS_PAID
 from app.models.ingestion import Source
 from app.models.claims import Claim, Publisher
 from app.models.events import Event, EventSource
 from app.models.organizers import Organizer, Venue
 from app.models.promotions import Promotion
-
-
-DEV_DB_NAME = "eventradar"
 
 
 def pytest_configure(config: pytest.Config) -> None:

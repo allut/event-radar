@@ -188,6 +188,8 @@ export const API = {
   adminClaimRevoke: (id: number) => `/admin/claims/${id}/revoke`,
   adminEventDetail: (id: number | string) => `/admin/events/${encodeURIComponent(String(id))}`,
   adminRuntimeConfig: '/admin/runtime-config',
+  adminRuntimeValue: (key: string) => `/admin/runtime-config/${encodeURIComponent(key)}`,
+  adminRuntimeValueHistory: (key: string) => `/admin/runtime-config/${encodeURIComponent(key)}/history`,
   adminPromotions: '/admin/promotions',
   adminPromotionCapStrip: '/admin/promotions/cap-strip',
   adminPromotionDetail: (id: number | string) => `/admin/promotions/${id}`,

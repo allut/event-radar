@@ -1,0 +1,96 @@
+/* An open Ledger row (#685 variant A): the editor left, the history right. */
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  background: var(--bg-card);
+}
+
+/* The left rule repeats the row's state stamp. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: var(--border-w-accent) solid var(--border-subtle);
+}
+.editor.supplied { border-left-color: var(--success); }
+.editor.invalid { border-left-color: var(--danger); }
+.editor.not_supplied { border-left-color: var(--danger-border); }
+
+.stateLine {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+.invalid .stateLine,
+.not_supplied .stateLine { color: var(--danger); }
+
+.label {
+  composes: label from '../../components/shared/AdminCommerce.module.css';
+  display: block;
+  margin: 0 0 var(--space-1);
+}
+
+.input { composes: input from '../../components/shared/AdminCommerce.module.css'; }
+
+.hint { composes: hint from '../../components/shared/AdminCommerce.module.css'; }
+.error { composes: error from '../../components/shared/AdminCommerce.module.css'; }
+
+/* Same height with or without a hint, so an error doesn't move the buttons. */
+.note {
+  margin-top: var(--space-1);
+  min-height: var(--space-4);
+}
+
+.buttons { composes: actions from '../../components/shared/AdminCommerce.module.css'; }
+
+.plainButton { composes: plainButton from '../../components/shared/AdminCommerce.module.css'; }
+.primaryButton { composes: primaryButton from '../../components/shared/AdminCommerce.module.css'; }
+.dangerButton { composes: dangerButton from '../../components/shared/AdminCommerce.module.css'; }
+
+.srOnly { composes: srOnly from '../../components/shared/Visually.module.css'; }
+
+/* Out-ranks the Ledger's own cell rules, which reach this nested table. */
+.history.history {
+  width: 100%;
+  border-collapse: collapse;
+}
+.history.history th,
+.history.history td {
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  border-bottom: var(--border-w-hair) solid var(--border-subtle);
+  font-size: var(--fs-2xs);
+  text-align: left;
+  vertical-align: top;
+}
+.history.history th {
+  font-weight: var(--fw-medium);
+  color: var(--text-muted);
+}
+.history.history .setTo {
+  font-family: var(--font-mono);
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+.history.history .restoreCell {
+  padding-right: 0;
+  text-align: right;
+}
+
+.current { color: var(--text-muted); }
+
+.restore {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: var(--fs-2xs);
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset-tight);
+  cursor: pointer;
+}
+.restore:hover { color: var(--text); }

@@ -75,8 +75,29 @@
   color: var(--text);
 }
 
-.nameCell { width: 30%; }
-.stateCell { width: 20%; }
+.nameCell { width: 26%; }
+.stateCell { width: 18%; }
+.ledger .actionCell {
+  width: 14%;
+  text-align: right;
+}
+
+.open td { background: var(--accent-faint); }
+
+.ledger .panelCell {
+  padding: 0;
+  border-bottom-color: var(--border);
+}
+
+.rowButton {
+  composes: plainButton from '../../components/shared/AdminCommerce.module.css';
+  composes: smallButton from '../../components/shared/AdminCommerce.module.css';
+}
+
+.deleteButton {
+  composes: dangerButton from '../../components/shared/AdminCommerce.module.css';
+  composes: smallButton from '../../components/shared/AdminCommerce.module.css';
+}
 
 .key {
   font-family: var(--font-mono);

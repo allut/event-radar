@@ -21,7 +21,7 @@ The backend is one FastAPI process with an embedded APScheduler, so there is no 
 - **Promotions:** an organizer buys labelled Sponsored slots for an event they own, paid by card through Stripe. Organic ranking never changes.
 - **Reports:** report an event's inappropriate content. An admin resolves it and emails you the outcome.
 - **One-click unsubscribe:** stop the digest from the email itself, without signing in.
-- **Admin console:** operators run the pipeline and work the dedup, submission, claim, report and promotion queues.
+- **Admin console:** operators run the pipeline and work the dedup, submission, claim, report and promotion queues, and edit runtime config.
 - **Light and dark themes:** follows your device theme, with a per-browser override.
 
 ## Tech stack

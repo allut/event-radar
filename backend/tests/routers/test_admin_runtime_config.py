@@ -1,0 +1,319 @@
+"""Writes to runtime config over the admin API: the TOTP step-up, the audit
+trail, lost updates, history and orphaned overrides."""
+
+import http
+import logging
+import time
+from typing import Any
+
+import pyotp
+import pytest
+import pytest_asyncio
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth import totp
+from app.auth.dependencies import get_current_admin
+from app.constants.auth import ADMIN_AUTH_MAX_FAILURES
+from app.models.audit import AdminAction
+from app.models.runtime_config import RuntimeOverride
+from app.routers import admin_auth, admin_runtime_config
+from app.runtime_config.store import runtime_value
+from tests.conftest import session_factory
+from tests.routers.conftest import patch_admin_settings
+
+NAME = "operator.name"
+CODE = "operator.registry_code"
+SECRET = pyotp.random_base32()
+
+
+class Console:
+    """The admin console's calls, made as a signed-in admin."""
+
+    def __init__(self, client: AsyncClient) -> None:
+        self.client = client
+
+    @staticmethod
+    def code(steps_ahead: int = 0) -> str:
+        authenticator = pyotp.TOTP(SECRET)
+        return authenticator.at(int(time.time()) + steps_ahead * authenticator.interval)
+
+    @staticmethod
+    def forget_used_codes() -> None:
+        """Stands in for waiting 30 seconds for the next code."""
+        totp._last_accepted_step = None
+
+    async def put(
+        self, key: str, value: Any, expected: str | None = None, **kw: Any
+    ) -> Response:
+        return await self.client.put(
+            f"/admin/runtime-config/{key}",
+            json={"value": value, "expected_updated_at": expected, **kw},
+        )
+
+    async def delete(self, key: str, expected: str | None, **kw: Any) -> Response:
+        return await self.client.request(
+            "DELETE",
+            f"/admin/runtime-config/{key}",
+            json={"expected_updated_at": expected, **kw},
+        )
+
+    async def save(self, key: str, value: Any, expected: str | None = None) -> dict:
+        """A save that must succeed. Returns the row as the console now shows it."""
+        self.forget_used_codes()
+        resp = await self.put(key, value, expected, totp_code=self.code())
+        assert resp.status_code == http.HTTPStatus.OK, resp.text
+        return resp.json()
+
+    async def row(self, key: str) -> dict[str, Any]:
+        body = (await self.client.get("/admin/runtime-config")).json()
+        return next(v for v in body["values"] if v["key"] == key)
+
+    async def history(self, key: str) -> list[dict[str, Any]]:
+        resp = await self.client.get(f"/admin/runtime-config/{key}/history")
+        assert resp.status_code == http.HTTPStatus.OK
+        return resp.json()["history"]
+
+
+@pytest_asyncio.fixture
+async def console(db: AsyncSession, admin_app: FastAPI, monkeypatch):
+    admin_app.include_router(admin_auth.router)
+    admin_app.dependency_overrides[get_current_admin] = lambda: None
+    monkeypatch.setattr(admin_runtime_config, "AsyncSessionLocal", session_factory(db))
+    with patch_admin_settings() as settings:
+        settings.ADMIN_USERNAME = "realadmin"
+        settings.ADMIN_PASSWORD = "s3cret"
+        settings.ADMIN_TOTP_SECRET = SECRET
+        settings.APP_ENV = "production"
+        settings.ALLOW_INSECURE_DEV = False
+        monkeypatch.setattr(admin_auth, "settings", settings)
+        async with AsyncClient(
+            transport=ASGITransport(app=admin_app), base_url="http://test"
+        ) as client:
+            yield Console(client)
+
+
+async def _audit(db: AsyncSession) -> list[AdminAction]:
+    rows = await db.scalars(
+        select(AdminAction)
+        .where(AdminAction.action.startswith("runtime_value."))
+        .order_by(AdminAction.id)
+    )
+    return list(rows.all())
+
+
+async def test_a_fresh_code_supplies_the_value(db, console):
+    resp = await console.put(NAME, "Näide OÜ", totp_code=console.code())
+    assert resp.status_code == http.HTTPStatus.OK
+    assert resp.json()["state"] == "supplied"
+    assert resp.json()["value"] == "Näide OÜ"
+    # Readable at once: the cache reloads with the write.
+    assert runtime_value(NAME) == "Näide OÜ"
+    assert await console.row(NAME) == resp.json()
+    [audit] = await _audit(db)
+    assert (audit.action, audit.target) == ("runtime_value.set", NAME)
+    assert audit.result == {"old": None, "new": "Näide OÜ", "default_hash": None}
+
+
+@pytest.mark.parametrize("code", [{}, {"totp_code": None}, {"totp_code": "000"}])
+async def test_a_missing_or_wrong_code_stores_nothing(db, console, code):
+    resp = await console.put(NAME, "Näide OÜ", **code)
+    # Not a 401: the console would take that for an expired session.
+    assert resp.status_code == http.HTTPStatus.FORBIDDEN
+    assert (await console.row(NAME))["state"] == "not_supplied"
+    assert runtime_value(NAME) is None
+    assert await _audit(db) == []
+
+
+async def test_the_code_used_to_sign_in_is_rejected(db, console):
+    code = console.code()
+    login = await console.client.post(
+        "/admin/auth/login",
+        json={"username": "realadmin", "password": "s3cret", "totp_code": code},
+    )
+    assert login.status_code == http.HTTPStatus.OK
+    resp = await console.put(NAME, "Näide OÜ", totp_code=code)
+    assert resp.status_code == http.HTTPStatus.FORBIDDEN
+    assert await _audit(db) == []
+    # The next code works.
+    resp = await console.put(NAME, "Näide OÜ", totp_code=console.code(1))
+    assert resp.status_code == http.HTTPStatus.OK
+
+
+async def test_a_code_saves_only_once(console):
+    code = console.code()
+    assert (
+        await console.put(NAME, "Näide OÜ", totp_code=code)
+    ).status_code == http.HTTPStatus.OK
+    resp = await console.put(CODE, "12345678", totp_code=code)
+    assert resp.status_code == http.HTTPStatus.FORBIDDEN
+
+
+async def test_guessing_codes_locks_the_client_out(console):
+    for _ in range(ADMIN_AUTH_MAX_FAILURES):
+        resp = await console.put(NAME, "Näide OÜ", totp_code="000")
+        assert resp.status_code == http.HTTPStatus.FORBIDDEN
+    resp = await console.put(NAME, "Näide OÜ", totp_code=console.code())
+    assert resp.status_code == http.HTTPStatus.TOO_MANY_REQUESTS
+    assert (await console.row(NAME))["state"] == "not_supplied"
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        (NAME, "", "Registered name must not be empty"),
+        (NAME, None, "Registered name must be text"),
+        (CODE, "1234", "Registry code must be 8 digits"),
+    ],
+)
+async def test_an_invalid_value_is_refused_and_keeps_the_code_usable(
+    db, console, key, value, message
+):
+    code = console.code()
+    resp = await console.put(key, value, totp_code=code)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == message
+    assert await _audit(db) == []
+    resp = await console.put(CODE, "12345678", totp_code=code)
+    assert resp.status_code == http.HTTPStatus.OK
+
+
+async def test_an_undefined_key_is_not_found(console):
+    resp = await console.put("retired.thing", 1, totp_code=console.code())
+    assert resp.status_code == http.HTTPStatus.NOT_FOUND
+    resp = await console.delete("retired.thing", None, totp_code=console.code())
+    assert resp.status_code == http.HTTPStatus.NOT_FOUND
+
+
+async def test_clear_removes_the_value(db, console):
+    saved = await console.save(NAME, "Näide OÜ")
+    resp = await console.delete(NAME, saved["updated_at"])
+    assert resp.status_code == http.HTTPStatus.FORBIDDEN
+    assert runtime_value(NAME) == "Näide OÜ"
+
+    resp = await console.delete(NAME, saved["updated_at"], totp_code=console.code(1))
+    assert resp.status_code == http.HTTPStatus.NO_CONTENT
+    assert runtime_value(NAME) is None
+    assert (await console.row(NAME))["state"] == "not_supplied"
+    _, cleared = await _audit(db)
+    assert (cleared.action, cleared.target) == ("runtime_value.reset", NAME)
+    assert cleared.result == {"old": "Näide OÜ", "new": None, "default_hash": None}
+
+
+async def test_clearing_a_value_nobody_supplied_is_not_found(db, console):
+    resp = await console.delete(NAME, None, totp_code=console.code())
+    assert resp.status_code == http.HTTPStatus.NOT_FOUND
+    assert await _audit(db) == []
+
+
+async def test_a_write_over_someone_elses_change_is_refused(db, console):
+    first = await console.save(NAME, "Näide OÜ")
+    second = await console.save(NAME, "Teine OÜ", first["updated_at"])
+    assert second["updated_at"] != first["updated_at"]
+    console.forget_used_codes()
+    code = console.code()
+
+    for resp in (
+        await console.put(NAME, "Kolmas OÜ", first["updated_at"], totp_code=code),
+        await console.put(NAME, "Kolmas OÜ", None, totp_code=code),
+        await console.delete(NAME, first["updated_at"], totp_code=code),
+    ):
+        assert resp.status_code == http.HTTPStatus.CONFLICT
+        assert resp.json()["detail"]["current"] == {
+            "value": "Teine OÜ",
+            "updated_at": second["updated_at"],
+        }
+    assert runtime_value(NAME) == "Teine OÜ"
+    assert len(await _audit(db)) == 2
+
+    # The refusals left the code unused.
+    resp = await console.put(NAME, "Kolmas OÜ", second["updated_at"], totp_code=code)
+    assert resp.status_code == http.HTTPStatus.OK
+
+
+async def test_a_write_over_a_cleared_value_is_refused(console):
+    saved = await console.save(NAME, "Näide OÜ")
+    await console.delete(NAME, saved["updated_at"], totp_code=console.code(1))
+    console.forget_used_codes()
+    for resp in (
+        await console.put(
+            NAME, "Teine OÜ", saved["updated_at"], totp_code=console.code()
+        ),
+        await console.delete(NAME, saved["updated_at"], totp_code=console.code()),
+    ):
+        assert resp.status_code == http.HTTPStatus.CONFLICT
+        assert resp.json()["detail"]["current"] == {"value": None, "updated_at": None}
+
+
+async def test_history_lists_every_change_newest_first(console):
+    first = await console.save(NAME, "Näide OÜ")
+    second = await console.save(NAME, "Teine OÜ", first["updated_at"])
+    console.forget_used_codes()
+    await console.delete(NAME, second["updated_at"], totp_code=console.code())
+    await console.save(CODE, "12345678")
+
+    history = await console.history(NAME)
+    assert [(h["old"], h["new"]) for h in history] == [
+        ("Teine OÜ", None),
+        ("Näide OÜ", "Teine OÜ"),
+        (None, "Näide OÜ"),
+    ]
+    assert all(h["created_at"] for h in history)
+    assert len({h["id"] for h in history}) == 3
+    assert await console.history("operator.seat") == []
+
+
+async def test_deleting_an_orphaned_override_needs_no_code(db, console):
+    db.add(RuntimeOverride(key="retired.thing", value={"a": 1}, default_hash="abc"))
+    await db.commit()
+    body = (await console.client.get("/admin/runtime-config")).json()
+    [orphan] = body["orphaned"]
+
+    resp = await console.delete("retired.thing", orphan["updated_at"])
+    assert resp.status_code == http.HTTPStatus.NO_CONTENT
+    body = (await console.client.get("/admin/runtime-config")).json()
+    assert body["orphaned"] == []
+    [audit] = await _audit(db)
+    assert (audit.action, audit.target) == ("runtime_value.delete", "retired.thing")
+    assert audit.result == {"old": {"a": 1}, "new": None, "default_hash": "abc"}
+
+
+async def test_the_log_line_names_the_key_and_no_value(console, caplog):
+    with caplog.at_level(logging.DEBUG, logger="app"):
+        saved = await console.save(NAME, "Näide OÜ")
+        await console.delete(NAME, saved["updated_at"], totp_code=console.code(1))
+    lines = [r for r in caplog.records if getattr(r, "event", None) == "admin_action"]
+    assert [(r.action, r.target) for r in lines] == [
+        ("runtime_value.set", NAME),
+        ("runtime_value.reset", NAME),
+    ]
+    app_records = [r for r in caplog.records if r.name.startswith("app")]
+    assert "Näide" not in " ".join(str(r.__dict__) for r in app_records)
+
+
+async def test_a_failed_cache_reload_does_not_fail_the_save(
+    console, caplog, monkeypatch
+):
+    async def _fail(*_: Any) -> None:
+        raise OperationalError("SELECT", {}, Exception("down"))
+
+    monkeypatch.setattr("app.routers.utils.runtime_config.reload_runtime_config", _fail)
+    saved = await console.save(NAME, "Näide OÜ")
+    assert (await console.row(NAME))["updated_at"] == saved["updated_at"]
+    assert any(NAME in r.getMessage() for r in caplog.records if r.levelname == "ERROR")
+
+
+async def test_a_database_failure_logs_no_value(db, console, caplog, monkeypatch):
+    async def _fail(*_: Any, **__: Any) -> None:
+        raise OperationalError("INSERT", {"value": "Näide OÜ"}, Exception("down"))
+
+    monkeypatch.setattr(db, "flush", _fail)
+    monkeypatch.setattr(db, "commit", _fail)
+    with caplog.at_level(logging.DEBUG):
+        resp = await console.put(NAME, "Näide OÜ", totp_code=console.code())
+    assert resp.status_code == http.HTTPStatus.INTERNAL_SERVER_ERROR
+    assert any(NAME in r.getMessage() for r in caplog.records)
+    assert "Näide" not in caplog.text

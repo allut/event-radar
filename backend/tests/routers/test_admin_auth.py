@@ -11,21 +11,8 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-import app.auth.totp as totp_module
 from app.constants.auth import ADMIN_AUTH_MAX_FAILURES, ADMIN_USERNAME_DEFAULT
 from tests.routers.conftest import ADMIN_ROUTER_MODULES, patch_admin_settings
-
-
-@pytest.fixture(autouse=True)
-def _reset_totp_replay_state():
-    """_last_accepted_step (app/auth/totp.py) is process-global — isolate
-    each test, since every test here mints its own TOTP secret but the
-    replay guard tracks accepted steps across all secrets (single-admin
-    design). Without this, a later test's "current" step can collide with
-    an earlier test's accepted step within the same wall-clock second."""
-    totp_module._last_accepted_step = None
-    yield
-    totp_module._last_accepted_step = None
 
 
 def _build_app() -> FastAPI:

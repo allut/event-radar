@@ -127,6 +127,12 @@ export const RUNTIME_STATE_STALE = 'stale';
 export const RUNTIME_STATE_INVALID = 'invalid';
 export const RUNTIME_STATE_NOT_SUPPLIED = 'not_supplied';
 export const RUNTIME_STATE_SUPPLIED = 'supplied';
+export const RUNTIME_KIND_PRIVATE = 'private';
+export const RUNTIME_KEY_OPERATOR_NAME = 'operator.name';
+export const RUNTIME_KEY_OPERATOR_REGISTRY_CODE = 'operator.registry_code';
+export const RUNTIME_KEY_OPERATOR_SEAT = 'operator.seat';
+export const RUNTIME_KEY_OPERATOR_VAT_NUMBER = 'operator.vat_number';
+export const OPERATOR_VAT_NUMBER_PATTERN = 'EE[0-9]{9}';
 export const PROMOTION_VAT_RATE_PERCENT = 24;
 
 export const ORGANIZER_IMAGE_ALLOWED_MIME: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];

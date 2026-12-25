@@ -8,6 +8,7 @@ import logging
 # database, logged at ERROR rather than silently proceeding. "db" is the
 # usual Postgres service name inside a Compose network.
 DEV_DB_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "db"})
+DEV_DB_NAME = "eventradar"
 
 # Recycle pooled DB connections older than this many seconds. Set below Neon's
 # free-tier idle/auto-suspend window (~5 min) so we never hand out a connection

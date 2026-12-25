@@ -136,7 +136,12 @@ async def stream_admin_job(
 
 
 def log_admin_action(
-    db: AsyncSession | None, action: str, target: int | str, result: dict
+    db: AsyncSession | None,
+    action: str,
+    target: int | str,
+    result: dict,
+    *,
+    log_result: bool = True,
 ) -> Callable[[], None]:
     """Adds a durable AdminAction row to *db* (when given) and returns a
     zero-arg closure that emits the structured Axiom log line — the caller
@@ -151,7 +156,10 @@ def log_admin_action(
     report feature's legal obligations bear on (see the admin-console
     spec's Audit logging section) — pass None for every other admin job
     (no transaction to ride), which keeps the pre-existing log-only
-    behavior; those callers may invoke the closure immediately."""
+    behavior; those callers may invoke the closure immediately.
+
+    `log_result=False` keeps *result* out of the log line, for an action
+    whose result holds private values."""
 
     def _emit() -> None:
         log.info(
@@ -161,7 +169,7 @@ def log_admin_action(
                 "event": LOG_EVENT_ADMIN_ACTION,
                 "action": action,
                 "target": target,
-                "result": result,
+                **({"result": result} if log_result else {}),
             },
         )
 

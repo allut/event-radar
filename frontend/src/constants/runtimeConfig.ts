@@ -2,6 +2,11 @@
 // .js extensions required: Cloudflare Pages Functions import constants as unbundled ESM.
 
 import {
+  OPERATOR_VAT_NUMBER_PATTERN,
+  RUNTIME_KEY_OPERATOR_NAME,
+  RUNTIME_KEY_OPERATOR_REGISTRY_CODE,
+  RUNTIME_KEY_OPERATOR_SEAT,
+  RUNTIME_KEY_OPERATOR_VAT_NUMBER,
   RUNTIME_STATE_INVALID,
   RUNTIME_STATE_NOT_SUPPLIED,
   RUNTIME_STATE_OVERRIDE,
@@ -9,6 +14,7 @@ import {
   RUNTIME_STATE_STALE,
   RUNTIME_STATE_SUPPLIED,
 } from '../_generated/sharedConstants.js';
+import { PROMOTION_REGISTRY_CODE_RE } from './promotions.js';
 
 // The API lists orphaned overrides apart from the values, so it sends no state for them.
 export const RUNTIME_STATE_ORPHANED = 'orphaned';
@@ -51,10 +57,38 @@ export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: strin
   },
 };
 
+// What an open row says about its field. `format` is checked while typing, so a
+// typo doesn't cost an authenticator code; the server checks every value again.
+export const RUNTIME_FIELDS: Readonly<Record<string, {
+  hint?: string;
+  shownOn: string;
+  format?: { re: RegExp; message: string };
+}>> = {
+  [RUNTIME_KEY_OPERATOR_NAME]: {
+    hint: 'The full registered name, legal form included, such as “Näide OÜ”.',
+    shownOn: 'Privacy notice, Organizer terms, site footer, notice emails and invoices',
+  },
+  [RUNTIME_KEY_OPERATOR_REGISTRY_CODE]: {
+    shownOn: 'Organizer terms, site footer, notice emails and invoices',
+    format: { re: PROMOTION_REGISTRY_CODE_RE, message: 'Must be 8 digits.' },
+  },
+  [RUNTIME_KEY_OPERATOR_SEAT]: {
+    hint: 'The registered address.',
+    shownOn: 'Privacy notice, Organizer terms, site footer, notice emails and invoices',
+  },
+  [RUNTIME_KEY_OPERATOR_VAT_NUMBER]: {
+    shownOn: 'Organizer terms, site footer, notice emails and invoices',
+    format: { re: new RegExp(`^(?:${OPERATOR_VAT_NUMBER_PATTERN})$`), message: 'Must be EE followed by 9 digits.' },
+  },
+};
+
+// Longer than the shared toast delay: the message says when the change applies.
+export const RUNTIME_TOAST_CLEAR_DELAY_MS = 8000;
+
 export const RUNTIME_CONFIG_COPY = {
   eyebrow: 'Admin / Ops',
   title: 'Runtime config',
-  lede: 'Every value Event Radar lets an admin change without a deploy, one table per area.',
+  lede: 'Every value Event Radar lets an admin change without a deploy, one table per area. Open a row to edit it.',
   tally: 'Values by state',
   loadFailed: 'Couldn’t load runtime config.',
   notSupplied: '— not supplied —',
@@ -64,6 +98,52 @@ export const RUNTIME_CONFIG_COPY = {
   stateColumn: 'State',
   appliesColumn: 'Applies now',
   storedColumn: 'Stored override',
+  actionColumn: 'Action',
+  edit: 'Edit',
+  close: 'Close',
+  save: 'Save',
+  discard: 'Discard changes',
+  clear: 'Clear',
+  delete: 'Delete',
+  deleted: (key: string) => `Deleted the orphaned override ${key}.`,
+  stateLine: {
+    [RUNTIME_STATE_NOT_SUPPLIED]: 'Not supplied. Legal pages show a placeholder, and everything else that needs it is withheld.',
+    [RUNTIME_STATE_INVALID]: 'The stored value fails its checks, so it counts as not supplied.',
+  } as Readonly<Partial<Record<RuntimeState, string>>>,
+  suppliedLine: (when: string) => `Supplied ${when}.`,
+  shownOn: (places: string) => `Shown on: ${places}.`,
+  history: 'History',
+  historyEmpty: 'No changes yet.',
+  historyFailed: 'Couldn’t load the history.',
+  historyWhen: 'When',
+  historyChange: 'Change',
+  historySetTo: 'Set to',
+  historySaved: 'Saved',
+  historyCleared: 'Cleared',
+  historyCurrent: 'Current',
+  restore: 'Restore',
+  restoreLabel: (value: string, when: string) => `Restore ${value} from ${when}`,
+  stepUpTitle: 'Confirm with your authenticator',
+  stepUpLead: {
+    save: (label: string) => `Enter the current code from your authenticator app to save “${label}”.`,
+    clear: (label: string) => `Enter the current code from your authenticator app to clear “${label}”.`,
+    restore: (label: string) => `Enter the current code from your authenticator app to restore “${label}”.`,
+  },
+  stepUpCode: 'Authenticator code',
+  stepUpConfirm: 'Confirm',
+  cancel: 'Cancel',
+  toast: {
+    save: (label: string) => `Saved: ${label}. Emails and invoices use the new value now; the website after the next production build.`,
+    clear: (label: string) => `Cleared: ${label}. Emails and invoices stop using it now; the website after the next production build.`,
+    restore: (label: string) => `Restored: ${label}. Emails and invoices use the new value now; the website after the next production build.`,
+  },
+  conflictTitle: (label: string) => `${label} changed while you were editing`,
+  conflictLead: 'Someone else saved it first, so your change wasn’t saved.',
+  conflictTheirs: 'Stored now',
+  conflictMine: 'Yours',
+  keepTheirs: 'Keep theirs, drop mine',
+  keepEditing: 'Keep editing',
+  saveMine: 'Save mine over theirs',
   orphanedHeading: 'Orphaned overrides',
   orphanedNote: 'Stored for values Event Radar no longer defines. Ignored, and kept until an admin deletes them.',
 } as const;

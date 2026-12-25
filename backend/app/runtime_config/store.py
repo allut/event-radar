@@ -17,15 +17,13 @@ from app.constants.log_events import (
     LOG_EVENT_RUNTIME_VALUE_STALE,
 )
 from app._generated.shared_constants import (
+    RUNTIME_KIND_PRIVATE,
     RUNTIME_STATE_INVALID,
     RUNTIME_STATE_NOT_SUPPLIED,
     RUNTIME_STATE_OVERRIDE,
     RUNTIME_STATE_REPO_DEFAULT,
     RUNTIME_STATE_STALE,
     RUNTIME_STATE_SUPPLIED,
-)
-from app.constants.runtime_config import (
-    RUNTIME_KIND_PRIVATE,
 )
 from app.db import run_in_session
 from app.models.runtime_config import RuntimeOverride

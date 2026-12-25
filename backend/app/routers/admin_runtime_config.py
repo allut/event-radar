@@ -1,20 +1,63 @@
-"""Admin runtime config: every runtime value, its state and what applies now."""
+"""Admin runtime config: every runtime value with its state, saving and
+removing overrides, and each value's history."""
 
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import AwareDatetime, BaseModel
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app._generated.shared_constants import (
+    RUNTIME_KIND_PRIVATE,
+    RUNTIME_STATE_STALE,
+)
+from app.auth.admin_step_up import require_admin_step_up
 from app.auth.dependencies import get_current_admin
-from app.constants.rate_limits import RATE_LIMIT_BROWSE, RATE_LIMIT_SCOPE_ADMIN_READ
-from app._generated.shared_constants import RUNTIME_STATE_STALE
+from app.constants.admin import RUNTIME_VALUE_ADMIN_ACTIONS
+from app.constants.rate_limits import (
+    RATE_LIMIT_ADMIN,
+    RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN_READ,
+)
+from app.constants.runtime_config import (
+    ERROR_RUNTIME_VALUE_CHANGED,
+    ERROR_RUNTIME_VALUE_INVALID,
+    ERROR_RUNTIME_VALUE_NO_OVERRIDE,
+    ERROR_RUNTIME_VALUE_UNKNOWN,
+    ERROR_RUNTIME_VALUE_WRITE_FAILED,
+)
 from app.db import AsyncSessionLocal
+from app.models.audit import AdminAction
 from app.models.runtime_config import RuntimeOverride
 from app.rate_limit import limiter
+from app.routers.utils.runtime_config import commit_change
 from app.runtime_config.entry import RuntimeValue
 from app.runtime_config.registry import RUNTIME_VALUES
 from app.runtime_config.store import load_overrides, resolve
+from app.runtime_config.write import (
+    OverrideChanged,
+    lock_override,
+    remove_override,
+    set_override,
+)
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin")
+
+
+class _RemoveBody(BaseModel):
+    # The override's updated_at when the admin opened it; null for none.
+    expected_updated_at: AwareDatetime | None
+    totp_code: str | None = None
+
+
+class _SaveBody(_RemoveBody):
+    value: Any
 
 
 def _serialize(entry: RuntimeValue, row: RuntimeOverride | None) -> dict[str, Any]:
@@ -56,3 +99,110 @@ async def admin_runtime_config(request: Request) -> dict[str, Any]:
             if row.key not in RUNTIME_VALUES
         ],
     }
+
+
+@asynccontextmanager
+async def _write_session(key: str, label: str) -> AsyncIterator[AsyncSession]:
+    """A session for one write. Turns a lost update into a 409 holding the
+    current value, and a database error into a 500 whose log names only the key:
+    SQLAlchemy's message would quote the value, which may be private."""
+    async with AsyncSessionLocal() as db:
+        try:
+            yield db
+        except OverrideChanged as changed:
+            current = changed.current
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "message": ERROR_RUNTIME_VALUE_CHANGED.format(label=label),
+                    "current": {
+                        "value": current.value if current else None,
+                        "updated_at": current.updated_at.isoformat()
+                        if current
+                        else None,
+                    },
+                },
+            ) from None
+        except SQLAlchemyError as exc:
+            log.error("runtime config: writing %s failed: %s", key, type(exc).__name__)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=ERROR_RUNTIME_VALUE_WRITE_FAILED,
+            ) from None
+
+
+@router.put("/runtime-config/{key}", dependencies=[Depends(get_current_admin)])
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+async def admin_save_runtime_value(
+    key: str, body: _SaveBody, request: Request
+) -> dict[str, Any]:
+    """Save an override, and return the value as the listing shows it."""
+    entry = RUNTIME_VALUES.get(key)
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_RUNTIME_VALUE_UNKNOWN
+        )
+    try:
+        entry.checked(body.value)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=ERROR_RUNTIME_VALUE_INVALID.format(label=entry.label, reason=exc),
+        ) from None
+    async with _write_session(key, entry.label) as db:
+        row = await lock_override(db, key, body.expected_updated_at)
+        if entry.kind == RUNTIME_KIND_PRIVATE:
+            require_admin_step_up(request, body.totp_code)
+        row, change = await set_override(db, entry, row, body.value)
+        await commit_change(db, change)
+        return _serialize(entry, row)
+
+
+@router.delete(
+    "/runtime-config/{key}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_admin)],
+)
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+async def admin_remove_runtime_value(
+    key: str, body: _RemoveBody, request: Request
+) -> None:
+    """Remove an override: clear a private value or delete an orphaned one."""
+    entry = RUNTIME_VALUES.get(key)
+    async with _write_session(key, entry.label if entry else key) as db:
+        row = await lock_override(db, key, body.expected_updated_at)
+        if row is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=ERROR_RUNTIME_VALUE_NO_OVERRIDE,
+            )
+        if entry is not None and entry.kind == RUNTIME_KIND_PRIVATE:
+            require_admin_step_up(request, body.totp_code)
+        await commit_change(db, await remove_override(db, row))
+
+
+@router.get("/runtime-config/{key}/history", dependencies=[Depends(get_current_admin)])
+@limiter.shared_limit(RATE_LIMIT_BROWSE, scope=RATE_LIMIT_SCOPE_ADMIN_READ)
+async def admin_runtime_value_history(key: str, request: Request) -> dict[str, Any]:
+    """Every change to one value, newest first. Unpaged: only admins write it,
+    by hand."""
+    async with AsyncSessionLocal() as db:
+        rows = await db.scalars(
+            select(AdminAction)
+            .where(
+                AdminAction.action.in_(RUNTIME_VALUE_ADMIN_ACTIONS),
+                AdminAction.target == key,
+            )
+            .order_by(AdminAction.created_at.desc(), AdminAction.id.desc())
+        )
+        return {
+            "history": [
+                {
+                    "id": row.id,
+                    "old": row.result["old"],
+                    "new": row.result["new"],
+                    "created_at": row.created_at.isoformat(),
+                }
+                for row in rows.all()
+            ]
+        }

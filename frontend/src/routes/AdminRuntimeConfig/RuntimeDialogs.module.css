@@ -1,0 +1,52 @@
+/* The TOTP prompt and the 409 dialog, inside the shared admin Modal. */
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-soft);
+}
+
+.input { composes: input from '../../components/shared/AdminCommerce.module.css'; }
+
+.input.code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xl);
+  letter-spacing: var(--tracking-loose);
+  text-align: center;
+}
+
+.error { composes: error from '../../components/shared/AdminCommerce.module.css'; }
+
+.buttons {
+  composes: actions from '../../components/shared/AdminCommerce.module.css';
+  justify-content: flex-end;
+}
+
+.plainButton { composes: plainButton from '../../components/shared/AdminCommerce.module.css'; }
+.primaryButton { composes: primaryButton from '../../components/shared/AdminCommerce.module.css'; }
+
+.versions {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.versions dt {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+}
+
+.versions dd {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}

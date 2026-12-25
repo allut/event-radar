@@ -5,14 +5,16 @@ from collections.abc import Callable
 from typing import Any
 
 from app.constants.promotions import PROMOTION_REGISTRY_CODE_RE
-from app.constants.runtime_config import (
+from app._generated.shared_constants import (
     OPERATOR_VAT_NUMBER_PATTERN,
-    RUNTIME_AREA_OPERATOR,
     RUNTIME_KEY_OPERATOR_NAME,
     RUNTIME_KEY_OPERATOR_REGISTRY_CODE,
     RUNTIME_KEY_OPERATOR_SEAT,
     RUNTIME_KEY_OPERATOR_VAT_NUMBER,
     RUNTIME_KIND_PRIVATE,
+)
+from app.constants.runtime_config import (
+    RUNTIME_AREA_OPERATOR,
     RUNTIME_TYPE_TEXT,
 )
 from app.runtime_config.entry import RuntimeValue
