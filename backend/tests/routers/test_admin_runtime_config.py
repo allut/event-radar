@@ -366,6 +366,35 @@ async def test_the_log_line_names_the_key_and_no_value(console, caplog):
     assert "Näide" not in " ".join(str(r.__dict__) for r in app_records)
 
 
+async def test_the_log_line_says_whether_the_value_is_private(db, console, caplog):
+    db.add(RuntimeOverride(key="retired.thing", value={"a": 1}, default_hash="abc"))
+    await db.commit()
+    body = (await console.client.get("/admin/runtime-config")).json()
+    [orphan] = body["orphaned"]
+
+    with caplog.at_level(logging.INFO, logger="app"):
+        name = await console.save(NAME, "Näide OÜ")
+        await console.delete(NAME, name["updated_at"], totp_code=console.code(1))
+        off = await console.save(FIENTA, False)
+        await console.save(FIENTA, True, off["updated_at"])
+        off = await console.save(FIENTA, False)
+        await console.delete(FIENTA, off["updated_at"])
+        await console.delete("retired.thing", orphan["updated_at"])
+
+    lines = [r for r in caplog.records if getattr(r, "event", None) == "admin_action"]
+    assert [(r.action, r.target, r.private_value) for r in lines] == [
+        ("runtime_value.set", NAME, True),
+        ("runtime_value.reset", NAME, True),
+        ("runtime_value.set", FIENTA, False),
+        ("runtime_value.reset", FIENTA, False),
+        ("runtime_value.set", FIENTA, False),
+        ("runtime_value.reset", FIENTA, False),
+        ("runtime_value.delete", "retired.thing", False),
+    ]
+    # The old and new values stay in the audit row.
+    assert not any(hasattr(r, "result") for r in lines)
+
+
 async def test_a_failed_cache_reload_does_not_fail_the_save(
     console, caplog, monkeypatch
 ):
