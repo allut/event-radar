@@ -22,6 +22,8 @@ export default defineConfig({
     // default under load — 13/13 pass at 30s, reproduced flaky-then-stable
     // across two separate runs at the default.
     testTimeout: 30000,
+    // Passing tests log act() warnings and expected errors that bury a failure.
+    silent: 'passed-only',
     env: {
       TZ: 'UTC',
     },

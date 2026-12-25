@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ErrorBoundary from './ErrorBoundary';
@@ -7,10 +7,16 @@ function BrokenChild(): never {
   throw new Error('Test error from child');
 }
 
+// jsdom prints an unhandled window error to its own console, which vitest can't silence.
+const markHandled = (event: ErrorEvent) => event.preventDefault();
+
 describe('ErrorBoundary', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    window.addEventListener('error', markHandled);
   });
+
+  afterEach(() => window.removeEventListener('error', markHandled));
 
   it('renders children when no error', () => {
     render(
