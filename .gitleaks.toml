@@ -1,0 +1,33 @@
+# Secret scan config for gitleaks: CI's `secrets` job and scripts/check.sh --staged.
+# Each allowlist below covers one known false positive, by path and by value (AND),
+# so the rule still applies to everything else in those files.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "curl-auth-user"
+
+[[rules.allowlists]]
+description = "Local dev credentials against localhost, in old README revisions"
+condition = "AND"
+paths = ['''^README\.md$''']
+regexTarget = "line"
+regexes = ['''^\s*curl -u admin:admin (-X POST )?"?http://localhost:8000/[^\s"]*"?\s*$''']
+
+[[rules]]
+id = "generic-api-key"
+
+# A real token is er-verify- plus 32 hex characters (app/constants/claims.py), so
+# this shape never matches one.
+[[rules.allowlists]]
+description = "Made-up claim proof tokens in tests, such as er-verify-abc123"
+condition = "AND"
+paths = ['''^backend/tests/''', '''^frontend/src/.*\.test\.tsx?$''']
+regexes = ['''^er-verify-[a-z]{3}[0-9]{3}$''']
+
+[[rules.allowlists]]
+description = "A timezone name compared with a field called key, in a since-deleted test"
+condition = "AND"
+paths = ['''^backend/tests/ingestion/test_piletilevi_live\.py$''']
+regexes = ['''^Europe/Tallinn$''']

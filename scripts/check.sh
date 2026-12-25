@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The quick checks: the ones CI's lint job runs plus the guard tests, on the areas
 # that changed. No database and no full test suite.
+# --staged also scans for secrets.
 # Usage: bash scripts/check.sh            # everything changed since HEAD
 #        bash scripts/check.sh --staged   # what the commit stages (.githooks/pre-commit)
 set -euo pipefail
@@ -12,6 +13,17 @@ if [ "${1:-}" = --staged ]; then
 else
   staged_only=false
   files=$(git diff --name-only --diff-filter=ACMR HEAD; git ls-files --others --exclude-standard)
+fi
+
+# First, so a leaked key stops the commit before the slow checks. --redact keeps the
+# value out of the terminal.
+if $staged_only; then
+  if command -v gitleaks >/dev/null; then
+    echo "check: secrets"
+    gitleaks git --pre-commit --staged --redact --no-banner --log-level warn --verbose
+  else
+    echo "check: gitleaks not installed, skipping the secret scan (CI runs it)"
+  fi
 fi
 
 changed() { grep -qE "$1" <<<"$files"; }
