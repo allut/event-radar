@@ -34,7 +34,7 @@ export default function StepUpDialog({ write, isSaving, error, onConfirm, onCanc
   return (
     <Modal admin open onClose={onCancel} title={COPY.stepUpTitle} locale={LOCALE_EN} initialFocusRef={input}>
       <form className={styles.body} onSubmit={submit} noValidate>
-        <p className={styles.lead}>{COPY.stepUpLead[write.kind](write.label)}</p>
+        <p className={styles.lead}>{COPY.stepUpLead[write.kind](write.row.label)}</p>
         <input
           ref={input}
           type="text"

@@ -20,9 +20,7 @@ from app.seeds import _upsert_fienta, seed_publishers
 
 
 def _existing_source(config: dict) -> Source:
-    return Source(
-        slug=SOURCE_SLUG_FIENTA, kind=SOURCE_KIND_API, config=config, enabled=True
-    )
+    return Source(slug=SOURCE_SLUG_FIENTA, kind=SOURCE_KIND_API, config=config)
 
 
 @pytest.mark.asyncio
@@ -94,7 +92,6 @@ def _kumu_source(id_: int) -> Source:
         slug=SOURCE_SLUG_KUMU,
         kind=SOURCE_KIND_HTML_SCRAPE,
         config={},
-        enabled=True,
     )
 
 
@@ -104,7 +101,6 @@ def _ech_source(id_: int) -> Source:
         slug=SOURCE_SLUG_ESTONIA_CONCERT_HALL,
         kind=SOURCE_KIND_HTML_SCRAPE,
         config={},
-        enabled=True,
     )
 
 

@@ -4,7 +4,7 @@ import pytest
 
 from app.runtime_config.registry import RUNTIME_VALUES
 from app.runtime_config.store import runtime_value
-from tests.runtime_config.conftest import LIMIT_KEY
+from tests.conftest import LIMIT_KEY
 
 
 def test_unloaded_cache_reads_defaults_and_never_raises(limit_value):

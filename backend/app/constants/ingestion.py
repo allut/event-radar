@@ -213,6 +213,14 @@ SOURCE_SLUG_PILETILEVI = "piletilevi"
 # and ingest_all_enabled skips it, same as the newsletter source above.
 SOURCE_SLUG_USER_SUBMISSION = "user_submission"
 
+# Adapter-backed sources as the admin console names them.
+SOURCE_LABELS = {
+    SOURCE_SLUG_FIENTA: "Fienta",
+    SOURCE_SLUG_KUMU: "Kumu",
+    SOURCE_SLUG_ESTONIA_CONCERT_HALL: "Estonia Concert Hall",
+    SOURCE_SLUG_PILETILEVI: "Piletilevi",
+}
+
 # Source kinds
 SOURCE_KIND_API = "api"
 SOURCE_KIND_HTML_SCRAPE = "html_scrape"

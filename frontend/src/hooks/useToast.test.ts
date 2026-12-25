@@ -44,4 +44,14 @@ describe('useToast', () => {
 
     expect(result.current.toast).toEqual({ status: 'error', message: 'Nope' });
   });
+
+  it('an earlier success does not clear a later error', () => {
+    const { result } = renderHook(() => useToast());
+
+    act(() => result.current.showToast('success', 'Saved'));
+    act(() => result.current.showToast('error', 'Nope'));
+    act(() => vi.advanceTimersByTime(SAVE_MSG_CLEAR_DELAY_MS));
+
+    expect(result.current.toast).toEqual({ status: 'error', message: 'Nope' });
+  });
 });

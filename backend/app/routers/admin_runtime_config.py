@@ -136,7 +136,9 @@ async def _write_session(key: str, label: str) -> AsyncIterator[AsyncSession]:
 async def admin_save_runtime_value(
     key: str, body: _SaveBody, request: Request
 ) -> dict[str, Any]:
-    """Save an override, and return the value as the listing shows it."""
+    """Save an override, and return the value as the listing shows it. Saving a
+    tunable's repo default removes its override instead, so the value follows
+    later changes to the default."""
     entry = RUNTIME_VALUES.get(key)
     if entry is None:
         raise HTTPException(
@@ -153,6 +155,10 @@ async def admin_save_runtime_value(
         row = await lock_override(db, key, body.expected_updated_at)
         if entry.kind == RUNTIME_KIND_PRIVATE:
             require_admin_step_up(request, body.totp_code)
+        elif body.value == entry.default:
+            if row is not None:
+                await commit_change(db, await remove_override(db, row))
+            return _serialize(entry, None)
         row, change = await set_override(db, entry, row, body.value)
         await commit_change(db, change)
         return _serialize(entry, row)
@@ -167,7 +173,8 @@ async def admin_save_runtime_value(
 async def admin_remove_runtime_value(
     key: str, body: _RemoveBody, request: Request
 ) -> None:
-    """Remove an override: clear a private value or delete an orphaned one."""
+    """Remove an override: reset a tunable, clear a private value or delete an
+    orphaned override."""
     entry = RUNTIME_VALUES.get(key)
     async with _write_session(key, entry.label if entry else key) as db:
         row = await lock_override(db, key, body.expected_updated_at)

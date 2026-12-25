@@ -50,10 +50,19 @@ export const RUNTIME_TALLY: readonly { state: RuntimeState; label: string }[] = 
 ];
 
 // One table per area. An area missing here falls back to its id, with no note.
-export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: string }>> = {
+// `saved` and `removed` end the toast by saying when a change applies.
+export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: string; saved: string; removed: string }>> = {
   operator: {
     label: 'Operator details',
     note: 'Who runs Event Radar. Private: never in the repo, so each field stays empty until an admin supplies it.',
+    saved: 'Emails and invoices use the new value now; the website after the next production build.',
+    removed: 'Emails and invoices stop using it now; the website after the next production build.',
+  },
+  sources: {
+    label: 'Sources',
+    note: 'A source that is off is neither ingested nor refetched; its published events stay live until they age out. Retired sources aren’t listed.',
+    saved: 'A running job follows it from its next source or event.',
+    removed: 'A running job follows it from its next source or event.',
   },
 };
 
@@ -100,17 +109,32 @@ export const RUNTIME_CONFIG_COPY = {
   storedColumn: 'Stored override',
   actionColumn: 'Action',
   edit: 'Edit',
+  details: 'Details',
   close: 'Close',
   save: 'Save',
   discard: 'Discard changes',
   clear: 'Clear',
+  reset: 'Reset to default',
+  repoDefault: 'Repo default',
   delete: 'Delete',
   deleted: (key: string) => `Deleted the orphaned override ${key}.`,
-  stateLine: {
-    [RUNTIME_STATE_NOT_SUPPLIED]: 'Not supplied. Legal pages show a placeholder, and everything else that needs it is withheld.',
-    [RUNTIME_STATE_INVALID]: 'The stored value fails its checks, so it counts as not supplied.',
-  } as Readonly<Partial<Record<RuntimeState, string>>>,
+  notSuppliedLine: 'Not supplied. Legal pages show a placeholder, and everything else that needs it is withheld.',
   suppliedLine: (when: string) => `Supplied ${when}.`,
+  invalidPrivateLine: 'The stored value fails its checks, so it counts as not supplied.',
+  invalidTunableLine: 'The stored value fails its checks, so the repo default applies.',
+  defaultLine: 'No admin has changed it.',
+  switchDefaultLine: (state: string) => `${state} by default. No admin has changed it.`,
+  overrideLine: (when: string) => `Changed by an admin ${when}. Applies instead of the repo default.`,
+  switchOverrideLine: (state: string, when: string, byDefault: string) =>
+    `Switched ${state} by an admin ${when}. Repo default: ${byDefault}.`,
+  staleLine: (when: string) =>
+    `The repo default changed in a deploy after this override was written ${when}. The override still applies.`,
+  staleThen: 'Default when it was written',
+  staleNow: 'Repo default now',
+  staleOverride: 'Override (applies)',
+  keepMine: 'Keep mine',
+  useNewDefault: 'Use the new default',
+  startAgain: 'Start again from the new default',
   shownOn: (places: string) => `Shown on: ${places}.`,
   history: 'History',
   historyEmpty: 'No changes yet.',
@@ -120,6 +144,7 @@ export const RUNTIME_CONFIG_COPY = {
   historySetTo: 'Set to',
   historySaved: 'Saved',
   historyCleared: 'Cleared',
+  historyReset: 'Reset',
   historyCurrent: 'Current',
   restore: 'Restore',
   restoreLabel: (value: string, when: string) => `Restore ${value} from ${when}`,
@@ -132,11 +157,7 @@ export const RUNTIME_CONFIG_COPY = {
   stepUpCode: 'Authenticator code',
   stepUpConfirm: 'Confirm',
   cancel: 'Cancel',
-  toast: {
-    save: (label: string) => `Saved: ${label}. Emails and invoices use the new value now; the website after the next production build.`,
-    clear: (label: string) => `Cleared: ${label}. Emails and invoices stop using it now; the website after the next production build.`,
-    restore: (label: string) => `Restored: ${label}. Emails and invoices use the new value now; the website after the next production build.`,
-  },
+  toast: { save: 'Saved', restore: 'Restored', clear: 'Cleared', reset: 'Reset to default', on: 'Switched on', off: 'Switched off' },
   conflictTitle: (label: string) => `${label} changed while you were editing`,
   conflictLead: 'Someone else saved it first, so your change wasn’t saved.',
   conflictTheirs: 'Stored now',

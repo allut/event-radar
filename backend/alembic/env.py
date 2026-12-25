@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.config import settings
+from app.constants.schema import COLUMNS_AWAITING_DROP
 from app.db import Base
 import app.models  # noqa: F401 — registers all models with Base.metadata
 
@@ -18,6 +19,15 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+
+
+def include_object(obj, name, type_, reflected, compare_to) -> bool:
+    return not (
+        type_ == "column"
+        and reflected
+        and compare_to is None
+        and (obj.table.name, name) in COLUMNS_AWAITING_DROP
+    )
 
 
 def run_migrations_offline() -> None:
@@ -32,7 +42,11 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_object=include_object,
+    )
     with context.begin_transaction():
         context.run_migrations()
 

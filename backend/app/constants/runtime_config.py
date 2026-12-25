@@ -1,6 +1,6 @@
-"""Runtime config: tunable kind, editor types, the write lock and API messages. The
-RUNTIME_KEY_* keys, the RUNTIME_STATE_* values and the private kind are cross-stack:
-shared/app-config.json."""
+"""Runtime config: tunable kind, the text type, the write lock and API messages. The
+RUNTIME_KEY_OPERATOR_* keys, the RUNTIME_STATE_* values, the private kind and the
+boolean type are cross-stack: shared/app-config.json."""
 
 # A tunable has a repo default; a private value has none and reads None until supplied.
 RUNTIME_KIND_TUNABLE = "tunable"
@@ -9,6 +9,10 @@ RUNTIME_KIND_TUNABLE = "tunable"
 RUNTIME_TYPE_TEXT = "text"
 
 RUNTIME_AREA_OPERATOR = "operator"
+RUNTIME_AREA_SOURCES = "sources"
+
+# An adapter-backed source's on/off switch.
+RUNTIME_KEY_SOURCE_ENABLED = "sources.{slug}.enabled"
 
 # One transaction-scoped Postgres advisory lock serializes every write.
 RUNTIME_CONFIG_LOCK_KEY = 6_000_695

@@ -75,14 +75,18 @@ async def test_wrong_credentials_returns_401(admin_app):
 
 
 @pytest.mark.asyncio
-async def test_stats_returns_counts(admin_app, make_db_ctx, mock_db):
+async def test_stats_returns_counts(
+    admin_app, make_db_ctx, mock_db, override_runtime_value
+):
     app = admin_app
     db = mock_db
-    # one execute() for (total, canonical); scalar() for sources_total, sources_enabled
+    # one execute() for (total, canonical); scalar() for sources_total
     counts = MagicMock()
     counts.one.return_value = (100, 60)
     db.execute = AsyncMock(return_value=counts)
-    db.scalar = AsyncMock(side_effect=[8, 5])
+    db.scalar = AsyncMock(side_effect=[9])
+    # Off: this one and the three retired sources.
+    override_runtime_value("sources.piletilevi.enabled", False)
 
     with (
         patch_admin_settings() as mock_settings,
@@ -101,4 +105,4 @@ async def test_stats_returns_counts(admin_app, make_db_ctx, mock_db):
     assert resp.status_code == http.HTTPStatus.OK
     body = resp.json()
     assert body["events"] == {"total": 100, "canonical": 60}
-    assert body["sources"] == {"total": 8, "enabled": 5}
+    assert body["sources"] == {"total": 9, "enabled": 5}

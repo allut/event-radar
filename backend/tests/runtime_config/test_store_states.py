@@ -15,11 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import main
 from app.auth.dependencies import get_current_admin
 from app.models.runtime_config import RuntimeOverride
+from app.ingestion.source_switch import source_enabled
 from app.routers import admin_runtime_config
 from app.runtime_config.entry import RuntimeValue
 from app.runtime_config.store import reload_runtime_config, runtime_value
-from tests.conftest import count_statements, session_factory
-from tests.runtime_config.conftest import LIMIT_KEY
+from app.seeds import seed_sources
+from tests.conftest import LIMIT_KEY, count_statements, session_factory
 
 NAME_KEY = "operator.name"
 
@@ -189,6 +190,37 @@ async def test_orphaned_row_is_ignored_and_kept(db, listing, caplog):
     assert (orphan["key"], orphan["override"]) == ("retired.thing", {"a": 1})
     assert orphan["updated_at"] is not None
     assert await db.get(RuntimeOverride, "retired.thing") is not None
+
+
+async def test_only_adapter_backed_sources_have_a_switch(db, listing):
+    body = await listing()
+    switches = [v for v in body["values"] if v["area"] == "sources"]
+    assert {v["key"]: (v["label"], v["type"], v["value"]) for v in switches} == {
+        "sources.fienta.enabled": ("Fienta", "boolean", True),
+        "sources.kumu.enabled": ("Kumu", "boolean", True),
+        "sources.estonia_concert_hall.enabled": (
+            "Estonia Concert Hall",
+            "boolean",
+            True,
+        ),
+        "sources.piletilevi.enabled": ("Piletilevi", "boolean", True),
+    }
+    assert {(v["kind"], v["state"]) for v in switches} == {("tunable", "repo_default")}
+
+
+async def test_a_source_switched_off_stays_off_across_a_restart(db):
+    await seed_sources(db)
+    await _store(db, "sources.fienta.enabled", False, default_value=True)
+    await seed_sources(db)
+    await reload_runtime_config(db)
+    assert source_enabled("fienta") is False
+    assert source_enabled("kumu") is True
+
+
+async def test_a_retired_sources_override_is_orphaned(db, listing):
+    await _store(db, "sources.telliskivi.enabled", True, default_value=False)
+    body = await listing()
+    assert [o["key"] for o in body["orphaned"]] == ["sources.telliskivi.enabled"]
 
 
 async def test_reload_drops_an_override_whose_row_is_gone(db):

@@ -15,7 +15,7 @@ from app.constants.ingestion import (
     SOURCE_SLUG_FIENTA,
 )
 from app.constants.ranking import VALID_TIMES
-from app.ingestion.registry import SOURCE_CATALOG, SourceDef
+from app.ingestion.catalog import SOURCE_CATALOG, SourceDef
 from app.models.ingestion import Source
 from app.models.claims import Publisher
 from app.models.users import Persona
@@ -52,7 +52,7 @@ def _simple_source_def(sdef: SourceDef) -> dict[str, Any]:
         if url is None:
             raise KeyError(
                 f"Source {sdef.slug!r} requires settings.{sdef.url_attr} "
-                f"(set in registry.py SourceDef.url_attr) but it is not configured"
+                f"(set in catalog.py SourceDef.url_attr) but it is not configured"
             )
         config: dict[str, Any] = {"url": url}
     else:
@@ -60,7 +60,6 @@ def _simple_source_def(sdef: SourceDef) -> dict[str, Any]:
     return {
         "slug": sdef.slug,
         "kind": sdef.kind,
-        "enabled": sdef.enabled,
         "config": config,
     }
 
@@ -69,7 +68,6 @@ def _fienta_source() -> dict[str, Any]:
     return {
         "slug": SOURCE_SLUG_FIENTA,
         "kind": SOURCE_KIND_API,
-        "enabled": True,
         "config": {
             "base_url": settings.FIENTA_BASE_URL,
             "organizer_ids": settings.FIENTA_ORGANIZER_IDS,
@@ -228,18 +226,11 @@ async def _upsert_fienta(db: AsyncSession, existing: Source | None) -> None:
 async def _upsert_simple(
     db: AsyncSession, source_def: dict[str, Any], existing: Source | None
 ) -> None:
-    """Insert source if absent; reconcile config['url'] and enabled (e.g. env override,
-    or a source disabled in registry.py after already being seeded)."""
+    """Insert source if absent; reconcile config['url'] (e.g. env override)."""
     if existing:
-        changed = False
         new_url = source_def.get("config", {}).get("url")
         if new_url and (existing.config or {}).get("url") != new_url:
             existing.config = {**(existing.config or {}), "url": new_url}
-            changed = True
-        if existing.enabled != source_def["enabled"]:
-            existing.enabled = source_def["enabled"]
-            changed = True
-        if changed:
             await db.flush()
         return
     db.add(Source(**source_def))

@@ -102,6 +102,7 @@ from app.claims.lifecycle import bulk_dormant_pinned_event_ids
 from app.claims.pinning import pin_key
 from app.ingestion.price_fallback import PRICE_FALLBACK_EXTRACTORS
 from app.ingestion.sanitize import sanitize_html
+from app.ingestion.source_switch import sources_switched_off
 from app.ingestion.adapter import coords_in_event_area
 from app.ingestion.geocode import is_suspect_venue_name
 from app.ingestion.sources.estonia_concert_hall import (
@@ -208,15 +209,21 @@ async def _select_candidates(db: AsyncSession, now: datetime) -> list[Event]:
     filter and get its host-unchecked url fetched here. The `NOT EXISTS`
     clause below excludes by the same `source.kind` adapter.py keys off,
     independent of whether the organizer attribution column got set.
+
+    Events of a source that is switched off are excluded here rather than skipped later,
+    so they can't use up REFETCH_MAX_PER_RUN.
     """
     due_before = now - timedelta(days=REFETCH_MIN_INTERVAL_DAYS)
-    from_user_submission_source = exists(
+    from_excluded_source = exists(
         select(1)
         .select_from(EventSource)
         .join(Source, Source.id == EventSource.source_id)
         .where(
             EventSource.event_id == Event.id,
-            Source.kind == SOURCE_KIND_USER_SUBMISSION,
+            or_(
+                Source.kind == SOURCE_KIND_USER_SUBMISSION,
+                Source.slug.in_(sources_switched_off()),
+            ),
         )
     )
     rows = await db.scalars(
@@ -225,7 +232,7 @@ async def _select_candidates(db: AsyncSession, now: datetime) -> list[Event]:
             Event.url.is_not(None),
             Event.starts_at > now,
             Event.submitted_by_organizer_id.is_(None),
-            ~from_user_submission_source,
+            ~from_excluded_source,
             or_(
                 Event.detail_refetched_at.is_(None),
                 Event.detail_refetched_at < due_before,
@@ -235,6 +242,16 @@ async def _select_candidates(db: AsyncSession, now: datetime) -> list[Event]:
         .limit(REFETCH_MAX_PER_RUN)
     )
     return list(rows.all())
+
+
+async def _source_slugs(db: AsyncSession, events: list[Event]) -> dict[int, str]:
+    """The slug of the source each event is listed on, by event id."""
+    rows = await db.execute(
+        select(EventSource.event_id, Source.slug)
+        .join(Source, Source.id == EventSource.source_id)
+        .where(EventSource.event_id.in_([event.id for event in events]))
+    )
+    return {event_id: slug for event_id, slug in rows.all()}
 
 
 def _allowed_refetch_hosts(candidates: list[Event]) -> frozenset[str]:
@@ -503,6 +520,7 @@ async def refetch_event_details(db: AsyncSession) -> dict:
     if not candidates:
         return summary
 
+    source_slugs = await _source_slugs(db, candidates)
     last_commit = time.monotonic()
     run_deadline = time.monotonic() + REFETCH_MAX_RUN_SECONDS
     # The politeness delay protects each *source host*, not the whole run, so
@@ -533,6 +551,8 @@ async def refetch_event_details(db: AsyncSession) -> dict:
                     # the events left unprocessed here sort first next run.
                     summary["deadline_stopped"] = True
                     break
+                if source_slugs.get(event.id) in sources_switched_off():
+                    continue  # switched off since the candidates were selected
                 fetched = await _process_one(
                     client,
                     event,
@@ -577,6 +597,9 @@ async def refetch_event_details(db: AsyncSession) -> dict:
     if failures:
         raise failures[0]
 
+    # Again here: a source switched off during the run keeps its events live.
+    off = sources_switched_off()
+    gone_due = [e for e in gone_due if source_slugs.get(e.id) not in off]
     await _cancel_gone_events(db, gone_due, summary, now)
     return summary
 

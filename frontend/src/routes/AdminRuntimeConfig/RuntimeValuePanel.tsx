@@ -1,9 +1,10 @@
-import { useId, type FormEvent } from 'react';
+import { useId, useRef, type FormEvent } from 'react';
+import { RUNTIME_STATE_STALE } from '../../_generated/sharedConstants';
 import { RUNTIME_CONFIG_COPY as COPY, RUNTIME_FIELDS } from '../../constants/runtimeConfig';
-import { storedOf, type RuntimeValueWrites } from '../../hooks/useRuntimeValueWrites';
-import type { RuntimeValue } from '../../lib/runtimeConfig';
-import { relativeTimeFromNow } from '../../utils/intlFormat';
+import { storedOf, type RuntimeValueWrites, type RuntimeWrite } from '../../hooks/useRuntimeValueWrites';
+import { formatRuntimeValue, isPrivate, isSwitch, stateLine, type RuntimeValue } from '../../lib/runtimeConfig';
 import RuntimeValueHistory from './RuntimeValueHistory';
+import StaleOverride from './StaleOverride';
 import styles from './RuntimeValuePanel.module.css';
 
 interface RuntimeValuePanelProps {
@@ -11,69 +12,110 @@ interface RuntimeValuePanelProps {
   writes: RuntimeValueWrites;
 }
 
-/** An open row: what its state means, the field with its actions, and its history. */
+/** An open row: what its state means, the field with its actions, its repo
+ * default and its history. A switch has no field: its toggle is in the row. */
 export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProps) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const { key, label, state, updated_at } = row;
   const field = RUNTIME_FIELDS[key];
+  const editable = !isSwitch(row);
+  const stale = state === RUNTIME_STATE_STALE;
+  const saving = writes.isSaving;
   const { text, base } = writes.draftOf(row);
   const dirty = writes.isDirty(key);
   const value = text.trim();
   const malformed = dirty && value && field?.format && !field.format.re.test(value) ? field.format.message : undefined;
   const error = malformed ?? writes.refusalOf(key);
-  const stored = storedOf(row);
+
+  /** Writes over what is stored now, whatever the draft says. */
+  const writeStored = (kind: RuntimeWrite['kind'], next: unknown) =>
+    writes.request({ kind, row, value: next, base: storedOf(row) });
+  const removeOverride = () => writeStored('clear', null);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (dirty && value && !malformed) writes.request({ kind: 'save', key, label, value, base });
+    if (dirty && value && !malformed) writes.request({ kind: 'save', row, value, base });
+  }
+
+  function startAgain() {
+    writes.setDraft(row, formatRuntimeValue(row.default));
+    input.current?.focus();
   }
 
   return (
     <div className={styles.panel}>
       <form className={`${styles.editor} ${styles[state] ?? ''}`} onSubmit={submit} noValidate>
         <p className={styles.stateLine}>
-          {COPY.stateLine[state] ?? (updated_at && COPY.suppliedLine(relativeTimeFromNow(updated_at)))}
+          {stateLine(row)}
           {field && ` ${COPY.shownOn(field.shownOn)}`}
         </p>
-        <div>
-          <label className={styles.label} htmlFor={`${id}-value`}>{label}</label>
-          <input
-            id={`${id}-value`}
-            type="text"
-            className={styles.input}
-            autoComplete="off"
-            value={text}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={`${id}-note`}
-            onChange={(e) => writes.setDraft(row, e.target.value)}
+        {stale && (
+          <StaleOverride
+            row={row}
+            disabled={saving}
+            onKeepMine={() => writeStored('save', row.override)}
+            onUseNewDefault={removeOverride}
+            onStartAgain={startAgain}
           />
-          <div id={`${id}-note`} className={styles.note}>
-            <p className={error ? styles.error : styles.hint}>{error ?? field?.hint}</p>
+        )}
+        {editable && (
+          <div>
+            <label className={styles.label} htmlFor={`${id}-value`}>{label}</label>
+            <input
+              ref={input}
+              id={`${id}-value`}
+              type="text"
+              className={styles.input}
+              autoComplete="off"
+              value={text}
+              readOnly={saving}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={`${id}-note`}
+              onChange={(e) => writes.setDraft(row, e.target.value)}
+            />
+            <div id={`${id}-note`} className={styles.note}>
+              <p className={error ? styles.error : styles.hint}>{error ?? field?.hint}</p>
+            </div>
           </div>
-        </div>
+        )}
         <div className={styles.buttons}>
-          <button type="submit" className={styles.primaryButton} disabled={!dirty || !value || Boolean(malformed)}>
-            {COPY.save}
-          </button>
-          {dirty && (
-            <button type="button" className={styles.plainButton} onClick={() => writes.discard(key)}>{COPY.discard}</button>
+          {editable && (
+            <button type="submit" className={styles.primaryButton} disabled={saving || !dirty || !value || Boolean(malformed)}>
+              {COPY.save}
+            </button>
           )}
-          {updated_at && (
+          {dirty && (
+            <button type="button" className={styles.plainButton} disabled={saving} onClick={() => writes.discard(key)}>
+              {COPY.discard}
+            </button>
+          )}
+          {/* A stale override resets with "Use the new default". */}
+          {updated_at && !stale && (
             <button
               type="button"
-              className={styles.dangerButton}
-              onClick={() => writes.request({ kind: 'clear', key, label, value: null, base: stored })}
+              className={isPrivate(row) ? styles.dangerButton : styles.plainButton}
+              disabled={saving}
+              onClick={removeOverride}
             >
-              {COPY.clear}
+              {isPrivate(row) ? COPY.clear : COPY.reset}
             </button>
           )}
         </div>
       </form>
-      <RuntimeValueHistory
-        valueKey={key}
-        current={row.override}
-        onRestore={(old) => writes.request({ kind: old === null ? 'clear' : 'restore', key, label, value: old, base: stored })}
-      />
+      <div className={styles.side}>
+        {!isPrivate(row) && (
+          <div>
+            <h3 className={styles.label}>{COPY.repoDefault}</h3>
+            <p className={styles.version}>{formatRuntimeValue(row.default)}</p>
+          </div>
+        )}
+        <RuntimeValueHistory
+          row={row}
+          disabled={saving}
+          onRestore={(old) => writeStored(old === null ? 'clear' : 'restore', old)}
+        />
+      </div>
     </div>
   );
 }

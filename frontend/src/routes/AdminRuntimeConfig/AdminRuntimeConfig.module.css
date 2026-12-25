@@ -89,6 +89,13 @@
   border-bottom-color: var(--border);
 }
 
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .rowButton {
   composes: plainButton from '../../components/shared/AdminCommerce.module.css';
   composes: smallButton from '../../components/shared/AdminCommerce.module.css';

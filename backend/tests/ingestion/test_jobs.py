@@ -13,10 +13,9 @@ from tests.conftest import deadlock_error
 from tests.conftest import session_factory as _session_factory
 
 
-def _make_source(slug="fienta", enabled=True, kind="api"):
+def _make_source(slug="fienta", kind="api"):
     src = MagicMock()
     src.slug = slug
-    src.enabled = enabled
     src.kind = kind
     return src
 
@@ -36,13 +35,21 @@ async def test_ingest_source_unknown_slug_raises(mock_db, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_ingest_source_disabled_skips(mock_db, monkeypatch):
-    mock_db.scalar.return_value = _make_source(enabled=False)
+async def test_a_single_source_run_goes_ahead_while_the_source_is_off(
+    mock_db, monkeypatch, override_runtime_value
+):
+    override_runtime_value("sources.fienta.enabled", False)
+    mock_db.scalar.return_value = _make_source(slug="fienta")
+    adapter = MagicMock()
+    adapter.run = AsyncMock(return_value=MagicMock(raw_count=2, new_count=1))
     monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
+    monkeypatch.setattr(
+        jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(return_value=adapter)}
+    )
 
     result = await jobs.ingest_source("fienta")
 
-    assert result == {"slug": "fienta", "skipped": True, "reason": "disabled"}
+    assert result == {"slug": "fienta", "raw_count": 2, "new_count": 1}
 
 
 @pytest.mark.asyncio
@@ -204,6 +211,7 @@ async def test_ingest_all_enabled_runs_sources_concurrently_within_the_cap(
     mock_db.scalars.return_value = scalars_result
     monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
     monkeypatch.setattr(jobs, "ADAPTER_REGISTRY", {s: MagicMock() for s in slugs})
+    monkeypatch.setattr(jobs, "source_enabled", lambda slug: True)
     in_flight = peak = 0
 
     async def fake_ingest(slug):
@@ -220,6 +228,51 @@ async def test_ingest_all_enabled_runs_sources_concurrently_within_the_cap(
 
     assert [r["slug"] for r in results] == slugs
     assert peak == INGEST_SOURCE_CONCURRENCY
+
+
+def _two_sources(mock_db, monkeypatch) -> None:
+    slugs = ["fienta", "kumu"]
+    scalars_result = MagicMock()
+    scalars_result.all.return_value = [_make_source(slug=s) for s in slugs]
+    mock_db.scalars.return_value = scalars_result
+    monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
+
+
+@pytest.mark.asyncio
+async def test_ingest_all_skips_a_source_switched_off(
+    mock_db, monkeypatch, override_runtime_value
+):
+    override_runtime_value("sources.fienta.enabled", False)
+    _two_sources(mock_db, monkeypatch)
+    ingest = AsyncMock(return_value={"slug": "kumu"})
+    monkeypatch.setattr(jobs, "ingest_source", ingest)
+
+    results = await jobs.ingest_all_enabled()
+
+    ingest.assert_awaited_once_with("kumu")
+    assert results == [
+        {"slug": "fienta", "skipped": True, "reason": "disabled"},
+        {"slug": "kumu"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_switch_applies_to_the_sources_a_running_ingest_has_not_reached(
+    mock_db, monkeypatch, override_runtime_value
+):
+    _two_sources(mock_db, monkeypatch)
+    monkeypatch.setattr(jobs, "INGEST_SOURCE_CONCURRENCY", 1)
+
+    async def switch_kumu_off(slug: str) -> dict:
+        override_runtime_value("sources.kumu.enabled", False)
+        return {"slug": slug}
+
+    ingest = AsyncMock(side_effect=switch_kumu_off)
+    monkeypatch.setattr(jobs, "ingest_source", ingest)
+
+    await jobs.ingest_all_enabled()
+
+    ingest.assert_awaited_once_with("fienta")
 
 
 # ---------------------------------------------------------------------------

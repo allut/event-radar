@@ -22,11 +22,12 @@ from app.models.audit import AdminAction
 from app.models.runtime_config import RuntimeOverride
 from app.routers import admin_auth, admin_runtime_config
 from app.runtime_config.store import runtime_value
-from tests.conftest import session_factory
+from tests.conftest import LIMIT_KEY, session_factory
 from tests.routers.conftest import patch_admin_settings
 
 NAME = "operator.name"
 CODE = "operator.registry_code"
+FIENTA = "sources.fienta.enabled"
 SECRET = pyotp.random_base32()
 
 
@@ -279,6 +280,77 @@ async def test_deleting_an_orphaned_override_needs_no_code(db, console):
     [audit] = await _audit(db)
     assert (audit.action, audit.target) == ("runtime_value.delete", "retired.thing")
     assert audit.result == {"old": {"a": 1}, "new": None, "default_hash": "abc"}
+
+
+async def test_a_tunable_saves_with_no_code(db, console):
+    resp = await console.put(FIENTA, False)
+    assert resp.status_code == http.HTTPStatus.OK
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", False)
+    assert runtime_value(FIENTA) is False
+    assert await console.row(FIENTA) == resp.json()
+    [audit] = await _audit(db)
+    assert (audit.action, audit.target) == ("runtime_value.set", FIENTA)
+    assert (audit.result["old"], audit.result["new"]) == (None, False)
+    assert audit.result["default_hash"]
+
+
+async def test_saving_the_repo_default_removes_the_override(db, console):
+    saved = (await console.put(FIENTA, False)).json()
+    resp = await console.put(FIENTA, True, saved["updated_at"])
+    assert resp.status_code == http.HTTPStatus.OK
+    row = resp.json()
+    assert (row["state"], row["value"]) == ("repo_default", True)
+    assert (row["override"], row["updated_at"]) == (None, None)
+    assert runtime_value(FIENTA) is True
+    assert await console.row(FIENTA) == row
+    _, reset = await _audit(db)
+    assert (reset.action, reset.target) == ("runtime_value.reset", FIENTA)
+    assert (reset.result["old"], reset.result["new"]) == (False, None)
+
+
+async def test_saving_the_repo_default_over_nothing_changes_nothing(db, console):
+    resp = await console.put(FIENTA, True)
+    assert resp.status_code == http.HTTPStatus.OK
+    assert resp.json()["state"] == "repo_default"
+    assert await _audit(db) == []
+
+
+async def test_reset_to_default_needs_no_code(db, console):
+    saved = (await console.put(FIENTA, False)).json()
+    resp = await console.delete(FIENTA, saved["updated_at"])
+    assert resp.status_code == http.HTTPStatus.NO_CONTENT
+    assert runtime_value(FIENTA) is True
+    assert (await console.row(FIENTA))["state"] == "repo_default"
+    assert [a.action for a in await _audit(db)] == [
+        "runtime_value.set",
+        "runtime_value.reset",
+    ]
+
+
+async def test_keeping_a_stale_override_writes_it_against_the_new_default(
+    db, console, limit_value
+):
+    db.add(
+        RuntimeOverride(
+            key=LIMIT_KEY, value=9, default_hash="old-hash", default_value=3
+        )
+    )
+    await db.commit()
+    stale = await console.row(LIMIT_KEY)
+    assert (stale["state"], stale["written_against"]) == ("stale", 3)
+
+    resp = await console.put(LIMIT_KEY, 9, stale["updated_at"])
+    assert resp.status_code == http.HTTPStatus.OK
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", 9)
+    assert resp.json()["written_against"] is None
+
+
+@pytest.mark.parametrize("value", [None, 0, "off"])
+async def test_a_source_switch_takes_only_on_or_off(db, console, value):
+    resp = await console.put(FIENTA, value)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == "Fienta must be on or off"
+    assert await _audit(db) == []
 
 
 async def test_the_log_line_names_the_key_and_no_value(console, caplog):

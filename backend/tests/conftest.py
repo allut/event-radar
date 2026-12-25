@@ -32,11 +32,14 @@ from app.constants.core import TALLINN_TZ
 from app.constants.events import TALLINN_CENTER_LAT, TALLINN_CENTER_LNG
 from app.constants.ops import DEV_DB_NAME, PG_SQLSTATE_DEADLOCK_DETECTED
 from app.constants.promotions import PROMOTION_STATUS_PAID
+from app.constants.runtime_config import RUNTIME_KIND_TUNABLE
 from app.models.ingestion import Source
 from app.models.claims import Claim, Publisher
 from app.models.events import Event, EventSource
 from app.models.organizers import Organizer, Venue
 from app.models.promotions import Promotion
+from app.runtime_config.entry import RuntimeValue
+from app.runtime_config.registry import RUNTIME_VALUES
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -70,12 +73,36 @@ def override_runtime_value() -> Callable[[str, Any], None]:
     """Factory: make `runtime_value(key)` return `value` (in JSON form) for this
     test. Raises the registry validator's ValueError on a value a save would reject."""
     from app.runtime_config import store
-    from app.runtime_config.registry import RUNTIME_VALUES
 
     def _override(key: str, value: Any) -> None:
         store._applied[key] = RUNTIME_VALUES[key].checked(value)
 
     return _override
+
+
+LIMIT_KEY = "testing.limit"
+
+
+def _check_limit(value: Any) -> None:
+    if not isinstance(value, int) or value < 1:
+        raise ValueError("must be a whole number above 0")
+
+
+@pytest.fixture
+def limit_value(monkeypatch) -> RuntimeValue:
+    """Registers the tunable `testing.limit`: an int above 0, repo default 5."""
+    entry = RuntimeValue(
+        key=LIMIT_KEY,
+        area="testing",
+        label="Limit",
+        kind=RUNTIME_KIND_TUNABLE,
+        type="number",
+        validate=_check_limit,
+        parse=int,
+        default=5,
+    )
+    monkeypatch.setitem(RUNTIME_VALUES, LIMIT_KEY, entry)
+    return entry
 
 
 @pytest.fixture

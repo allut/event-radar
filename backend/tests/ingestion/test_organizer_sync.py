@@ -20,9 +20,7 @@ from app.models.claims import Publisher
 
 
 def _source(config: dict) -> Source:
-    return Source(
-        slug=SOURCE_SLUG_FIENTA, kind=SOURCE_KIND_API, config=config, enabled=True
-    )
+    return Source(slug=SOURCE_SLUG_FIENTA, kind=SOURCE_KIND_API, config=config)
 
 
 def _resp(events: list[dict]) -> AsyncMock:

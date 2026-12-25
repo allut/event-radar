@@ -78,7 +78,7 @@ describe('Runtime config page', () => {
   });
 
   it('shows the value that applies for a tunable in an area it has no label for', async () => {
-    listing([value({ key: 'testing.on', area: 'testing', label: 'Switch', kind: 'tunable', state: 'stale', value: false, default: true })]);
+    listing([value({ key: 'testing.on', area: 'testing', label: 'Switch', kind: 'tunable', type: 'boolean', state: 'stale', value: false, default: true })]);
     open();
     const switchRow = await row(/testing\.on/);
     expect(within(switchRow).getByText('Stale override')).toBeInTheDocument();

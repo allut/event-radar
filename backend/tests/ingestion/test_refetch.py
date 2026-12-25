@@ -1465,3 +1465,83 @@ async def test_cancel_gone_events_query_and_client_count_is_fixed(db) -> None:
         return len(statements)
 
     assert await measured(1) == await measured(4)
+
+
+# --- Sources switched off, against real Postgres -------------------------------
+
+
+async def _refetch_listed(db, make, listings: list[str], http_get: AsyncMock) -> dict:
+    """Run the refetch over one published event per source slug in `listings`."""
+    starts_at = datetime.now(TALLINN_TZ) + timedelta(days=7)
+    for n, slug in enumerate(listings):
+        event = await make.event(
+            starts_at=starts_at, url=f"https://{slug}.example/event-{n}"
+        )
+        await make.listing(event, slug)
+    with (
+        patch("app.ingestion.refetch.http_get", new=http_get),
+        patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
+    ):
+        return await refetch_event_details(db)
+
+
+@pytest.mark.asyncio
+async def test_refetch_leaves_out_events_of_a_source_switched_off(
+    db, make, override_runtime_value
+) -> None:
+    override_runtime_value("sources.fienta.enabled", False)
+    http_get = AsyncMock(return_value=_resp("<html></html>"))
+    summary = await _refetch_listed(db, make, ["fienta", "kumu"], http_get)
+    assert summary["candidates"] == 1
+    assert [c.args[1] for c in http_get.await_args_list] == [
+        "https://kumu.example/event-1"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_source_switched_off_mid_refetch_stops_at_its_next_event(
+    db, make, override_runtime_value
+) -> None:
+    async def switch_off(*_: object, **__: object) -> MagicMock:
+        override_runtime_value("sources.fienta.enabled", False)
+        return _resp("<html></html>")
+
+    http_get = AsyncMock(side_effect=switch_off)
+    summary = await _refetch_listed(db, make, ["fienta", "fienta"], http_get)
+    assert summary["candidates"] == 2
+    http_get.assert_awaited_once()
+    assert summary["fetched"] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_source_switched_off_mid_refetch_cancels_nothing(
+    db, make, override_runtime_value
+) -> None:
+    """Published events of a source that is off stay live until they age out."""
+    now = datetime.now(TALLINN_TZ)
+    event = await make.event(
+        starts_at=now + timedelta(days=7),
+        url="https://fienta.example/gone",
+        source_gone_since=now - timedelta(days=REFETCH_GONE_CANCEL_AFTER_DAYS + 1),
+    )
+    await make.listing(event, "fienta")
+
+    async def gone(*_: object, **__: object) -> None:
+        override_runtime_value("sources.fienta.enabled", False)
+        raise _status_error(404)
+
+    with (
+        patch("app.ingestion.refetch.http_get", new=AsyncMock(side_effect=gone)),
+        patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
+    ):
+        summary = await refetch_event_details(db)
+    assert summary["source_gone"] == 1
+    assert summary["cancelled_gone"] == 0
+    assert event.status != EVENT_STATUS_CANCELLED
+
+
+@pytest.mark.asyncio
+async def test_refetch_still_covers_a_retired_sources_events(db, make) -> None:
+    http_get = AsyncMock(return_value=_resp("<html></html>"))
+    summary = await _refetch_listed(db, make, ["kultuurikatel"], http_get)
+    assert summary["candidates"] == 1

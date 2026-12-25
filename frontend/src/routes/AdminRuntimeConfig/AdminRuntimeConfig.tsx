@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../../api/client';
-import { RUNTIME_KIND_PRIVATE, RUNTIME_STATE_REPO_DEFAULT } from '../../_generated/sharedConstants';
+import { RUNTIME_STATE_REPO_DEFAULT } from '../../_generated/sharedConstants';
 import { ADMIN_GENERIC_ERROR, ADMIN_LOADING_LABEL } from '../../constants/admin';
 import { API, QUERY_KEYS } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
@@ -16,10 +16,13 @@ import {
 } from '../../constants/runtimeConfig';
 import PageState from '../../components/PageState';
 import Toast from '../../components/Toast';
-import { useRuntimeValueWrites } from '../../hooks/useRuntimeValueWrites';
+import Toggle from '../../components/Toggle';
+import { storedOf, useRuntimeValueWrites, type RuntimeWrite } from '../../hooks/useRuntimeValueWrites';
 import { useToast } from '../../hooks/useToast';
 import {
   formatRuntimeValue,
+  isPrivate,
+  isSwitch,
   type OrphanedOverride,
   type RuntimeConfigResponse,
   type RuntimeValue,
@@ -39,6 +42,16 @@ interface LedgerRow {
   action?: ReactNode;
   /** The open row's editor, in a row of its own underneath. */
   panel?: ReactNode;
+}
+
+/** What a landed write did, and when it applies. */
+function savedMessage({ kind, row, value }: RuntimeWrite): string {
+  const { toast } = RUNTIME_CONFIG_COPY;
+  const area = RUNTIME_AREAS[row.area];
+  const verb = value === null
+    ? (isPrivate(row) ? toast.clear : toast.reset)
+    : isSwitch(row) ? (value ? toast.on : toast.off) : toast[kind];
+  return `${verb}: ${row.label}. ${(value === null ? area?.removed : area?.saved) ?? ''}`.trim();
 }
 
 const panelId = (key: string) => `runtime-value-${key}`;
@@ -111,14 +124,15 @@ function Ledger({ id, heading, note, valueColumn, rows }: {
 }
 
 // Runtime config (#694, #695): every value an admin can change without a deploy,
-// with what applies now. A private value opens in place to be edited.
+// with what applies now. A row opens in place; a switch saves from the row itself (#698).
 export default function AdminRuntimeConfig() {
   const queryClient = useQueryClient();
   const { toast, showToast } = useToast();
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const writes = useRuntimeValueWrites(({ kind, label }) => {
-    showToast(UI_STATE.success, RUNTIME_CONFIG_COPY.toast[kind](label), RUNTIME_TOAST_CLEAR_DELAY_MS);
-  });
+  const writes = useRuntimeValueWrites(
+    (write) => showToast(UI_STATE.success, savedMessage(write), RUNTIME_TOAST_CLEAR_DELAY_MS),
+    (message) => showToast(UI_STATE.error, message),
+  );
   const deleteOrphan = useMutation({
     mutationFn: ({ key, updated_at }: OrphanedOverride) =>
       adminApi.delete(API.adminRuntimeValue(key), { expected_updated_at: updated_at }),
@@ -134,25 +148,35 @@ export default function AdminRuntimeConfig() {
 
   function valueRow(row: RuntimeValue): LedgerRow {
     const { key, label, state, value } = row;
-    if (row.kind !== RUNTIME_KIND_PRIVATE) return { key, label, state, value };
     const open = openKey === key;
-    const action = open ? RUNTIME_CONFIG_COPY.close : RUNTIME_CONFIG_COPY.edit;
+    const closed = isSwitch(row) ? RUNTIME_CONFIG_COPY.details : RUNTIME_CONFIG_COPY.edit;
+    const action = open ? RUNTIME_CONFIG_COPY.close : closed;
     return {
       key,
       label,
       state,
       value,
       action: (
-        <button
-          type="button"
-          className={styles.rowButton}
-          aria-expanded={open}
-          aria-controls={open ? panelId(key) : undefined}
-          aria-label={`${action} ${label}`}
-          onClick={() => setOpenKey(open ? null : key)}
-        >
-          {action}
-        </button>
+        <div className={styles.actions}>
+          {isSwitch(row) && (
+            <Toggle
+              on={value === true}
+              ariaLabel={label}
+              disabled={writes.isSaving}
+              onChange={(next) => writes.request({ kind: 'save', row, value: next, base: storedOf(row) })}
+            />
+          )}
+          <button
+            type="button"
+            className={styles.rowButton}
+            aria-expanded={open}
+            aria-controls={open ? panelId(key) : undefined}
+            aria-label={`${action} ${label}`}
+            onClick={() => setOpenKey(open ? null : key)}
+          >
+            {action}
+          </button>
+        </div>
       ),
       panel: open && <RuntimeValuePanel row={row} writes={writes} />,
     };
@@ -228,7 +252,7 @@ export default function AdminRuntimeConfig() {
       )}
       {writes.conflict && (
         <ConflictDialog
-          label={writes.conflict.write.label}
+          row={writes.conflict.write.row}
           theirs={writes.conflict.theirs.value}
           mine={writes.conflict.write.value}
           onKeepTheirs={writes.keepTheirs}

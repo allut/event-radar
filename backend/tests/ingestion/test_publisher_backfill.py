@@ -29,7 +29,7 @@ from app.models.events import EventSource
 def _source(
     slug: str, id_: int, kind: str = SOURCE_KIND_API, config: dict | None = None
 ) -> Source:
-    return Source(id=id_, slug=slug, kind=kind, config=config or {}, enabled=True)
+    return Source(id=id_, slug=slug, kind=kind, config=config or {})
 
 
 @pytest.mark.asyncio

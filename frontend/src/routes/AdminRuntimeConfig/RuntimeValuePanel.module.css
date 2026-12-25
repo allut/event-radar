@@ -19,6 +19,17 @@
 .editor.supplied { border-left-color: var(--success); }
 .editor.invalid { border-left-color: var(--danger); }
 .editor.not_supplied { border-left-color: var(--danger-border); }
+.editor.override { border-left-color: var(--accent-border); }
+.editor.stale {
+  border-left-color: var(--accent);
+  border-left-style: dashed;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
 
 .stateLine {
   margin: 0;
@@ -43,6 +54,21 @@
 .note {
   margin-top: var(--space-1);
   min-height: var(--space-4);
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.version {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
 }
 
 .buttons { composes: actions from '../../components/shared/AdminCommerce.module.css'; }
@@ -94,3 +120,4 @@
   cursor: pointer;
 }
 .restore:hover { color: var(--text); }
+.restore:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; }

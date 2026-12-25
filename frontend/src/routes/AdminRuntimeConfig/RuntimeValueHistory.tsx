@@ -4,24 +4,24 @@ import { adminApi } from '../../api/client';
 import { ADMIN_LOADING_LABEL } from '../../constants/admin';
 import { API, QUERY_KEYS } from '../../constants/api';
 import { RUNTIME_CONFIG_COPY as COPY } from '../../constants/runtimeConfig';
-import { describeOverride, type RuntimeHistoryEntry } from '../../lib/runtimeConfig';
+import { describeOverride, isPrivate, type RuntimeHistoryEntry, type RuntimeValue } from '../../lib/runtimeConfig';
 import { formatAdminTimestamp } from '../../utils/intlFormat';
 import styles from './RuntimeValuePanel.module.css';
 
 interface RuntimeValueHistoryProps {
-  valueKey: string;
-  /** What the store holds now. Setting it again would change nothing. */
-  current: unknown;
+  row: RuntimeValue;
+  disabled: boolean;
   onRestore: (value: unknown) => void;
 }
 
-export default function RuntimeValueHistory({ valueKey, current, onRestore }: RuntimeValueHistoryProps) {
+export default function RuntimeValueHistory({ row, disabled, onRestore }: RuntimeValueHistoryProps) {
   const headingId = useId();
   const { data, isError } = useQuery({
-    queryKey: [QUERY_KEYS.adminRuntimeConfig, valueKey],
-    queryFn: () => adminApi.get<{ history: RuntimeHistoryEntry[] }>(API.adminRuntimeValueHistory(valueKey)),
+    queryKey: [QUERY_KEYS.adminRuntimeConfig, row.key],
+    queryFn: () => adminApi.get<{ history: RuntimeHistoryEntry[] }>(API.adminRuntimeValueHistory(row.key)),
   });
   const entries = data?.history;
+  const removed = isPrivate(row) ? COPY.historyCleared : COPY.historyReset;
 
   return (
     <div>
@@ -39,19 +39,21 @@ export default function RuntimeValueHistory({ valueKey, current, onRestore }: Ru
           <tbody>
             {entries.map((entry, index) => {
               const when = formatAdminTimestamp(entry.created_at);
-              const setTo = describeOverride(entry.new);
+              const setTo = describeOverride(row, entry.new);
               return (
                 <tr key={entry.id}>
                   <td>{when}</td>
-                  <td>{entry.new === null ? COPY.historyCleared : COPY.historySaved}</td>
+                  <td>{entry.new === null ? removed : COPY.historySaved}</td>
                   <td className={styles.setTo}>{setTo}</td>
                   <td className={styles.restoreCell}>
-                    {JSON.stringify(entry.new) === JSON.stringify(current) ? (
+                    {/* Setting what the store already holds would change nothing. */}
+                    {JSON.stringify(entry.new) === JSON.stringify(row.override) ? (
                       index === 0 && <span className={styles.current}>{COPY.historyCurrent}</span>
                     ) : (
                       <button
                         type="button"
                         className={styles.restore}
+                        disabled={disabled}
                         aria-label={COPY.restoreLabel(setTo, when)}
                         onClick={() => onRestore(entry.new)}
                       >

@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from sqlalchemy import select, true
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.constants.dedup import AGGREGATE_LAST_VALUE_FIELDS
@@ -30,6 +30,7 @@ from app.constants.log_events import (
 from app.db import AsyncSessionLocal
 from app.dedup.llm_tiebreaker import run_dedup_pass_llm
 from app.ingestion.registry import ADAPTER_REGISTRY
+from app.ingestion.source_switch import source_enabled
 from app.job_health import FailureTally, log_if_degraded
 from app.models.ingestion import Source
 from app.db import is_deadlock, run_in_session
@@ -38,7 +39,8 @@ log = logging.getLogger(__name__)
 
 
 async def ingest_source(slug: str) -> dict:
-    """Run ingestion for a single source by slug. Returns a summary dict.
+    """Run ingestion for a single source by slug, even while it is switched off:
+    an admin tests a fix that way. Returns a summary dict.
 
     Follows the SourceAdapter.run() contract: on error, commit (not rollback) so
     the IngestionRun record with its error field is persisted for debugging.
@@ -47,8 +49,6 @@ async def ingest_source(slug: str) -> dict:
         source = await db.scalar(select(Source).where(Source.slug == slug))
         if source is None:
             raise ValueError(f"Unknown source slug: {slug!r}")
-        if not source.enabled:
-            return {"slug": slug, "skipped": True, "reason": "disabled"}
 
         adapter_cls = ADAPTER_REGISTRY.get(slug)
         if adapter_cls is None:
@@ -89,9 +89,9 @@ async def ingest_source(slug: str) -> dict:
 
 
 async def ingest_all_enabled(kind: str | None = None) -> list[dict]:
-    """Run ingestion for all enabled sources (optionally filtered by kind)."""
+    """Run ingestion for every source that is on (optionally filtered by kind)."""
     async with AsyncSessionLocal() as db:
-        q = select(Source).where(Source.enabled == true())
+        q = select(Source)
         if kind:
             q = q.where(Source.kind == kind)
         sources = (await db.scalars(q)).all()
@@ -110,6 +110,9 @@ async def ingest_all_enabled(kind: str | None = None) -> list[dict]:
 
     async def _one(slug: str) -> dict:
         async with semaphore:
+            # Read here, so a switch reaches the sources a running ingest hasn't.
+            if not source_enabled(slug):
+                return {"slug": slug, "skipped": True, "reason": "disabled"}
             try:
                 return await ingest_source(slug)
             except Exception as exc:
