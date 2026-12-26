@@ -33,6 +33,7 @@ PUBLIC_ROUTES = frozenset({
     ("GET", "/public/showcase"),
     ("GET", "/public/counts"),
     ("GET", "/public/prerender-events"),
+    ("GET", "/public/operator-details"),
     ("POST", "/email/unsubscribe"),
     ("POST", "/email/resubscribe"),
     ("POST", "/email/ads-off"),

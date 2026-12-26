@@ -1,11 +1,13 @@
-"""Tests for GET /public/showcase, GET /public/counts (app/routers/public.py)."""
+"""Tests for the unauthenticated GET /public/* endpoints (app/routers/public.py)."""
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 
+from app.main import app
 from tests.routers.conftest import scalars_returning as _scalars_result
 
 
@@ -440,6 +442,43 @@ class TestCounts:
         await counts(request=make_request(), locale="ru", db=mock_db)
 
         assert mock_db.execute.await_count == 2
+
+
+class TestOperatorDetails:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "supplied",
+        [
+            {},
+            {"name": "Näide OÜ", "seat": "Näite 1, Tallinn"},
+            {
+                "name": "Näide OÜ",
+                "registry_code": "12345678",
+                "seat": "Näite 1, Tallinn",
+                "vat_number": "EE123456789",
+            },
+        ],
+    )
+    async def test_returns_what_is_supplied_uncached_and_null_for_the_rest(
+        self, override_runtime_value, supplied
+    ):
+        for field, value in supplied.items():
+            override_runtime_value(f"operator.{field}", value)
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            resp = await client.get("/public/operator-details")
+
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "no-store"
+        assert resp.json() == {
+            "name": None,
+            "registry_code": None,
+            "seat": None,
+            "vat_number": None,
+            **supplied,
+        }
 
 
 class TestShowcaseRealDb:

@@ -1,4 +1,4 @@
-"""GET /public/showcase, GET /public/counts — unauthenticated landing-page data.
+"""Unauthenticated reads: landing-page data, and what the website build fetches.
 
 Showcase: a small, fixed-size grid of top-quality published events happening
 this week. Counts: the live numbers (upcoming/venues/furthest-date/cheapest
@@ -6,6 +6,8 @@ ticket/tonight) Landing's hero, ticker and flat proof section render. No auth,
 no personalization, no PII — mirrors the pure-SQL quality sort in
 browse.py::_browse_sql_path, minus every user/feedback/persona concern, plus a
 symmetric date window (see _showcase_stmt).
+
+Prerender-events and operator-details are read by the frontend build.
 """
 
 import asyncio
@@ -17,7 +19,14 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import Row, Select, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app._generated.shared_constants import DEFAULT_USER_LOCALE, VALID_LOCALES
+from app._generated.shared_constants import (
+    DEFAULT_USER_LOCALE,
+    RUNTIME_KEY_OPERATOR_NAME,
+    RUNTIME_KEY_OPERATOR_REGISTRY_CODE,
+    RUNTIME_KEY_OPERATOR_SEAT,
+    RUNTIME_KEY_OPERATOR_VAT_NUMBER,
+    VALID_LOCALES,
+)
 from app.constants.core import TALLINN_TZ
 from app.constants.events import (
     PUBLIC_COUNTS_CACHE_TTL_SECONDS,
@@ -33,6 +42,7 @@ from app.models.events import Event, EventClassification
 from app.models.organizers import Venue
 from app.rate_limit import limiter
 from app.routers.utils.serializers import resolve_locale_param, serialize_event
+from app.runtime_config.store import runtime_value
 from app.events.queries import (
     canonical_event_filter,
     collapse_series_duplicates,
@@ -471,3 +481,16 @@ async def prerender_events(
     }
     _prerender_event_ids_cache = (now_monotonic, payload)
     return payload
+
+
+@router.get("/operator-details")
+@limiter.limit(RATE_LIMIT_PUBLIC)
+async def operator_details(request: Request) -> dict[str, str | None]:
+    """Who runs Event Radar, null for a field not supplied. The website build bakes
+    these into the legal pages, which publish them anyway."""
+    return {
+        "name": runtime_value(RUNTIME_KEY_OPERATOR_NAME),
+        "registry_code": runtime_value(RUNTIME_KEY_OPERATOR_REGISTRY_CODE),
+        "seat": runtime_value(RUNTIME_KEY_OPERATOR_SEAT),
+        "vat_number": runtime_value(RUNTIME_KEY_OPERATOR_VAT_NUMBER),
+    }
