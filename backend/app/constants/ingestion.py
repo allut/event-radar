@@ -35,7 +35,7 @@ EXPLICIT_KEYWORDS: frozenset[str] = frozenset({
     # there is no Layer-2 backstop for a Layer-1 false positive — a
     # flagged-here event never gets reviewed again. Ambiguous kink
     # references are left to Layer 2 (LLM), which now explicitly covers
-    # them (see LLM_CLASSIFY_PROMPT_TEMPLATE).
+    # them (see the classify prompt).
     "bdsm",
     "femdom",
     "dominatrix",

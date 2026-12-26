@@ -21,7 +21,7 @@ from app.constants.llm import (
     VENUE_NAME_PROMPT_MAX_CHARS,
     VENUE_NAME_SUSPECT_MAX_LEN,
 )
-from app.llm.prompts import LLM_VENUE_EXTRACT_PROMPT_TEMPLATE, escape_prompt_delimiters
+from app.llm.prompts import escape_prompt_delimiters, prompt_template
 from app.llm.router import (
     LLMError,
     content_hash,
@@ -79,6 +79,12 @@ def _words_within(output: str, source: str) -> bool:
     (case-insensitive)."""
     source_words = set(re.findall(r"\w+", source.casefold()))
     return all(w in source_words for w in re.findall(r"\w+", output.casefold()))
+
+
+def _build_prompt(name: str) -> str:
+    return prompt_template(LLM_TASK_VENUE_EXTRACT).format(
+        venue=escape_prompt_delimiters(name[:VENUE_NAME_PROMPT_MAX_CHARS])
+    )
 
 
 async def _prefetch_venue_extract_cache(
@@ -165,15 +171,9 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
     if not by_name:
         return 0
 
-    # Build prompts and hashes for bulk prefetch.
-    prompts: dict[str, str] = {
-        name: LLM_VENUE_EXTRACT_PROMPT_TEMPLATE.format(
-            venue=escape_prompt_delimiters(name[:VENUE_NAME_PROMPT_MAX_CHARS])
-        )
-        for name in by_name
-    }
+    # For the bulk prefetch only: each call builds its prompt again.
     hashes: dict[str, str] = {
-        name: content_hash(prompt) for name, prompt in prompts.items()
+        name: content_hash(_build_prompt(name)) for name in by_name
     }
 
     cached_decisions = await _prefetch_venue_extract_cache(db, list(hashes.values()))
@@ -205,7 +205,8 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
                 # against the shared AsyncSession across in-flight coroutines.
                 result, _ = await llm_json(
                     LLM_TASK_VENUE_EXTRACT,
-                    prompts[name],
+                    # Built here, so an admin's change applies from the next name.
+                    _build_prompt(name),
                     db,
                     http_client=http_client,
                     prefetched_cache={},

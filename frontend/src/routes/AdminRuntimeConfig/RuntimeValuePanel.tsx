@@ -1,19 +1,22 @@
-import { useId, useRef, type FormEvent } from 'react';
+import { useId, useRef, type ChangeEvent, type FormEvent } from 'react';
 import { RUNTIME_STATE_STALE } from '../../_generated/sharedConstants';
 import { RUNTIME_CONFIG_COPY as COPY, RUNTIME_FIELDS } from '../../constants/runtimeConfig';
 import { storedOf, type RuntimeValueWrites, type RuntimeWrite } from '../../hooks/useRuntimeValueWrites';
 import {
   editorValue,
   formatRuntimeValue,
+  isLongText,
   isPrivate,
   isRepaired,
   isSelectors,
   isSwitch,
+  sameValue,
   stateLine,
   type EditorValue,
   type RuntimeValue,
   type SelectorSet,
 } from '../../lib/runtimeConfig';
+import LineDiff from './LineDiff';
 import RuntimeValueHistory from './RuntimeValueHistory';
 import SelectorFields from './SelectorFields';
 import StaleOverride from './StaleOverride';
@@ -35,6 +38,7 @@ function trimmed(value: EditorValue): EditorValue {
 export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
   const { key, label, state, updated_at } = row;
   const field = RUNTIME_FIELDS[key];
   const editable = !isSwitch(row);
@@ -59,8 +63,17 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
 
   function startAgain() {
     writes.setDraft(row, editorValue(row, null));
-    input.current?.focus();
+    (textarea.current ?? input.current)?.focus();
   }
+
+  const textBox = {
+    id: `${id}-value`,
+    value: formatRuntimeValue(draft),
+    readOnly: saving,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': `${id}-note`,
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => writes.setDraft(row, e.target.value),
+  };
 
   return (
     <div className={styles.panel}>
@@ -83,18 +96,11 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
             {typeof draft === 'string' ? (
               <>
                 <label className={styles.label} htmlFor={`${id}-value`}>{label}</label>
-                <input
-                  ref={input}
-                  id={`${id}-value`}
-                  type="text"
-                  className={styles.input}
-                  autoComplete="off"
-                  value={draft}
-                  readOnly={saving}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={`${id}-note`}
-                  onChange={(e) => writes.setDraft(row, e.target.value)}
-                />
+                {isLongText(row) ? (
+                  <textarea ref={textarea} className={`${styles.input} ${styles.longText}`} spellCheck={false} {...textBox} />
+                ) : (
+                  <input ref={input} type="text" className={styles.input} autoComplete="off" {...textBox} />
+                )}
               </>
             ) : (
               <SelectorFields
@@ -140,10 +146,7 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
       <div className={styles.side}>
         {/* Each selector shows its own, where it differs. */}
         {!isPrivate(row) && !isSelectors(row) && (
-          <div>
-            <h3 className={styles.label}>{COPY.repoDefault}</h3>
-            <p className={styles.version}>{formatRuntimeValue(row.default)}</p>
-          </div>
+          <RepoDefault row={row} draft={value} />
         )}
         <RuntimeValueHistory
           row={row}
@@ -151,6 +154,29 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
           onRestore={(old) => writeStored(old === null ? 'clear' : 'restore', old)}
         />
       </div>
+    </div>
+  );
+}
+
+/** The repo default: for a long text, what the draft changes in it. */
+function RepoDefault({ row, draft }: { row: RuntimeValue; draft: EditorValue }) {
+  const repoDefault = formatRuntimeValue(row.default);
+  if (!isLongText(row)) {
+    return (
+      <div>
+        <h3 className={styles.label}>{COPY.repoDefault}</h3>
+        <p className={styles.version}>{repoDefault}</p>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <h3 className={styles.label}>{COPY.draftDiff}</h3>
+      {sameValue(draft, row.default) ? (
+        <p className={styles.hint}>{COPY.sameAsDefault}</p>
+      ) : (
+        <LineDiff label={COPY.draftDiff} from={repoDefault} to={formatRuntimeValue(draft)} />
+      )}
     </div>
   );
 }

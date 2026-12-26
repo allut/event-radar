@@ -1349,11 +1349,11 @@ class TestExtractAddressFromVenueName:
 
     @pytest.mark.asyncio
     async def test_cached_decision_applied_without_fresh_call(self, mock_db):
-        from app.llm.prompts import LLM_VENUE_EXTRACT_PROMPT_TEMPLATE
+        from app.llm.prompts import prompt_template
         from app.llm.router import content_hash as ch
 
         name = "Kopli 116"
-        prompt = LLM_VENUE_EXTRACT_PROMPT_TEMPLATE.format(venue=name)
+        prompt = prompt_template("venue_extract").format(venue=name)
         cached_hash = ch(prompt)
         cached_response = {"venue_name": None, "venue_address": "Kopli 116"}
 

@@ -61,7 +61,7 @@ from app.promotions.restriction import (
     parse_promotion_restriction,
 )
 from app.constants.organizer import ORGANIZER_SUBMISSION_QUALITY_SCORE_CEILING
-from app.llm.prompts import LLM_CLASSIFY_PROMPT_TEMPLATE, escape_prompt_delimiters
+from app.llm.prompts import escape_prompt_delimiters, prompt_template
 from app.ingestion.pricing import (
     eur_amounts_from_text,
     eur_price_bounds_from_text,
@@ -116,7 +116,7 @@ def _build_classify_prompt(event: Event, price_context: str | None = None) -> st
     important_info = (important_info or "").strip()[:IMPORTANT_INFO_MAX_CHARS]
     if price_context is None:
         price_context = _price_context(event)
-    return LLM_CLASSIFY_PROMPT_TEMPLATE.format(
+    return prompt_template(LLM_TASK_CLASSIFY).format(
         title=escape_prompt_delimiters(event.title_orig),
         venue=escape_prompt_delimiters(
             resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK
@@ -406,7 +406,6 @@ async def classify_event(
     db: AsyncSession,
     existing_classification: EventClassification | None = None,
     prefetched: bool = False,
-    prompt: str | None = None,
     price_context: str | None = None,
     prefetched_cache: dict[str, tuple[dict[str, Any], str]] | None = None,
     http_client: httpx.AsyncClient | None = None,
@@ -421,10 +420,9 @@ async def classify_event(
     per-event ``SELECT EventClassification`` is issued — the N+1 in the batch
     path collapses to one bulk prefetch.
 
-    ``prompt``, when supplied by a batch caller that already built it for
+    ``price_context``, when supplied by a batch caller that already built it for
     cache-key hashing (see ``classify_pending``), is reused instead of being
-    rebuilt. ``price_context``, when supplied by that same caller, is reused
-    instead of being recomputed — it backs a full BeautifulSoup parse over the
+    recomputed — it backs a full BeautifulSoup parse over the
     untruncated description, the most expensive pure-CPU step in this path.
     ``prefetched_cache`` and ``http_client``, when supplied, are
     forwarded to ``llm_json`` so a batch run consults one bulk-loaded cache map
@@ -443,8 +441,7 @@ async def classify_event(
 
     if price_context is None:
         price_context = _price_context(event)
-    if prompt is None:
-        prompt = _build_classify_prompt(event, price_context=price_context)
+    prompt = _build_classify_prompt(event, price_context=price_context)
     response = await llm_json_or_none(
         LLM_TASK_CLASSIFY,
         prompt,
@@ -577,26 +574,28 @@ async def classify_pending(
 
     existing_map = await _prefetch_existing_classifications(db, events)
 
-    # Built once here (not inside classify_event) so the same prompt string
-    # backs both the cache prefetch below and the per-event LLM call —
-    # skipped for already-flagged events, which never reach the LLM.
-    # price_context is built alongside it and passed straight through to
-    # classify_event, which would otherwise recompute it — price_context_digest
-    # runs a full BeautifulSoup parse over the untruncated description, the
-    # most expensive pure-CPU step in this path.
+    # Passed through to classify_event, which would otherwise recompute it:
+    # price_context_digest runs a full BeautifulSoup parse over the untruncated
+    # description, the most expensive pure-CPU step in this path. Skipped for
+    # already-flagged events, which never reach the LLM.
     price_context_by_event_id = {
         event.id: _price_context(event)
         for event in events
         if not (event.is_explicit or event.is_non_event)
     }
-    prompts_by_event_id = {
-        event.id: _build_classify_prompt(
-            event, price_context=price_context_by_event_id[event.id]
-        )
-        for event in events
-        if not (event.is_explicit or event.is_non_event)
-    }
-    prefetched_cache = await prefetch_llm_cache(db, prompts_by_event_id.values())
+    # For the cache prefetch only. classify_event builds each prompt again at its
+    # call, so an admin's change to the template applies from the next event; the
+    # new prompt then misses this cache.
+    prefetched_cache = await prefetch_llm_cache(
+        db,
+        [
+            _build_classify_prompt(
+                event, price_context=price_context_by_event_id[event.id]
+            )
+            for event in events
+            if event.id in price_context_by_event_id
+        ],
+    )
 
     semaphore = asyncio.Semaphore(LLM_BATCH_FANOUT_CONCURRENCY)
     previous_restriction = {event.id: event.promotion_restriction for event in events}
@@ -608,7 +607,6 @@ async def classify_pending(
                 db,
                 existing_classification=existing_map.get(event.id),
                 prefetched=True,
-                prompt=prompts_by_event_id.get(event.id),
                 price_context=price_context_by_event_id.get(event.id),
                 prefetched_cache=prefetched_cache,
                 http_client=http_client,

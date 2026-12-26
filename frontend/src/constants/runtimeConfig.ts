@@ -64,6 +64,12 @@ export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: strin
     saved: 'A running job follows it from its next source or event.',
     removed: 'A running job follows it from its next source or event.',
   },
+  prompts: {
+    label: 'LLM prompts',
+    note: 'What each task asks the LLM. Keep every {placeholder}, directly inside its <tag> where it has one, and write {{ and }} for braces the LLM should see. A changed prompt can’t reuse the answers to the old one.',
+    saved: 'A running job uses it from its next item.',
+    removed: 'A running job uses the repo default from its next item.',
+  },
   selectors: {
     label: 'Scrape selectors',
     note: 'The CSS selectors that find each field on a source’s pages. When a site changes its markup, fix them here.',
@@ -100,6 +106,12 @@ export const RUNTIME_FIELDS: Readonly<Record<string, {
 // Longer than the shared toast delay: the message says when the change applies.
 export const RUNTIME_TOAST_CLEAR_DELAY_MS = 8000;
 
+// A line diff folds a run of more unchanged lines than this.
+export const RUNTIME_DIFF_LONGEST_RUN = 4;
+export const RUNTIME_DIFF_MARKS = { same: '  ', fold: '  ', removed: '− ', added: '+ ' } as const;
+
+const lineCount = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+
 export const RUNTIME_CONFIG_COPY = {
   eyebrow: 'Admin / Ops',
   title: 'Runtime config',
@@ -124,6 +136,16 @@ export const RUNTIME_CONFIG_COPY = {
   repoDefault: 'Repo default',
   selectorCount: (n: number) => `${n} ${n === 1 ? 'selector' : 'selectors'}`,
   selectorLine: (label: string, selector: string) => `${label}: ${selector || '(none)'}`,
+  textPreview: (firstLine: string) => `${firstLine}…`,
+  linesChanged: (added: number, removed: number) =>
+    [added && `${lineCount(added)} added`, removed && `${added ? removed : lineCount(removed)} removed`]
+      .filter(Boolean).join(', '),
+  diffFold: (n: number) => `⋯ ${lineCount(n)} unchanged`,
+  draftDiff: 'Changes from the repo default',
+  sameAsDefault: 'Same as the repo default.',
+  staleDiff: 'What the new default changed',
+  conflictDiff: 'Stored now against yours',
+  conflictDiffKey: 'Lines marked − are stored now, + are yours.',
   optional: 'optional',
   backToDefault: 'Use it',
   backToDefaultLabel: (label: string) => `Use the repo default for ${label}`,

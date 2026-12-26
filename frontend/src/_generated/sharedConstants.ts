@@ -130,6 +130,7 @@ export const RUNTIME_STATE_SUPPLIED = 'supplied';
 export const RUNTIME_KIND_PRIVATE = 'private';
 export const RUNTIME_TYPE_BOOLEAN = 'boolean';
 export const RUNTIME_TYPE_SELECTORS = 'selectors';
+export const RUNTIME_TYPE_LONG_TEXT = 'long_text';
 export const RUNTIME_KEY_OPERATOR_NAME = 'operator.name';
 export const RUNTIME_KEY_OPERATOR_REGISTRY_CODE = 'operator.registry_code';
 export const RUNTIME_KEY_OPERATOR_SEAT = 'operator.seat';

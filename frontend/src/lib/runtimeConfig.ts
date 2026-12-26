@@ -6,6 +6,7 @@ import {
   RUNTIME_STATE_STALE,
   RUNTIME_STATE_SUPPLIED,
   RUNTIME_TYPE_BOOLEAN,
+  RUNTIME_TYPE_LONG_TEXT,
   RUNTIME_TYPE_SELECTORS,
 } from '../_generated/sharedConstants';
 import {
@@ -14,6 +15,7 @@ import {
   type RuntimeState,
 } from '../constants/runtimeConfig';
 import { relativeTimeFromNow } from '../utils/intlFormat';
+import { lineDiff } from '../utils/lineDiff';
 
 /** One field of a value that is an object, in form order. */
 export interface RuntimeValueField {
@@ -96,6 +98,9 @@ export const isSwitch = (row: RuntimeValue): boolean => row.type === RUNTIME_TYP
 /** One source's scrape selectors: edited as a form with a field for each. */
 export const isSelectors = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_SELECTORS;
 
+/** An LLM prompt: edited in a textarea, and compared line by line. */
+export const isLongText = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_LONG_TEXT;
+
 /** The override, or the repo default when there is none. What applies now is
  * `row.value`: an invalid override doesn't. */
 export const overrideOrDefault = (row: RuntimeValue, override: unknown): unknown => override ?? row.default;
@@ -113,18 +118,31 @@ function differingFields(row: RuntimeValue, ...values: unknown[]): RuntimeValueF
   return row.fields.filter(({ name }) => rest.some((value) => value[name] !== first[name]));
 }
 
+/** How many lines a long text changes from the repo default. Empty when none. */
+function linesChanged(row: RuntimeValue, value: unknown): string {
+  const diff = lineDiff(formatRuntimeValue(row.default), formatRuntimeValue(value));
+  const count = (kind: string) => diff.filter((line) => line.kind === kind).length;
+  return COPY.linesChanged(count('added'), count('removed'));
+}
+
 /** What applies now. Selectors show only what an override changes, and how many
- * there are when it changes none. */
+ * there are when it changes none; a long text its first line and how much an
+ * override changes. */
 export function describeApplied(row: RuntimeValue): unknown {
+  if (isLongText(row)) {
+    const [firstLine] = formatRuntimeValue(row.value).split('\n');
+    return [COPY.textPreview(firstLine), linesChanged(row, row.value)].filter(Boolean).join('\n');
+  }
   if (!isSelectors(row)) return row.value;
   const changed = differingFields(row, row.default, row.value);
   return changed.length ? selectorLines(row, row.value, changed) : COPY.selectorCount(row.fields.length);
 }
 
 /** A stored override as text, or what "no override" means for this row. Selectors
- * show only what differs from the repo default. */
+ * show only what differs from the repo default, and a long text how much does. */
 export function describeOverride(row: RuntimeValue, override: unknown): string {
   if (override === null) return isPrivate(row) ? COPY.notSupplied : COPY.repoDefault;
+  if (isLongText(row)) return linesChanged(row, override) || COPY.repoDefault;
   if (!isSelectors(row)) return formatRuntimeValue(override);
   const changed = differingFields(row, row.default, override);
   return changed.length ? selectorLines(row, override, changed) : COPY.repoDefault;

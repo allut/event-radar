@@ -136,6 +136,7 @@
     "RUNTIME_KIND_PRIVATE": "private",
     "RUNTIME_TYPE_BOOLEAN": "boolean",
     "RUNTIME_TYPE_SELECTORS": "selectors",
+    "RUNTIME_TYPE_LONG_TEXT": "long_text",
     "RUNTIME_KEY_OPERATOR_NAME": "operator.name",
     "RUNTIME_KEY_OPERATOR_REGISTRY_CODE": "operator.registry_code",
     "RUNTIME_KEY_OPERATOR_SEAT": "operator.seat",

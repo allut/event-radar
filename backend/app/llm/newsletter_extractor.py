@@ -14,7 +14,7 @@ from app.constants.llm import (
     NEWSLETTER_BODY_MAX_LEN,
     NEWSLETTER_SUBJECT_MAX_LEN,
 )
-from app.llm.prompts import NEWSLETTER_EXTRACT_PROMPT_TEMPLATE, escape_prompt_delimiters
+from app.llm.prompts import escape_prompt_delimiters, prompt_template
 from app.llm.router import llm_json_or_none
 from app.models.ingestion import RawEvent, RawInboundEmail, Source
 
@@ -56,7 +56,7 @@ async def extract_events_from_email(
 
     Returns the number of events extracted.
     """
-    prompt = NEWSLETTER_EXTRACT_PROMPT_TEMPLATE.format(
+    prompt = prompt_template(LLM_TASK_NEWSLETTER).format(
         subject=escape_prompt_delimiters(subject[:NEWSLETTER_SUBJECT_MAX_LEN]),
         body=escape_prompt_delimiters(text_body[:NEWSLETTER_BODY_MAX_LEN]),
     )

@@ -1,6 +1,6 @@
 """Runtime config: tunable kind, the text type, the write lock and API messages. The
 RUNTIME_KEY_OPERATOR_* keys, the RUNTIME_STATE_* values, the private kind and the
-boolean and selectors types are cross-stack: shared/app-config.json."""
+boolean, selectors and long text types are cross-stack: shared/app-config.json."""
 
 # A tunable has a repo default; a private value has none and reads None until supplied.
 RUNTIME_KIND_TUNABLE = "tunable"
@@ -10,10 +10,13 @@ RUNTIME_TYPE_TEXT = "text"
 
 RUNTIME_AREA_OPERATOR = "operator"
 RUNTIME_AREA_SOURCES = "sources"
+RUNTIME_AREA_PROMPTS = "prompts"
 RUNTIME_AREA_SELECTORS = "selectors"
 
 # An adapter-backed source's on/off switch.
 RUNTIME_KEY_SOURCE_ENABLED = "sources.{slug}.enabled"
+# An LLM task's prompt template.
+RUNTIME_KEY_PROMPT = "prompts.{task}"
 # An adapter-backed source's scrape selectors, as one object.
 RUNTIME_KEY_SELECTORS = "selectors.{slug}"
 

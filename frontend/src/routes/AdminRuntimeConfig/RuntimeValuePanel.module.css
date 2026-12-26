@@ -47,6 +47,14 @@
 
 .input { composes: input from '../../components/shared/AdminCommerce.module.css'; }
 
+.input.longText {
+  min-height: var(--textarea-height-lg);
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: var(--leading-relaxed);
+}
+
 .hint { composes: hint from '../../components/shared/AdminCommerce.module.css'; }
 .error { composes: error from '../../components/shared/AdminCommerce.module.css'; }
 
@@ -88,6 +96,8 @@
   margin-top: var(--space-1);
   min-height: var(--space-4);
 }
+
+.compared { margin-bottom: var(--space-3); }
 
 .versions {
   display: grid;

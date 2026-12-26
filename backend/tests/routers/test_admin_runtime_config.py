@@ -3,6 +3,7 @@ trail, lost updates, history and orphaned overrides."""
 
 import http
 import logging
+import re
 import time
 from typing import Any
 
@@ -29,6 +30,8 @@ NAME = "operator.name"
 CODE = "operator.registry_code"
 FIENTA = "sources.fienta.enabled"
 KUMU_SELECTORS = "selectors.kumu"
+VENUE_PROMPT = "prompts.venue_extract"
+DEDUP_PROMPT = "prompts.dedup"
 SECRET = pyotp.random_base32()
 
 
@@ -416,6 +419,98 @@ async def test_selectors_of_the_wrong_shape_are_refused(console, value):
     resp = await console.put(KUMU_SELECTORS, value)
     assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
     assert resp.json()["detail"] == "Kumu must hold exactly the selectors of its form"
+
+
+async def test_each_llm_task_has_a_prompt(console):
+    body = (await console.client.get("/admin/runtime-config")).json()
+    prompts = [v for v in body["values"] if v["area"] == "prompts"]
+    assert [(v["key"], v["label"]) for v in prompts] == [
+        ("prompts.classify", "Classify prompt"),
+        ("prompts.dedup", "Dedup prompt"),
+        ("prompts.venue_extract", "Venue extract prompt"),
+        ("prompts.newsletter_extract", "Newsletter extract prompt"),
+        ("prompts.promo_restriction", "Promotion restriction prompt"),
+    ]
+    assert {(v["type"], v["state"]) for v in prompts} == {("long_text", "repo_default")}
+
+
+async def test_a_fixed_prompt_saves_and_applies_at_once(console):
+    fixed = 'Split <venue>\n{venue}\n</venue> into {{"venue_name": null}}'
+    resp = await console.put(VENUE_PROMPT, fixed)
+    assert resp.status_code == http.HTTPStatus.OK
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", fixed)
+    assert runtime_value(VENUE_PROMPT) == fixed
+
+
+_ONLY_VENUE = (
+    "may have only {venue} in braces: write {{ and }} for braces the model should see"
+)
+_WRAPPED_VENUE = "must keep {venue} directly inside <venue>…</venue>"
+
+
+@pytest.mark.parametrize(
+    ("prompt", "message"),
+    [
+        ("Split the venue.", "must contain {venue}"),
+        # Escaped braces are plain text to the model, not a placeholder.
+        ("<venue>{{venue}}</venue>", "must contain {venue}"),
+        ("<venue>{venue}</venue> {title}", _ONLY_VENUE),
+        ("<venue>{venue}</venue> {}", _ONLY_VENUE),
+        ("<venue>{venue.name}</venue>", _ONLY_VENUE),
+        ("<venue>{venue!r}</venue>", _ONLY_VENUE),
+        ("<venue>{venue:.5}</venue>", _ONLY_VENUE),
+        # JSON pasted as it is.
+        ('<venue>{venue}</venue> {"venue_name": null}', _ONLY_VENUE),
+        ("<venue>{venue}</venue> {", _ONLY_VENUE),
+        ("<venue>{venue}</venue> }", _ONLY_VENUE),
+        ("{venue}", _WRAPPED_VENUE),
+        ("<venue>{venue}", _WRAPPED_VENUE),
+        # The tags are there, but the data is outside them.
+        ("<venue></venue> {venue}", _WRAPPED_VENUE),
+        # So is one of its two uses.
+        ("{venue}: <venue>{venue}</venue>", _WRAPPED_VENUE),
+        (None, "must be text"),
+        ({"text": "{venue}"}, "must be text"),
+    ],
+)
+async def test_a_prompt_that_breaks_its_task_is_refused(db, console, prompt, message):
+    resp = await console.put(VENUE_PROMPT, prompt)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Venue extract prompt {message}"
+    assert await _audit(db) == []
+
+
+@pytest.mark.parametrize("dropped", ["opening", "closing", "both"])
+@pytest.mark.parametrize(
+    "task",
+    ["classify", "dedup", "venue_extract", "newsletter_extract", "promo_restriction"],
+)
+async def test_no_prompt_can_lose_a_data_tag(console, task, dropped):
+    """Each preamble names the tags, which must not count as the tags themselves."""
+    key = f"prompts.{task}"
+    row = await console.row(key)
+    wrappers = list(re.finditer(r"(<(\w+)>\n?)(\{\w+\})(\n?</\2>)", row["default"]))
+    assert wrappers
+    for wrapper in wrappers:
+        opening, tag, field, closing = wrapper.groups()
+        kept = {"opening": field + closing, "closing": opening + field, "both": field}
+        prompt = row["default"].replace(wrapper.group(), kept[dropped])
+        resp = await console.put(key, prompt)
+        assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY, (tag, dropped)
+        assert f"must keep {field} directly inside <{tag}>" in resp.json()["detail"]
+
+
+async def test_a_prompt_wraps_only_what_its_default_wraps(console):
+    """The dates of a dedup pair come from our own database, not a source."""
+    default = (await console.row(DEDUP_PROMPT))["default"]
+    resp = await console.put(DEDUP_PROMPT, f"On {{date_a}}:\n{default}")
+    assert resp.status_code == http.HTTPStatus.OK
+    unwrapped = default.replace("<title_b>{title_b}</title_b>", "{title_b}")
+    resp = await console.put(DEDUP_PROMPT, unwrapped, resp.json()["updated_at"])
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == (
+        "Dedup prompt must keep {title_b} directly inside <title_b>…</title_b>"
+    )
 
 
 async def test_the_log_line_names_the_key_and_no_value(console, caplog):
