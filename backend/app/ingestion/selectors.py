@@ -1,9 +1,10 @@
-"""Per-source scrape configuration: CSS selectors, site paths/formats, and
+"""Per-source scrape configuration: hosts, site paths/formats, page texts and
 fixed-venue tables for the HTML-listing adapters (and Fienta's detail page).
 
-Everything here is tied to a live site's DOM/URL structure, not business
-logic — a markup change on a source site should be a one-line fix here.
-Cross-source tuning knobs (caps, timeouts) stay in app/constants/ingestion.py.
+Everything here is tied to a live site's URLs or texts, not business logic. The
+CSS selectors are runtime values, which an admin can fix without a deploy:
+app/runtime_config/selectors.py. Cross-source tuning knobs (caps, timeouts)
+stay in app/constants/ingestion.py.
 """
 
 from typing import NamedTuple
@@ -23,29 +24,13 @@ PILETILEVI_DATE_SEPARATOR = "•"
 PILETILEVI_ALL_PATH = "/en/tickets/all"
 PILETILEVI_MAX_PAGES = 70  # safety bound — real stop is an empty page or the detail cap
 
-PILETILEVI_CARD_SELECTOR = "a.card"
-PILETILEVI_TITLE_SELECTOR = ".card__time-title h3"
-PILETILEVI_DATE_SELECTOR = ".card__time"
-PILETILEVI_VENUE_SELECTOR = '[data-cy="card-description"]'
-PILETILEVI_IMAGE_SELECTOR = "img.card__image"
-PILETILEVI_DETAIL_DESC_SELECTOR = ".event__description"
-# Promoter profile page's "Contacts and additional details" mailto — the only
-# mailto: link on that page (#412 claim verification, app/claims/).
-PILETILEVI_PROMOTER_CONTACT_SELECTOR = "a[href^='mailto:']"
-# No stable class on the "Important information" h2 (generic Tailwind
-# utilities) — only two h2s exist on the page, so anchoring on heading text
-# is unambiguous. ET uses "Hinnainfo"; EN uses "Important information"; RU
-# uses "Дополнительная информация" (verified live on piletilevi.ee/ru/tickets/...).
+# The important-info heading has no stable class, so its text tells it apart.
+# RU verified live on piletilevi.ee/ru/tickets/...
 PILETILEVI_IMPORTANT_INFO_HEADINGS: dict[str, str] = {
     "en": "Important information",
     "et": "Hinnainfo",
     "ru": "Дополнительная информация",
 }
-# Tag of the important-info heading, matched by its text (PILETILEVI_IMPORTANT_INFO_HEADINGS).
-PILETILEVI_IMPORTANT_INFO_HEADING_TAG = "h2"
-# Wrapper the important-info heading lives inside — used to scope the sibling
-# text extraction to that one block rather than the whole detail page.
-PILETILEVI_INFO_BLOCK_CLASS = "white-rounded-block"
 
 # Piletilevi image height parameter — the listing page pins height=252; the
 # full-resolution variant uses this value in the same /height=N/ path segment.
@@ -71,18 +56,6 @@ PILETILEVI_PRICE_OUTCOME_SOLD_OUT = "sold_out"
 KUMU_HOST = KUMU_VERIFICATION_DOMAIN
 KUMU_DATE_FORMAT = "%d/%m/%Y | %H:%M"
 KUMU_MAX_PAGES = 15  # safety bound — calendar is ~4 pages today
-
-KUMU_CARD_SELECTOR = "ul.event-grid__cards > li.event-grid__item"
-KUMU_LINK_SELECTOR = "a.card__link"
-KUMU_TITLE_SELECTOR = "h2.card__header-title"
-KUMU_HIDDEN_SELECTOR = ".h-visually-hidden"
-KUMU_DATE_SELECTOR = ".card__header-date-text"
-KUMU_IMAGE_SELECTOR = "img.image__img.lazyload"
-KUMU_PRICE_SELECTOR = ".event-header__ticket-price"
-KUMU_PRICE_TOOLTIP_ITEM_SELECTOR = ".tooltip-list__item"
-KUMU_PRICE_TOOLTIP_TITLE_SELECTOR = ".tooltip-list__item-title"
-KUMU_PRICE_TOOLTIP_VALUE_SELECTOR = ".tooltip-list__item-value"
-KUMU_DESCRIPTION_SELECTOR = ".single__content-dynamic"
 
 # Fixed-venue address/coords — KUMU scrapes a single venue's own site, so
 # every event normalizes to the same place.
@@ -119,15 +92,6 @@ ESTONIA_CONCERT_HALL_PILETILEVI_PARAMS = {
     "type": "concertInformation",
     "shop_provider": ESTONIA_CONCERT_HALL_PILETILEVI_SHOP_PROVIDER,
 }
-
-ESTONIA_CONCERT_HALL_ROW_SELECTOR = ".event-list .row"
-ESTONIA_CONCERT_HALL_TITLE_SELECTOR = ".info h2 a"
-ESTONIA_CONCERT_HALL_DATE_SELECTOR = ".event-date"
-ESTONIA_CONCERT_HALL_TIME_SELECTOR = ".event-time"
-ESTONIA_CONCERT_HALL_LOCATION_SELECTOR = ".event-location"
-ESTONIA_CONCERT_HALL_VENUE_SELECTOR = ".event-venue"
-ESTONIA_CONCERT_HALL_IMAGE_SELECTOR = ".image"
-ESTONIA_CONCERT_HALL_DESCRIPTION_SELECTOR = ".main"
 
 ECH_SITE_TITLE_SUFFIX = " - Eesti Kontsert"
 ECH_SITE_NAME_ET = "Eesti Kontsert"  # ET site name; homepage og:title starts with this
@@ -175,9 +139,6 @@ ESTONIA_CONCERT_HALL_VENUES: dict[str, VenueInfo] = {
         "St. John's Church", "Vabaduse väljak 1, 10146 Tallinn", 59.4337210, 24.7453922
     ),
 }
-
-# --- Fienta (fienta.com) ---
-FIENTA_DESCRIPTION_SELECTOR = "div.rich-text"
 
 # WordPress thumbnail suffix stripping — hosts whose image URLs contain a -WxH
 # suffix that can be dropped to get the full-resolution original.

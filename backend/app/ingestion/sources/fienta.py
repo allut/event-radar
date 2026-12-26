@@ -20,9 +20,9 @@ from app.constants.ingestion import (
     FIENTA_MIN_REQUEST_INTERVAL_SECONDS,
     LOCALIZED_TEXT_FIENTA_LOCALES,
 )
+from app.ingestion.scrape_selectors import fienta_selectors
 from app.ingestion.selectors import (
     FIENTA_CITY_FROM_ADDRESS_RE,
-    FIENTA_DESCRIPTION_SELECTOR,
     FIENTA_POSTAL_CODE_RE,
 )
 from app.ingestion.adapter import (
@@ -32,6 +32,7 @@ from app.ingestion.adapter import (
     load_publisher_lookup,
     parse_dt,
 )
+from app.ingestion.html_utils import select_first
 from app.ingestion.http_client import AsyncRateLimiter, host_guard_hook, http_get
 from app.ingestion.organizer_sync import sync_fienta_organizers
 from app.ingestion.jsonld import (
@@ -87,7 +88,7 @@ def _extract_locale_text(
     DOM rich-text HTML (preferred) or JSON-LD plain text for the description.
     """
     title, jsonld_desc = extract_jsonld_event_text(soup)
-    rich_text_tag = soup.select_one(FIENTA_DESCRIPTION_SELECTOR)
+    rich_text_tag = select_first(soup, fienta_selectors().description)
     if rich_text_tag:
         desc = sanitize_html(rich_text_tag.decode_contents())
     else:

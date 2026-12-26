@@ -4,7 +4,7 @@ import { adminApi } from '../../api/client';
 import { ADMIN_LOADING_LABEL } from '../../constants/admin';
 import { API, QUERY_KEYS } from '../../constants/api';
 import { RUNTIME_CONFIG_COPY as COPY } from '../../constants/runtimeConfig';
-import { describeOverride, isPrivate, type RuntimeHistoryEntry, type RuntimeValue } from '../../lib/runtimeConfig';
+import { describeOverride, isPrivate, sameValue, type RuntimeHistoryEntry, type RuntimeValue } from '../../lib/runtimeConfig';
 import { formatAdminTimestamp } from '../../utils/intlFormat';
 import styles from './RuntimeValuePanel.module.css';
 
@@ -47,7 +47,7 @@ export default function RuntimeValueHistory({ row, disabled, onRestore }: Runtim
                   <td className={styles.setTo}>{setTo}</td>
                   <td className={styles.restoreCell}>
                     {/* Setting what the store already holds would change nothing. */}
-                    {JSON.stringify(entry.new) === JSON.stringify(row.override) ? (
+                    {sameValue(entry.new, row.override) ? (
                       index === 0 && <span className={styles.current}>{COPY.historyCurrent}</span>
                     ) : (
                       <button

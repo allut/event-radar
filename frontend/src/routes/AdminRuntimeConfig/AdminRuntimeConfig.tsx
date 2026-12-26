@@ -20,6 +20,7 @@ import Toggle from '../../components/Toggle';
 import { storedOf, useRuntimeValueWrites, type RuntimeWrite } from '../../hooks/useRuntimeValueWrites';
 import { useToast } from '../../hooks/useToast';
 import {
+  describeApplied,
   formatRuntimeValue,
   isPrivate,
   isSwitch,
@@ -147,7 +148,7 @@ export default function AdminRuntimeConfig() {
   const areas = [...new Set(data?.values.map((v) => v.area))];
 
   function valueRow(row: RuntimeValue): LedgerRow {
-    const { key, label, state, value } = row;
+    const { key, label, state } = row;
     const open = openKey === key;
     const closed = isSwitch(row) ? RUNTIME_CONFIG_COPY.details : RUNTIME_CONFIG_COPY.edit;
     const action = open ? RUNTIME_CONFIG_COPY.close : closed;
@@ -155,12 +156,12 @@ export default function AdminRuntimeConfig() {
       key,
       label,
       state,
-      value,
+      value: describeApplied(row),
       action: (
         <div className={styles.actions}>
           {isSwitch(row) && (
             <Toggle
-              on={value === true}
+              on={row.value === true}
               ariaLabel={label}
               disabled={writes.isSaving}
               onChange={(next) => writes.request({ kind: 'save', row, value: next, base: storedOf(row) })}

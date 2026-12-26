@@ -12,28 +12,22 @@ from app.constants.core import TALLINN_TZ
 from app.constants.ingestion import PRICE_HINT_MAX_CHARS
 from app.ingestion.pricing import eur_price_bounds_from_text, strip_fee_amounts
 from app.ingestion.sanitize import sanitize_html
+from app.ingestion.scrape_selectors import kumu_selectors
 from app.ingestion.selectors import (
-    KUMU_CARD_SELECTOR,
     KUMU_DATE_FORMAT,
-    KUMU_DATE_SELECTOR,
-    KUMU_DESCRIPTION_SELECTOR,
-    KUMU_HIDDEN_SELECTOR,
-    KUMU_IMAGE_SELECTOR,
-    KUMU_LINK_SELECTOR,
     KUMU_MAX_PAGES,
-    KUMU_PRICE_SELECTOR,
-    KUMU_PRICE_TOOLTIP_ITEM_SELECTOR,
-    KUMU_PRICE_TOOLTIP_TITLE_SELECTOR,
-    KUMU_PRICE_TOOLTIP_VALUE_SELECTOR,
     KUMU_SITE_NAME_ET,
     KUMU_SITE_TITLE_SUFFIX,
-    KUMU_TITLE_SELECTOR,
     KUMU_VENUE_ADDRESS,
     KUMU_VENUE_LAT,
     KUMU_VENUE_LNG,
     KUMU_VENUE_NAME,
 )
-from app.ingestion.html_utils import attr_str, og_title_localized_text
+from app.ingestion.html_utils import (
+    attr_str,
+    og_title_localized_text,
+    select_first,
+)
 from app.ingestion.sources.html_base import (
     HtmlListingAdapter,
     first_image_url,
@@ -51,6 +45,7 @@ def kumu_price_hint(price_tag: Tag) -> str:
     adds a "{label} {value}" entry (e.g. "Family: Kumu Art Museum €32").
     Space-joining the whole block fused labels and values ambiguously.
     """
+    selectors = kumu_selectors()
     parts: list[str] = []
     headline = " ".join(
         s.strip() for s in price_tag.find_all(string=True, recursive=False) if s.strip()
@@ -59,9 +54,10 @@ def kumu_price_hint(price_tag: Tag) -> str:
         label_tag = price_tag.find_previous_sibling("span")
         label = label_tag.get_text(" ", strip=True) if label_tag else ""
         parts.append(f"{label} {headline}".strip())
-    for item in price_tag.select(KUMU_PRICE_TOOLTIP_ITEM_SELECTOR):
-        title = item.select_one(KUMU_PRICE_TOOLTIP_TITLE_SELECTOR)
-        value = item.select_one(KUMU_PRICE_TOOLTIP_VALUE_SELECTOR)
+    tiers = price_tag.select(selectors.price_tier) if selectors.price_tier else []
+    for item in tiers:
+        title = select_first(item, selectors.price_tier_label)
+        value = select_first(item, selectors.price_tier_amount)
         label = title.get_text(" ", strip=True) if title else ""
         amount = value.get_text(" ", strip=True) if value else ""
         entry = f"{label} {amount}".strip()
@@ -77,7 +73,7 @@ def kumu_price_bounds(
 
     KUMU's pages carry no schema.org Event/offers JSON-LD (#424) — the
     JSON-LD price reconciliation refetch.py/pinning.py otherwise share never
-    fires for this source. Reuses the same KUMU_PRICE_SELECTOR block the
+    fires for this source. Reuses the same `price` selector block the
     ingest adapter reads (kumu_price_hint), truncated to PRICE_HINT_MAX_CHARS
     same as the stored price_hint (so a tier past the cutoff at ingest time
     can't manufacture a spurious "price changed" diff here), then derives
@@ -89,7 +85,7 @@ def kumu_price_bounds(
     tell a free companion ticket from a €0 typo, so this fallback only ever
     widens/fills the paid bounds, never sets the free-tier flag.
     """
-    price_tag = soup.select_one(KUMU_PRICE_SELECTOR)
+    price_tag = select_first(soup, kumu_selectors().price)
     if price_tag is None:
         return (None, None, None, False)
     hint = kumu_price_hint(price_tag)[:PRICE_HINT_MAX_CHARS]
@@ -110,7 +106,7 @@ def kumu_localized_text(soup: BeautifulSoup) -> tuple[str | None, str | None]:
         soup,
         site_name=KUMU_SITE_NAME_ET,
         title_suffix=KUMU_SITE_TITLE_SUFFIX,
-        desc_selector=KUMU_DESCRIPTION_SELECTOR,
+        desc_selector=kumu_selectors().description,
     )
 
 
@@ -127,27 +123,28 @@ class KumuAdapter(HtmlListingAdapter):
         return f"{url.rstrip('/')}/page/{page}/"
 
     def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
+        selectors = kumu_selectors()
         cards: list[dict[str, Any]] = []
-        for item in soup.select(KUMU_CARD_SELECTOR):
-            link_tag = item.select_one(KUMU_LINK_SELECTOR)
+        for item in soup.select(selectors.card):
+            link_tag = item.select_one(selectors.link)
             href = attr_str(link_tag, "href") if link_tag else ""
             if not href:
                 continue
 
-            title_tag = item.select_one(KUMU_TITLE_SELECTOR)
+            title_tag = item.select_one(selectors.title)
             title = ""
             if title_tag:
-                hidden = title_tag.select_one(KUMU_HIDDEN_SELECTOR)
+                hidden = select_first(title_tag, selectors.hidden)
                 if hidden:
                     hidden.extract()
                 title = title_tag.get_text(" ", strip=True)
             if not title:
                 continue
 
-            date_tag = item.select_one(KUMU_DATE_SELECTOR)
+            date_tag = item.select_one(selectors.date)
             date_str = date_tag.get_text(strip=True) if date_tag else ""
 
-            img_tag = item.select_one(KUMU_IMAGE_SELECTOR)
+            img_tag = select_first(item, selectors.image)
             image_url = full_res_wp_image(first_image_url(img_tag)) if img_tag else None
 
             cards.append({
@@ -179,10 +176,11 @@ class KumuAdapter(HtmlListingAdapter):
     async def parse_detail(
         self, client: httpx.AsyncClient, soup: BeautifulSoup, card: dict[str, Any]
     ) -> None:
-        desc_tag = soup.select_one(KUMU_DESCRIPTION_SELECTOR)
+        selectors = kumu_selectors()
+        desc_tag = select_first(soup, selectors.description)
         if desc_tag:
             card["description"] = sanitize_html(desc_tag.decode_contents())
 
-        price_tag = soup.select_one(KUMU_PRICE_SELECTOR)
+        price_tag = select_first(soup, selectors.price)
         if price_tag:
             card["price_hint"] = kumu_price_hint(price_tag)[:PRICE_HINT_MAX_CHARS]

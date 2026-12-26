@@ -33,12 +33,13 @@ from app.constants.claims import (
 )
 from app.constants.core import HTML_PARSER, MAILTO_PREFIX
 from app.constants.ingestion import JSONLD_ID_KEY, JSONLD_TYPE_KEY
+from app.ingestion.html_utils import select_first
 from app.ingestion.http_client import host_matches_domain, http_get_stored_url
 from app.ingestion.jsonld import parse_jsonld_graph_items
+from app.ingestion.scrape_selectors import piletilevi_selectors
 from app.ingestion.selectors import (
     JSONLD_EVENT_TYPE,
     PILETILEVI_HOST,
-    PILETILEVI_PROMOTER_CONTACT_SELECTOR,
 )
 from app.auth.utils import normalize_email
 
@@ -122,7 +123,7 @@ def extract_contact_email(promoter_html: str) -> str | None:
     `extract_contact_domain`, which drops a free/shared-provider domain since
     that path proves DNS control, not account-email identity)."""
     soup = BeautifulSoup(promoter_html, HTML_PARSER)
-    link = soup.select_one(PILETILEVI_PROMOTER_CONTACT_SELECTOR)
+    link = select_first(soup, piletilevi_selectors().promoter_contact)
     if not link:
         return None
     href = str(link.get("href", ""))

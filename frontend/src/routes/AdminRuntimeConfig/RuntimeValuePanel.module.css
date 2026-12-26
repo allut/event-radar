@@ -50,6 +50,39 @@
 .hint { composes: hint from '../../components/shared/AdminCommerce.module.css'; }
 .error { composes: error from '../../components/shared/AdminCommerce.module.css'; }
 
+/* One source's scrape selectors: a row for each, its repo default underneath once
+   it differs. */
+.fields { display: grid; }
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+  gap: var(--space-0-5) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-w-hair) solid var(--border-subtle);
+}
+.field:first-child { padding-top: 0; }
+
+.fieldName { composes: label from '../../components/shared/AdminCommerce.module.css'; }
+.changed .fieldName { color: var(--accent-ink); }
+
+.fieldName .optional {
+  font-weight: var(--fw-regular);
+  color: var(--text-muted);
+}
+
+.input.selector {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  padding-block: var(--space-1);
+}
+
+.fieldDefault {
+  composes: hint from '../../components/shared/AdminCommerce.module.css';
+  grid-column: 2;
+}
+
 /* Same height with or without a hint, so an error doesn't move the buttons. */
 .note {
   margin-top: var(--space-1);
@@ -69,6 +102,8 @@
   font-size: var(--fs-2xs);
   color: var(--text-soft);
   overflow-wrap: anywhere;
+  /* Selectors list a line for each field. */
+  white-space: pre-line;
 }
 
 .buttons { composes: actions from '../../components/shared/AdminCommerce.module.css'; }
@@ -100,6 +135,7 @@
   font-family: var(--font-mono);
   color: var(--text-soft);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 .history.history .restoreCell {
   padding-right: 0;

@@ -28,6 +28,7 @@ from tests.routers.conftest import patch_admin_settings
 NAME = "operator.name"
 CODE = "operator.registry_code"
 FIENTA = "sources.fienta.enabled"
+KUMU_SELECTORS = "selectors.kumu"
 SECRET = pyotp.random_base32()
 
 
@@ -351,6 +352,70 @@ async def test_a_source_switch_takes_only_on_or_off(db, console, value):
     assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
     assert resp.json()["detail"] == "Fienta must be on or off"
     assert await _audit(db) == []
+
+
+async def test_a_sources_selectors_are_one_value_with_a_field_for_each(console):
+    row = await console.row(KUMU_SELECTORS)
+    assert (row["area"], row["label"], row["type"]) == (
+        "selectors",
+        "Kumu",
+        "selectors",
+    )
+    assert row["default"]["title"] == "h2.card__header-title"
+    # In the order the form shows them, whatever order the store returns.
+    assert [f["name"] for f in row["fields"]] == list(row["default"])
+    title, image = (
+        next(f for f in row["fields"] if f["name"] == name)
+        for name in ("title", "image")
+    )
+    assert title == {"name": "title", "label": "Title", "required": True}
+    assert image["required"] is False
+
+
+async def test_a_value_that_is_not_an_object_has_no_fields(console):
+    assert (await console.row(NAME))["fields"] == []
+
+
+async def test_fixed_selectors_save_and_apply_at_once(console):
+    default = (await console.row(KUMU_SELECTORS))["default"]
+    fixed = {**default, "title": "h3.new-title", "image": ""}
+    resp = await console.put(KUMU_SELECTORS, fixed)
+    assert resp.status_code == http.HTTPStatus.OK
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", fixed)
+    selectors = runtime_value(KUMU_SELECTORS)
+    assert (selectors.title, selectors.image) == ("h3.new-title", "")
+    assert selectors.card == default["card"]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"title": "h2["}, "Kumu Title is not a valid CSS selector"),
+        ({"image": "img >"}, "Kumu Image is not a valid CSS selector"),
+        # Valid CSS, but it names nothing the scraper could read.
+        ({"title": "h2::before"}, "Kumu Title is not a valid CSS selector"),
+        ({"title": ""}, "Kumu Title must not be empty"),
+        ({"title": " "}, "Kumu Title must not start or end with a space"),
+        ({"image": "img "}, "Kumu Image must not start or end with a space"),
+        ({"title": None}, "Kumu Title must be text"),
+        ({"colour": "b"}, "Kumu must hold exactly the selectors of its form"),
+    ],
+)
+async def test_selectors_the_scraper_cannot_use_are_refused(
+    db, console, change, message
+):
+    default = (await console.row(KUMU_SELECTORS))["default"]
+    resp = await console.put(KUMU_SELECTORS, {**default, **change})
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == message
+    assert await _audit(db) == []
+
+
+@pytest.mark.parametrize("value", [None, "h2", [], {}, {"title": "h2"}])
+async def test_selectors_of_the_wrong_shape_are_refused(console, value):
+    resp = await console.put(KUMU_SELECTORS, value)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == "Kumu must hold exactly the selectors of its form"
 
 
 async def test_the_log_line_names_the_key_and_no_value(console, caplog):

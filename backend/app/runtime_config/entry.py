@@ -8,11 +8,20 @@ from typing import Any
 
 
 @dataclass(frozen=True)
+class RuntimeValueField:
+    """One field of a value that is an object, as the admin console's form shows it."""
+
+    name: str
+    label: str
+    required: bool
+
+
+@dataclass(frozen=True)
 class RuntimeValue:
     """`validate` raises ValueError on a JSON value the app can't use, with a
     message that never quotes the value: it may be private. `parse` turns a
     valid JSON value into what callers read. `default` is in JSON form, and
-    stays None for a private value."""
+    stays None for a private value. `fields` describes an object, in form order."""
 
     key: str
     area: str
@@ -22,6 +31,7 @@ class RuntimeValue:
     validate: Callable[[Any], None]
     parse: Callable[[Any], Any]
     default: Any = None
+    fields: tuple[RuntimeValueField, ...] = ()
 
     @property
     def default_hash(self) -> str | None:

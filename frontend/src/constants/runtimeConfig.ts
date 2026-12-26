@@ -64,6 +64,12 @@ export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: strin
     saved: 'A running job follows it from its next source or event.',
     removed: 'A running job follows it from its next source or event.',
   },
+  selectors: {
+    label: 'Scrape selectors',
+    note: 'The CSS selectors that find each field on a source’s pages. When a site changes its markup, fix them here.',
+    saved: 'A running scrape uses it from its next page.',
+    removed: 'A running scrape uses the repo default from its next page.',
+  },
 };
 
 // What an open row says about its field. `format` is checked while typing, so a
@@ -116,6 +122,11 @@ export const RUNTIME_CONFIG_COPY = {
   clear: 'Clear',
   reset: 'Reset to default',
   repoDefault: 'Repo default',
+  selectorCount: (n: number) => `${n} ${n === 1 ? 'selector' : 'selectors'}`,
+  selectorLine: (label: string, selector: string) => `${label}: ${selector || '(none)'}`,
+  optional: 'optional',
+  backToDefault: 'Use it',
+  backToDefaultLabel: (label: string) => `Use the repo default for ${label}`,
   delete: 'Delete',
   deleted: (key: string) => `Deleted the orphaned override ${key}.`,
   notSuppliedLine: 'Not supplied. Legal pages show a placeholder, and everything else that needs it is withheld.',

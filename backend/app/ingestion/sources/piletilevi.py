@@ -23,21 +23,16 @@ from app.ingestion.jsonld import (
 )
 from app.ingestion.pricing import normalize_currency, to_float
 from app.ingestion.sanitize import sanitize_html
+from app.ingestion.scrape_selectors import piletilevi_selectors
 from app.ingestion.selectors import (
     PILETILEVI_ALL_PATH,
-    PILETILEVI_CARD_SELECTOR,
     PILETILEVI_CODE_RE,
     PILETILEVI_DATE_FORMAT,
-    PILETILEVI_DATE_SELECTOR,
     PILETILEVI_DATE_SEPARATOR,
-    PILETILEVI_DETAIL_DESC_SELECTOR,
     PILETILEVI_HEIGHT_PATH_RE,
     PILETILEVI_HOST,
     PILETILEVI_IMAGE_HEIGHT,
-    PILETILEVI_IMAGE_SELECTOR,
-    PILETILEVI_IMPORTANT_INFO_HEADING_TAG,
     PILETILEVI_IMPORTANT_INFO_HEADINGS,
-    PILETILEVI_INFO_BLOCK_CLASS,
     PILETILEVI_LOGIN_EXPRESS_URL,
     PILETILEVI_MAX_PAGES,
     PILETILEVI_PRICE_OUTCOME_SALE_NOT_STARTED,
@@ -47,10 +42,12 @@ from app.ingestion.selectors import (
     PILETILEVI_SALE_NOT_STARTED_CODE,
     PILETILEVI_SOLD_OUT_MESSAGE,
     PILETILEVI_TALLINN_RE,
-    PILETILEVI_TITLE_SELECTOR,
-    PILETILEVI_VENUE_SELECTOR,
 )
-from app.ingestion.html_utils import attr_str, localized_description
+from app.ingestion.html_utils import (
+    attr_str,
+    localized_description,
+    select_first,
+)
 from app.ingestion.sources.html_base import HtmlListingAdapter, OnceAsync
 
 log = logging.getLogger(__name__)
@@ -207,24 +204,26 @@ def _parse_piletilevi_date(date_str: str) -> datetime | None:
 def _piletilevi_important_info(soup: BeautifulSoup, locale: str = "en") -> str | None:
     """Extract the important-info section text for the given locale, or None if absent.
 
-    The section's <h2> carries no stable class (generic Tailwind utilities),
-    so it's anchored by heading text instead — only two h2s exist on the
-    page, so this is unambiguous.
+    The section's heading carries no stable class (generic Tailwind
+    utilities), so it's told apart by its text.
     """
+    selectors = piletilevi_selectors()
+    if not selectors.info_heading or not selectors.info_block:
+        return None
     heading_text = PILETILEVI_IMPORTANT_INFO_HEADINGS.get(
         locale, PILETILEVI_IMPORTANT_INFO_HEADINGS["en"]
     )
     heading = next(
         (
             h
-            for h in soup.find_all(PILETILEVI_IMPORTANT_INFO_HEADING_TAG)
+            for h in soup.select(selectors.info_heading)
             if h.get_text(strip=True) == heading_text
         ),
         None,
     )
     if heading is None:
         return None
-    block = heading.find_parent("div", class_=PILETILEVI_INFO_BLOCK_CLASS)
+    block = heading.css.closest(selectors.info_block)
     if block is None:
         return None
     # Piletilevi's Nuxt SSR markup leaves bare "[" / "]" text nodes as direct
@@ -273,7 +272,7 @@ def piletilevi_localized_text(soup: BeautifulSoup) -> tuple[str | None, str | No
     collapsed, gluing sentences together (e.g. "...maagia.Lisainfo: ...").
     """
     title, _ = text_from_jsonld_items(_cached_jsonld_items(soup), soup)
-    return title, localized_description(soup, PILETILEVI_DETAIL_DESC_SELECTOR)
+    return title, localized_description(soup, piletilevi_selectors().description)
 
 
 # Why area_miss placed an event outside the Tallinn area.
@@ -379,24 +378,25 @@ class PiletileviAdapter(HtmlListingAdapter):
 
     def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
         base_url = str(self.source.config["url"])
+        selectors = piletilevi_selectors()
         cards: list[dict[str, Any]] = []
-        for tag in soup.select(PILETILEVI_CARD_SELECTOR):
+        for tag in soup.select(selectors.card):
             href = attr_str(tag, "href")
             if not href:
                 continue
 
-            title_tag = tag.select_one(PILETILEVI_TITLE_SELECTOR)
+            title_tag = tag.select_one(selectors.title)
             title = title_tag.get_text(strip=True) if title_tag else ""
             if not title:
                 continue
 
-            date_tag = tag.select_one(PILETILEVI_DATE_SELECTOR)
+            date_tag = tag.select_one(selectors.date)
             date_str = date_tag.get_text(strip=True) if date_tag else ""
 
-            venue_tag = tag.select_one(PILETILEVI_VENUE_SELECTOR)
+            venue_tag = select_first(tag, selectors.venue)
             venue_str = venue_tag.get_text(strip=True) if venue_tag else ""
 
-            img_tag = tag.select_one(PILETILEVI_IMAGE_SELECTOR)
+            img_tag = select_first(tag, selectors.image)
             image_url: str | None = None
             if img_tag:
                 src = attr_str(img_tag, "src")
@@ -412,12 +412,12 @@ class PiletileviAdapter(HtmlListingAdapter):
                 "image_url": image_url,
                 "url": base_url + href,
             })
-        if cards and not any(card["venue"] for card in cards):
+        if selectors.venue and cards and not any(card["venue"] for card in cards):
             log.warning(
                 "%s listing page: none of %d cards has a venue, selector %s may be dead",
                 self.source.slug,
                 len(cards),
-                PILETILEVI_VENUE_SELECTOR,
+                selectors.venue,
             )
         return cards
 
@@ -444,7 +444,7 @@ class PiletileviAdapter(HtmlListingAdapter):
     async def parse_detail(
         self, client: httpx.AsyncClient, soup: BeautifulSoup, card: dict[str, Any]
     ) -> None:
-        desc_tag = soup.select_one(PILETILEVI_DETAIL_DESC_SELECTOR)
+        desc_tag = select_first(soup, piletilevi_selectors().description)
         card["description"] = (
             sanitize_html(desc_tag.decode_contents()) if desc_tag else None
         )

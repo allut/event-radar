@@ -18,17 +18,14 @@ from app.constants.http import HTTP_ACCEPT_JSON_HEADERS, HTTP_METHOD_POST
 from app.ingestion.http_client import http_post
 from app.ingestion.pricing import to_float
 from app.ingestion.sanitize import sanitize_html
+from app.ingestion.scrape_selectors import estonia_concert_hall_selectors
 from app.ingestion.selectors import (
     ECH_SITE_NAME_ET,
     ECH_SITE_TITLE_SUFFIX,
     ESTONIA_CONCERT_HALL_AJAX_ACTION,
     ESTONIA_CONCERT_HALL_AJAX_PATH,
     ESTONIA_CONCERT_HALL_DATE_RE,
-    ESTONIA_CONCERT_HALL_DATE_SELECTOR,
-    ESTONIA_CONCERT_HALL_DESCRIPTION_SELECTOR,
-    ESTONIA_CONCERT_HALL_IMAGE_SELECTOR,
     ESTONIA_CONCERT_HALL_IMAGE_URL_RE,
-    ESTONIA_CONCERT_HALL_LOCATION_SELECTOR,
     ESTONIA_CONCERT_HALL_MAX_EVENTS,
     ESTONIA_CONCERT_HALL_PID_RE,
     ESTONIA_CONCERT_HALL_PILETILEVI_AUTH_URL,
@@ -37,14 +34,14 @@ from app.ingestion.selectors import (
     ESTONIA_CONCERT_HALL_PILETILEVI_SESSION_CLAIM,
     ESTONIA_CONCERT_HALL_PILETILEVI_SHOP_PROVIDER,
     ESTONIA_CONCERT_HALL_PILETILEVI_URL,
-    ESTONIA_CONCERT_HALL_ROW_SELECTOR,
     ESTONIA_CONCERT_HALL_TALLINN_FILTER,
-    ESTONIA_CONCERT_HALL_TIME_SELECTOR,
-    ESTONIA_CONCERT_HALL_TITLE_SELECTOR,
     ESTONIA_CONCERT_HALL_VENUES,
-    ESTONIA_CONCERT_HALL_VENUE_SELECTOR,
 )
-from app.ingestion.html_utils import attr_str, og_title_localized_text
+from app.ingestion.html_utils import (
+    attr_str,
+    og_title_localized_text,
+    select_first,
+)
 from app.ingestion.sources.html_base import (
     HtmlListingAdapter,
     ListingRequest,
@@ -72,7 +69,7 @@ def estonia_concert_hall_localized_text(
         soup,
         site_name=ECH_SITE_NAME_ET,
         title_suffix=ECH_SITE_TITLE_SUFFIX,
-        desc_selector=ESTONIA_CONCERT_HALL_DESCRIPTION_SELECTOR,
+        desc_selector=estonia_concert_hall_selectors().description,
     )
 
 
@@ -157,28 +154,29 @@ class EstoniaConcertHallAdapter(HtmlListingAdapter):
         )
 
     def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
+        selectors = estonia_concert_hall_selectors()
         cards: list[dict[str, Any]] = []
-        for row in soup.select(ESTONIA_CONCERT_HALL_ROW_SELECTOR):
-            link_tag = row.select_one(ESTONIA_CONCERT_HALL_TITLE_SELECTOR)
+        for row in soup.select(selectors.card):
+            link_tag = row.select_one(selectors.title)
             href = attr_str(link_tag, "href") if link_tag else ""
             title = link_tag.get_text(strip=True) if link_tag else ""
             if not href or not title:
                 continue
 
-            date_tag = row.select_one(ESTONIA_CONCERT_HALL_DATE_SELECTOR)
+            date_tag = row.select_one(selectors.date)
             date_text = date_tag.get_text(" ", strip=True) if date_tag else ""
 
-            time_tag = row.select_one(ESTONIA_CONCERT_HALL_TIME_SELECTOR)
+            time_tag = select_first(row, selectors.time)
             time_text = time_tag.get_text(strip=True) if time_tag else ""
 
-            location_tag = row.select_one(ESTONIA_CONCERT_HALL_LOCATION_SELECTOR)
+            location_tag = row.select_one(selectors.location)
             location_text = location_tag.get_text(strip=True) if location_tag else ""
 
-            venue_tag = row.select_one(ESTONIA_CONCERT_HALL_VENUE_SELECTOR)
+            venue_tag = select_first(row, selectors.venue)
             venue_text = venue_tag.get_text(strip=True) if venue_tag else ""
 
             image_url: str | None = None
-            image_tag = row.select_one(ESTONIA_CONCERT_HALL_IMAGE_SELECTOR)
+            image_tag = select_first(row, selectors.image)
             if image_tag:
                 style = attr_str(image_tag, "style")
                 match = _CONCERT_IMAGE_URL_RE.search(style)
@@ -246,7 +244,7 @@ class EstoniaConcertHallAdapter(HtmlListingAdapter):
         fails, or the Piletilevi store lookup fails/returns no sections —
         never fails the run.
         """
-        desc_tag = soup.select_one(ESTONIA_CONCERT_HALL_DESCRIPTION_SELECTOR)
+        desc_tag = select_first(soup, estonia_concert_hall_selectors().description)
         if desc_tag:
             card["description"] = sanitize_html(desc_tag.decode_contents())
 

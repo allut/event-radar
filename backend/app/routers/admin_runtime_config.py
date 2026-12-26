@@ -4,6 +4,7 @@ removing overrides, and each value's history."""
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -69,6 +70,7 @@ def _serialize(entry: RuntimeValue, row: RuntimeOverride | None) -> dict[str, An
         "label": entry.label,
         "kind": entry.kind,
         "type": entry.type,
+        "fields": [asdict(spec) for spec in entry.fields],
         "state": resolved.state,
         "value": resolved.value,
         "default": entry.default,

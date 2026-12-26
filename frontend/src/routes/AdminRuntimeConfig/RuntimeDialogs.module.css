@@ -49,4 +49,6 @@
   font-size: var(--fs-sm);
   color: var(--text);
   overflow-wrap: anywhere;
+  /* Selectors list a line for each field. */
+  white-space: pre-line;
 }

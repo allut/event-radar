@@ -2,8 +2,20 @@ import { useId, useRef, type FormEvent } from 'react';
 import { RUNTIME_STATE_STALE } from '../../_generated/sharedConstants';
 import { RUNTIME_CONFIG_COPY as COPY, RUNTIME_FIELDS } from '../../constants/runtimeConfig';
 import { storedOf, type RuntimeValueWrites, type RuntimeWrite } from '../../hooks/useRuntimeValueWrites';
-import { formatRuntimeValue, isPrivate, isSwitch, stateLine, type RuntimeValue } from '../../lib/runtimeConfig';
+import {
+  editorValue,
+  formatRuntimeValue,
+  isPrivate,
+  isRepaired,
+  isSelectors,
+  isSwitch,
+  stateLine,
+  type EditorValue,
+  type RuntimeValue,
+  type SelectorSet,
+} from '../../lib/runtimeConfig';
 import RuntimeValueHistory from './RuntimeValueHistory';
+import SelectorFields from './SelectorFields';
 import StaleOverride from './StaleOverride';
 import styles from './RuntimeValuePanel.module.css';
 
@@ -12,8 +24,14 @@ interface RuntimeValuePanelProps {
   writes: RuntimeValueWrites;
 }
 
-/** An open row: what its state means, the field with its actions, its repo
- * default and its history. A switch has no field: its toggle is in the row. */
+/** What a save sends: the editor's value without the spaces around it. */
+function trimmed(value: EditorValue): EditorValue {
+  if (typeof value === 'string') return value.trim();
+  return Object.fromEntries(Object.entries(value).map(([name, selector]) => [name, selector.trim()]));
+}
+
+/** An open row: what its state means, the editor with its actions, its repo
+ * default and its history. A switch has no editor: its toggle is in the row. */
 export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -22,10 +40,11 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
   const editable = !isSwitch(row);
   const stale = state === RUNTIME_STATE_STALE;
   const saving = writes.isSaving;
-  const { text, base } = writes.draftOf(row);
+  const { value: draft, base } = writes.draftOf(row);
   const dirty = writes.isDirty(key);
-  const value = text.trim();
-  const malformed = dirty && value && field?.format && !field.format.re.test(value) ? field.format.message : undefined;
+  const savable = dirty || isRepaired(row);
+  const value = trimmed(draft);
+  const malformed = dirty && typeof value === 'string' && value && field?.format && !field.format.re.test(value) ? field.format.message : undefined;
   const error = malformed ?? writes.refusalOf(key);
 
   /** Writes over what is stored now, whatever the draft says. */
@@ -35,11 +54,11 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (dirty && value && !malformed) writes.request({ kind: 'save', row, value, base });
+    if (savable && value && !malformed) writes.request({ kind: 'save', row, value, base });
   }
 
   function startAgain() {
-    writes.setDraft(row, formatRuntimeValue(row.default));
+    writes.setDraft(row, editorValue(row, null));
     input.current?.focus();
   }
 
@@ -61,19 +80,34 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
         )}
         {editable && (
           <div>
-            <label className={styles.label} htmlFor={`${id}-value`}>{label}</label>
-            <input
-              ref={input}
-              id={`${id}-value`}
-              type="text"
-              className={styles.input}
-              autoComplete="off"
-              value={text}
-              readOnly={saving}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={`${id}-note`}
-              onChange={(e) => writes.setDraft(row, e.target.value)}
-            />
+            {typeof draft === 'string' ? (
+              <>
+                <label className={styles.label} htmlFor={`${id}-value`}>{label}</label>
+                <input
+                  ref={input}
+                  id={`${id}-value`}
+                  type="text"
+                  className={styles.input}
+                  autoComplete="off"
+                  value={draft}
+                  readOnly={saving}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={`${id}-note`}
+                  onChange={(e) => writes.setDraft(row, e.target.value)}
+                />
+              </>
+            ) : (
+              <SelectorFields
+                label={label}
+                noteId={`${id}-note`}
+                fields={row.fields}
+                selectors={draft}
+                defaults={row.default as SelectorSet}
+                readOnly={saving}
+                firstInput={input}
+                onChange={(next) => writes.setDraft(row, next)}
+              />
+            )}
             <div id={`${id}-note`} className={styles.note}>
               <p className={error ? styles.error : styles.hint}>{error ?? field?.hint}</p>
             </div>
@@ -81,7 +115,7 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
         )}
         <div className={styles.buttons}>
           {editable && (
-            <button type="submit" className={styles.primaryButton} disabled={saving || !dirty || !value || Boolean(malformed)}>
+            <button type="submit" className={styles.primaryButton} disabled={saving || !savable || !value || Boolean(malformed)}>
               {COPY.save}
             </button>
           )}
@@ -104,7 +138,8 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
         </div>
       </form>
       <div className={styles.side}>
-        {!isPrivate(row) && (
+        {/* Each selector shows its own, where it differs. */}
+        {!isPrivate(row) && !isSelectors(row) && (
           <div>
             <h3 className={styles.label}>{COPY.repoDefault}</h3>
             <p className={styles.version}>{formatRuntimeValue(row.default)}</p>

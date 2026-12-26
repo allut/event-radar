@@ -50,12 +50,7 @@ from app.ingestion.sources.piletilevi import (
     piletilevi_localized_text,
 )
 
-
-def _make_source(slug: str = "test-source", url: str = "https://example.test/listing"):
-    source = MagicMock()
-    source.slug = slug
-    source.config = {"url": url}
-    return source
+from tests.ingestion.conftest import make_source
 
 
 def _mock_response(text: str, status: int = 200):
@@ -148,7 +143,7 @@ class TestBasePagination:
     @pytest.mark.asyncio
     async def test_single_page_default_stops_after_one_fetch(self):
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
-        adapter = _StubAdapter(_make_source(), pages_cards=[[card_a]], max_pages=1)
+        adapter = _StubAdapter(make_source(), pages_cards=[[card_a]], max_pages=1)
 
         with patch("app.ingestion.sources.html_base.http_get") as mock_get:
             mock_get.side_effect = [_mock_response("0")]
@@ -162,7 +157,7 @@ class TestBasePagination:
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
         card_b = {"external_id": "b", "title": "B", "url": "https://example.test/b"}
         adapter = _StubAdapter(
-            _make_source(),
+            make_source(),
             pages_cards=[[card_a, card_b], [card_a, card_b]],
             max_pages=5,
         )
@@ -180,7 +175,7 @@ class TestBasePagination:
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
         card_b = {"external_id": "b", "title": "B", "url": "https://example.test/b"}
         adapter = _StubAdapter(
-            _make_source(),
+            make_source(),
             pages_cards=[[card_a], [card_a, card_b]],
             max_pages=5,
         )
@@ -194,7 +189,7 @@ class TestBasePagination:
 
     @pytest.mark.asyncio
     async def test_listing_error_raises_when_no_cards_collected(self):
-        adapter = _StubAdapter(_make_source(), pages_cards=[[]], max_pages=1)
+        adapter = _StubAdapter(make_source(), pages_cards=[[]], max_pages=1)
 
         with patch("app.ingestion.sources.html_base.http_get") as mock_get:
             mock_get.side_effect = [httpx.ConnectError("boom")]
@@ -207,7 +202,7 @@ class TestBasePagination:
         loaded fine but held only already-stored events."""
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
         adapter = _StubAdapter(
-            _make_source(), pages_cards=[[card_a], [], []], max_pages=3
+            make_source(), pages_cards=[[card_a], [], []], max_pages=3
         )
 
         with patch("app.ingestion.sources.html_base.http_get") as mock_get:
@@ -222,7 +217,7 @@ class TestBasePagination:
 
     @pytest.mark.asyncio
     async def test_every_page_failing_raises_first_error(self):
-        adapter = _StubAdapter(_make_source(), pages_cards=[[], []], max_pages=2)
+        adapter = _StubAdapter(make_source(), pages_cards=[[], []], max_pages=2)
         first = _status_error(404)
 
         with patch("app.ingestion.sources.html_base.http_get") as mock_get:
@@ -236,7 +231,7 @@ class TestBasePagination:
     async def test_listing_error_tolerated_when_other_pages_succeed(self):
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
         adapter = _StubAdapter(
-            _make_source(),
+            make_source(),
             pages_cards=[[], [card_a]],
             max_pages=2,
         )
@@ -254,7 +249,7 @@ class TestBasePagination:
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
         card_b = {"external_id": "b", "title": "B", "url": "https://example.test/b"}
         adapter = _StubAdapter(
-            _make_source(),
+            make_source(),
             pages_cards=[[card_a, card_b]],
             needs_detail=True,
             max_pages=5,
@@ -275,7 +270,7 @@ class TestBasePagination:
     @pytest.mark.asyncio
     async def test_ssrf_guard_valueerror_on_listing_is_a_tolerated_page_error(self):
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
-        adapter = _StubAdapter(_make_source(), pages_cards=[[], [card_a]], max_pages=2)
+        adapter = _StubAdapter(make_source(), pages_cards=[[], [card_a]], max_pages=2)
 
         with patch("app.ingestion.sources.html_base.http_get") as mock_get:
             mock_get.side_effect = [ValueError("SSRF guard"), _mock_response("1")]
@@ -289,7 +284,7 @@ class TestBasePagination:
         card_b = {"external_id": "b", "title": "B", "url": "https://example.test/b"}
         card_c = {"external_id": "c", "title": "C", "url": "https://example.test/c"}
         adapter = _StubAdapter(
-            _make_source(),
+            make_source(),
             pages_cards=[[card_a, card_b, card_c]],
             needs_detail=True,
             max_pages=5,
@@ -318,7 +313,7 @@ class TestBasePagination:
         card_b = {"external_id": "b", "title": "B", "url": "https://example.test/b"}
         card_c = {"external_id": "c", "title": "C", "url": "https://example.test/c"}
         adapter = _StubAdapter(
-            _make_source(),
+            make_source(),
             pages_cards=[[card_a, card_b], [card_c]],
             needs_detail=True,
             max_pages=2,
@@ -346,7 +341,7 @@ class TestBasePagination:
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
         card_b = {"external_id": "b", "title": "B", "url": "https://example.test/b"}
         adapter = _StubAdapter(
-            _make_source(),
+            make_source(),
             pages_cards=[[card_a], [card_b]],
             max_pages=2,
         )
@@ -365,7 +360,7 @@ class TestBasePagination:
     async def test_detail_fetch_failure_is_swallowed(self):
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
         adapter = _StubAdapter(
-            _make_source(),
+            make_source(),
             pages_cards=[[card_a]],
             needs_detail=True,
             max_pages=1,
@@ -386,7 +381,7 @@ class TestBaseListingRequestDispatch:
     @pytest.mark.asyncio
     async def test_post_method_dispatches_to_http_post(self):
         card_a = {"external_id": "a", "title": "A", "url": "https://example.test/a"}
-        adapter = _PostStubAdapter(_make_source(), cards=[card_a])
+        adapter = _PostStubAdapter(make_source(), cards=[card_a])
 
         with (
             patch("app.ingestion.sources.html_base.http_post") as mock_post,
@@ -405,7 +400,7 @@ class TestBaseListingRequestDispatch:
 
 class TestBaseNormalize:
     def test_missing_title_or_external_id_returns_none(self):
-        adapter = _StubAdapter(_make_source(), pages_cards=[[]])
+        adapter = _StubAdapter(make_source(), pages_cards=[[]])
         assert adapter.normalize({"external_id": "x", "title": ""}) is None
         assert adapter.normalize({"external_id": "", "title": "X"}) is None
 
@@ -414,12 +409,12 @@ class TestBaseNormalize:
             def parse_date(self, card):
                 return None
 
-        adapter = _NoDateAdapter(_make_source(), pages_cards=[[]])
+        adapter = _NoDateAdapter(make_source(), pages_cards=[[]])
         result = adapter.normalize({"external_id": "x", "title": "X"})
         assert result is None
 
     def test_happy_path_builds_normalized_event(self):
-        adapter = _StubAdapter(_make_source(), pages_cards=[[]])
+        adapter = _StubAdapter(make_source(), pages_cards=[[]])
         result = adapter.normalize({
             "external_id": "x",
             "title": "X",
@@ -437,7 +432,7 @@ class TestBaseNormalize:
         assert result.starts_at.tzinfo is not None
 
     def test_venue_address_and_coords_forwarded(self):
-        adapter = _StubAdapter(_make_source(), pages_cards=[[]])
+        adapter = _StubAdapter(make_source(), pages_cards=[[]])
         result = adapter.normalize({
             "external_id": "x",
             "title": "X",
@@ -451,7 +446,7 @@ class TestBaseNormalize:
         assert result.lng == 24.745
 
     def test_price_fields_forwarded(self):
-        adapter = _StubAdapter(_make_source(), pages_cards=[[]])
+        adapter = _StubAdapter(make_source(), pages_cards=[[]])
         result = adapter.normalize({
             "external_id": "x",
             "title": "X",
@@ -613,7 +608,7 @@ PILETILEVI_DETAIL_WITH_MULTI_PARAGRAPH_DESC_HTML = """
 
 def _piletilevi_adapter():
     return PiletileviAdapter(
-        _make_source(slug="piletilevi", url=settings.PILETILEVI_BASE_URL)
+        make_source(slug="piletilevi", url=settings.PILETILEVI_BASE_URL)
     )
 
 
@@ -1521,7 +1516,7 @@ KUMU_EMPTY_PAGE_HTML = """
 
 
 def _kumu_adapter():
-    return KumuAdapter(_make_source(slug="kumu"))
+    return KumuAdapter(make_source(slug="kumu"))
 
 
 class TestKumuParseCards:
@@ -1777,7 +1772,7 @@ CONCERT_HALL_HTML = """
 
 def _concert_hall_adapter():
     return EstoniaConcertHallAdapter(
-        _make_source(slug="estonia_concert_hall", url="https://concert.ee/en/")
+        make_source(slug="estonia_concert_hall", url="https://concert.ee/en/")
     )
 
 
@@ -2338,7 +2333,7 @@ class TestExtractLocalizedTextHook:
         hook with piletilevi_localized_text — see TestPiletileviLocalizedText)
         to exercise the base class's own default behavior in isolation.
         """
-        adapter = _StubAdapter(_make_source(), pages_cards=[])
+        adapter = _StubAdapter(make_source(), pages_cards=[])
         soup = BeautifulSoup(_PILETILEVI_DETAIL_HTML_WITH_JSONLD, "html.parser")
         title, desc = adapter.extract_localized_text(soup)
         assert title == "Jazz Night"

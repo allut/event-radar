@@ -6,9 +6,11 @@ import { ADMIN_GENERIC_ERROR } from '../constants/admin';
 import { API, QUERY_KEYS } from '../constants/api';
 import {
   overrideOrDefault,
-  editorText,
+  editorValue,
   isPrivate,
   isSwitch,
+  sameValue,
+  type EditorValue,
   type RuntimeValue,
   type StoredOverride,
 } from '../lib/runtimeConfig';
@@ -24,7 +26,7 @@ export interface RuntimeWrite {
 }
 
 interface Draft {
-  text: string;
+  value: EditorValue;
   base: StoredOverride;
 }
 
@@ -39,7 +41,7 @@ export const storedOf = (row: RuntimeValue): StoredOverride => ({ value: row.ove
 
 /** A draft that says what is already stored is no draft. */
 function withDraft(all: Record<string, Draft>, row: RuntimeValue, draft: Draft): Record<string, Draft> {
-  return draft.text === editorText(row, draft.base.value) ? without(all, row.key) : { ...all, [row.key]: draft };
+  return sameValue(draft.value, editorValue(row, draft.base.value)) ? without(all, row.key) : { ...all, [row.key]: draft };
 }
 
 /** Whether the store already holds the outcome `write` asked for: someone else
@@ -103,9 +105,9 @@ export function useRuntimeValueWrites(
   });
   const { mutate, reset } = mutation;
 
-  function setDraft(row: RuntimeValue, text: string) {
+  function setDraft(row: RuntimeValue, value: EditorValue) {
     setRefusals((all) => without(all, row.key));
-    setDrafts((all) => withDraft(all, row, { text, base: all[row.key]?.base ?? storedOf(row) }));
+    setDrafts((all) => withDraft(all, row, { value, base: all[row.key]?.base ?? storedOf(row) }));
   }
 
   function discard(key: string) {
@@ -129,10 +131,10 @@ export function useRuntimeValueWrites(
    * restore becomes the draft only when there was none; a clear or a switch leaves none. */
   const keepEditing = useCallback(() => {
     if (!conflict) return;
-    const { write: { row, value }, theirs } = conflict;
+    const { write: { row, value: mine }, theirs } = conflict;
     setDrafts((all) => {
-      const text = all[row.key]?.text ?? (value === null || isSwitch(row) ? null : editorText(row, value));
-      return text === null ? all : withDraft(all, row, { text, base: theirs });
+      const value = all[row.key]?.value ?? (mine === null || isSwitch(row) ? null : editorValue(row, mine));
+      return value === null ? all : withDraft(all, row, { value, base: theirs });
     });
     setConflict(null);
   }, [conflict]);
@@ -149,7 +151,7 @@ export function useRuntimeValueWrites(
   }
 
   return {
-    draftOf: (row: RuntimeValue) => drafts[row.key] ?? { text: editorText(row, row.override), base: storedOf(row) },
+    draftOf: (row: RuntimeValue) => drafts[row.key] ?? { value: editorValue(row, row.override), base: storedOf(row) },
     isDirty: (key: string) => key in drafts,
     refusalOf: (key: string): string | undefined => refusals[key],
     setDraft,
