@@ -30,7 +30,11 @@ from app._generated.shared_constants import (
 )
 from app.constants.core import TALLINN_TZ
 from app.constants.events import TALLINN_CENTER_LAT, TALLINN_CENTER_LNG
-from app.constants.ops import DEV_DB_NAME, PG_SQLSTATE_DEADLOCK_DETECTED
+from app.constants.ops import (
+    DEV_DB_NAME,
+    PG_SQLSTATE_DEADLOCK_DETECTED,
+    SQLALCHEMY_ENGINE_LOGGER_NAME,
+)
 from app.constants.promotions import PROMOTION_STATUS_PAID
 from app.constants.runtime_config import RUNTIME_KIND_TUNABLE
 from app.models.ingestion import Source
@@ -53,6 +57,13 @@ def pytest_configure(config: pytest.Config) -> None:
             "Run bash backend/scripts/scratch-test.sh [pytest args] instead.",
             returncode=2,
         )
+
+
+@pytest.fixture(autouse=True)
+def _quiet_sql_log() -> None:
+    """In development the app logs every SQL statement, which would bury a failing
+    test's own output. Set before each test: importing app.main turns it back on."""
+    logging.getLogger(SQLALCHEMY_ENGINE_LOGGER_NAME).setLevel(logging.WARNING)
 
 
 @pytest.fixture(autouse=True)
