@@ -36,7 +36,7 @@ const doc: LegalDoc = {
           content: [
             'Event Radar управляется ',
             { operator: 'name' },
-            ' OÜ, регистрационный код ',
+            ', регистрационный код ',
             { operator: 'registryCode' },
             ', местонахождение ',
             { operator: 'seat' },

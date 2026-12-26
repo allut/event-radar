@@ -3,8 +3,8 @@ import type { LegalDoc } from './types';
 
 const doc: LegalDoc = {
   title: 'Privacy Policy',
-  lastUpdated: '2026-12-08',
-  lastUpdatedSlots: '2026-12-08',
+  lastUpdated: '2026-12-26',
+  lastUpdatedSlots: '2026-12-26',
   intro: [
     {
       kind: 'p',
@@ -20,7 +20,11 @@ const doc: LegalDoc = {
         {
           kind: 'p',
           content: [
-            'The data controller is Aleksei Lutkov, a private individual operating Event Radar in Estonia. For any privacy question or to exercise your rights, contact ',
+            'The data controller is ',
+            { operator: 'name' },
+            ', ',
+            { operator: 'seat' },
+            '. For any privacy question or to exercise your rights, contact ',
             { text: CONTACT_EMAIL, href: CONTACT_MAILTO },
             '.',
           ],

@@ -36,7 +36,7 @@ const doc: LegalDoc = {
           content: [
             'Event Radarit haldab ',
             { operator: 'name' },
-            ' OÜ, registrikood ',
+            ', registrikood ',
             { operator: 'registryCode' },
             ', asukoht ',
             { operator: 'seat' },

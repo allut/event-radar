@@ -138,6 +138,9 @@ export const CONTENT_READY_TIMEOUT_MS = 45_000;
 // Below CONTENT_READY_TIMEOUT_MS, so a hung /public/counts load fails and is
 // dropped from the memo before the page waiting on it times out (issue #726).
 export const PUBLIC_COUNTS_FETCH_TIMEOUT_MS = 20_000;
+// How long a build or the dev server's start waits for the Operator details
+// (scripts/operatorDetails.ts) before counting the fetch as failed.
+export const OPERATOR_DETAILS_FETCH_TIMEOUT_MS = 20_000;
 // Targets run through a bounded pool of pages rather than one at a time —
 // with a growing published-event catalog (three locale variants each), a
 // fully sequential run risks blowing past Cloudflare Pages' build cap.

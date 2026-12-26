@@ -1,13 +1,12 @@
-// Operator identity for the legal pages (spec #597, #613). Each field is `null`
-// until the Operator supplies it at the switchover; a `null` field renders as a
-// visible highlighted placeholder in the copy. Fill the value here, once, and
-// every legal page picks it up. Any string, even '', counts as filled.
+import { OPERATOR_DETAILS, type OperatorDetails } from '../lib/operatorDetails.js';
+
+// What the legal pages fill in: the Operator details, which the build bakes in from
+// runtime config, and the Organizer terms particulars, written here. A `null` field
+// renders as a visible highlighted placeholder. Any string, even '', counts as filled.
+// Never write an Operator detail here: the repo is public.
 
 export type OperatorField =
-  | 'name' // company name WITHOUT the legal form; the copy appends " OÜ"
-  | 'registryCode'
-  | 'seat' // registered seat address
-  | 'vatNumber'
+  | keyof OperatorDetails
   | 'dateInForce' // date the Organizer terms version in ORGANIZER_TERMS_VERSION takes effect
   | 'complaintReplyDays' // working days to answer a complaint
   | 'mediator1'
@@ -16,10 +15,7 @@ export type OperatorField =
   | 'liabilityCounsel'; // set to '' once the Operator's counsel has confirmed the liability clause
 
 export const OPERATOR_IDENTITY: Readonly<Record<OperatorField, string | null>> = {
-  name: null,
-  registryCode: null,
-  seat: null,
-  vatNumber: null,
+  ...OPERATOR_DETAILS,
   dateInForce: null,
   complaintReplyDays: null,
   mediator1: null,

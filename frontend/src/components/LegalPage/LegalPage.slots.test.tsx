@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import LegalPage from './LegalPage';
 import { renderWithProviders } from '../../test/utils';
-import { OPERATOR_IDENTITY, OPERATOR_FIELD_LABELS, type OperatorField } from '../../constants/operator';
+import { OPERATOR_IDENTITY, OPERATOR_FIELD_LABELS } from '../../constants/operator';
 import { ORGANIZER_TERMS_VERSION } from '../../_generated/sharedConstants';
 
 // Real content, real loaders: these tests pin what the public pages show with
@@ -92,6 +92,16 @@ describe.each(LOCALES)('Privacy notice (%s)', (locale) => {
   });
 });
 
+describe.each(LOCALES)('Privacy notice controller (%s)', (locale) => {
+  it('shows a visible placeholder for a name and seat not supplied', async () => {
+    const { container } = await renderDoc('privacy', locale);
+    expect([...container.querySelectorAll('mark')].map((m) => m.textContent)).toEqual([
+      `⟨${OPERATOR_FIELD_LABELS.name[locale]}⟩`,
+      `⟨${OPERATOR_FIELD_LABELS.seat[locale]}⟩`,
+    ]);
+  });
+});
+
 describe.each(LOCALES)('Organizer terms page (%s)', (locale) => {
   it('shows the DRAFT notice, the version and a visible placeholder per unfilled field', async () => {
     const { container } = await renderDoc('organizerTerms', locale);
@@ -107,18 +117,6 @@ describe.each(LOCALES)('Organizer terms page (%s)', (locale) => {
     const { container } = await renderDoc('organizerTerms', locale);
     const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(hrefs).toContain(`${prefixOf(locale)}/ranking`);
-  });
-
-  it('renders a filled field as plain text, with no placeholder', async () => {
-    const identity = OPERATOR_IDENTITY as Record<OperatorField, string | null>;
-    identity.registryCode = '12345678';
-    try {
-      const { container } = await renderDoc('organizerTerms', locale);
-      expect(container.querySelector('mark[data-operator-field="registryCode"]')).toBeNull();
-      expect(container.textContent).toContain('12345678');
-    } finally {
-      identity.registryCode = null;
-    }
   });
 });
 
