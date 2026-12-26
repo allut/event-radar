@@ -2,8 +2,12 @@
  * Hand-run: signs in to the local admin console, opens one route and saves a
  * screenshot, so checking an admin change needs no throwaway Playwright script.
  *
- * Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--click <button name>]...
- * Example: npx tsx scripts/admin-shot.ts /admin/runtime-config /tmp/shot.png --dark --click "Edit Seat"
+ * Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--click <button name> | --fill <label>=<value>]...
+ * Clicks and fills run in the order given. A label must match in full.
+ * Example: npx tsx scripts/admin-shot.ts /admin/runtime-config /tmp/shot.png --dark \
+ *   --click "Edit Kumu" --fill "Title=h2.title" --click Save
+ *
+ * A clicked button is a real one: "Save" writes to the local database.
  *
  * Restart the frontend dev server after the last edit: Vite may still serve the
  * old module. The script waits for the server to come up.
@@ -41,16 +45,22 @@ async function waitForServers(): Promise<void> {
   }
 }
 
-const { values, positionals } = parseArgs({
+const USAGE =
+  'Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--click <button name> | --fill <label>=<value>]...';
+
+const { values, positionals, tokens } = parseArgs({
   allowPositionals: true,
+  // The parsed values lose the order in which --click and --fill were given.
+  tokens: true,
   options: {
     dark: { type: 'boolean', default: false },
-    click: { type: 'string', multiple: true, default: [] },
+    click: { type: 'string', multiple: true },
+    fill: { type: 'string', multiple: true },
   },
 });
 const [route, out] = positionals;
-if (!route || !out) {
-  console.error('Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--click <button name>]...');
+if (!route || !out || values.fill?.some((field) => !/^[^=]+=/.test(field))) {
+  console.error(USAGE);
   process.exit(1);
 }
 
@@ -72,7 +82,15 @@ try {
   await page.waitForURL((url) => url.pathname !== ROUTES.adminLogin);
 
   await page.goto(ORIGIN + route);
-  for (const name of values.click) await page.getByRole('button', { name }).first().click();
+  for (const token of tokens) {
+    if (token.kind !== 'option' || !token.value) continue;
+    if (token.name === 'click') {
+      await page.getByRole('button', { name: token.value }).first().click();
+    } else if (token.name === 'fill') {
+      const split = token.value.indexOf('=');
+      await page.getByLabel(token.value.slice(0, split), { exact: true }).fill(token.value.slice(split + 1));
+    }
+  }
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(SETTLE_MS);
   await page.screenshot({ path: out });
