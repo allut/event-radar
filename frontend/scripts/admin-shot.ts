@@ -2,12 +2,18 @@
  * Hand-run: signs in to the local admin console, opens one route and saves a
  * screenshot, so checking an admin change needs no throwaway Playwright script.
  *
- * Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--click <button name> | --fill <label>=<value>]...
+ * Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--full] [--mock <file.json>] [--click <button name> | --fill <label>=<value>]...
  * Clicks and fills run in the order given. A label must match in full.
  * Example: npx tsx scripts/admin-shot.ts /admin/runtime-config /tmp/shot.png --dark \
  *   --click "Edit Kumu" --fill "Title=h2.title" --click Save
  *
- * A clicked button is a real one: "Save" writes to the local database.
+ * A clicked button is a real one: "Save" writes to the local database, unless
+ * --mock answers its request.
+ *
+ * --full captures the whole page, not just the first screen. --mock answers API
+ * calls from a JSON file, for a state the local database isn't in: a list of
+ * { "path": "/admin/runtime-config", "body": {...} }, each with an optional
+ * "method" (GET) and "status" (200). Paths are as in src/constants/api.ts.
  *
  * Restart the frontend dev server after the last edit: Vite may still serve the
  * old module. The script waits for the server to come up.
@@ -29,6 +35,13 @@ const ACTION_TIMEOUT_MS = 10_000;
 // Lets fonts, queries and transitions finish.
 const SETTLE_MS = 500;
 
+interface MockedCall {
+  path: string;
+  method?: string;
+  status?: number;
+  body: unknown;
+}
+
 function readEnv(name: string): string {
   const value = new RegExp(`^${name}=(.*)$`, 'm').exec(readFileSync(ENV_PATH, 'utf8'))?.[1]?.trim();
   if (!value) throw new Error(`${name} is missing from backend/.env`);
@@ -46,7 +59,7 @@ async function waitForServers(): Promise<void> {
 }
 
 const USAGE =
-  'Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--click <button name> | --fill <label>=<value>]...';
+  'Usage: npx tsx scripts/admin-shot.ts <route> <out.png> [--dark] [--full] [--mock <file.json>] [--click <button name> | --fill <label>=<value>]...';
 
 const { values, positionals, tokens } = parseArgs({
   allowPositionals: true,
@@ -54,6 +67,8 @@ const { values, positionals, tokens } = parseArgs({
   tokens: true,
   options: {
     dark: { type: 'boolean', default: false },
+    full: { type: 'boolean', default: false },
+    mock: { type: 'string' },
     click: { type: 'string', multiple: true },
     fill: { type: 'string', multiple: true },
   },
@@ -63,6 +78,8 @@ if (!route || !out || values.fill?.some((field) => !/^[^=]+=/.test(field))) {
   console.error(USAGE);
   process.exit(1);
 }
+
+const mocks: MockedCall[] = values.mock ? JSON.parse(readFileSync(values.mock, 'utf8')) : [];
 
 await waitForServers();
 const browser = await chromium.launch();
@@ -81,6 +98,10 @@ try {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL((url) => url.pathname !== ROUTES.adminLogin);
 
+  for (const { path: apiPath, method = 'GET', status = 200, body } of mocks) {
+    await page.route((url) => url.pathname === `/api${apiPath}`, (call) =>
+      call.request().method() === method ? call.fulfill({ status, json: body }) : call.fallback());
+  }
   await page.goto(ORIGIN + route);
   for (const token of tokens) {
     if (token.kind !== 'option' || !token.value) continue;
@@ -93,7 +114,7 @@ try {
   }
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(SETTLE_MS);
-  await page.screenshot({ path: out });
+  await page.screenshot({ path: out, fullPage: values.full });
   console.log(`Wrote ${out}`);
 } finally {
   await browser.close();
