@@ -15,11 +15,21 @@ else
   files=$(git diff --name-only --diff-filter=ACMR HEAD; git ls-files --others --exclude-standard)
 fi
 
+# Names the step that starts and, at the end, how long each one took.
+timings=""
+current=""
+step() {
+  if [ -n "$current" ]; then timings+="${timings:+, }$current $((SECONDS - started))s"; fi
+  current="${1:-}"
+  started=$SECONDS
+  if [ -n "$current" ]; then echo "check: $current"; fi
+}
+
 # First, so a leaked key stops the commit before the slow checks. --redact keeps the
 # value out of the terminal.
 if $staged_only; then
   if command -v gitleaks >/dev/null; then
-    echo "check: secrets"
+    step "secrets"
     gitleaks git --pre-commit --staged --redact --no-banner --log-level warn --verbose
   else
     echo "check: gitleaks not installed, skipping the secret scan (CI runs it)"
@@ -32,45 +42,45 @@ changed() { grep -qE "$1" <<<"$files"; }
 unstaged() { ! git diff --quiet -- "$@" || [ -n "$(git ls-files --others --exclude-standard -- "$@")" ]; }
 
 if changed '^(shared/|backend/app/_generated/|frontend/src/_generated/)'; then
-  echo "check: generated files"
+  step "generated files"
   python scripts/generate_shared.py --check
 fi
 
 # The backend checks read files from disk, so with unstaged or untracked backend,
-# scripts/ or .gitleaks.toml changes they would pass on the working tree while the commit itself
-# is broken.
+# scripts/, ruff.toml or .gitleaks.toml changes they would pass on the working tree
+# while the commit itself is broken.
 # With --staged, check a copy of the index instead; its mypy cache persists under
 # .git. The copy holds frontend/src/ too, which the file-length guard scans.
 backend=backend
 mypy_cache=()
-if $staged_only && changed '^(backend/|shared/|scripts/|\.gitleaks\.toml$)' && unstaged backend/ scripts/ .gitleaks.toml; then
+if $staged_only && changed '^(backend/|shared/|scripts/|ruff\.toml$|\.gitleaks\.toml$)' && unstaged backend/ scripts/ ruff.toml .gitleaks.toml; then
   snapshot="$(git rev-parse --absolute-git-dir)/precommit-snapshot"
   rm -rf "$snapshot"
-  git ls-files -z -- backend/ scripts/ frontend/src/ .gitleaks.toml | git checkout-index -z --stdin --prefix="$snapshot/"
+  git ls-files -z -- backend/ scripts/ frontend/src/ ruff.toml .gitleaks.toml | git checkout-index -z --stdin --prefix="$snapshot/"
   backend="$snapshot/backend"
   mypy_cache=(--cache-dir "$(git rev-parse --absolute-git-dir)/precommit-mypy-cache")
   echo "check: unstaged backend changes, checking the staged snapshot"
 fi
 
 # ../scripts holds the repo-root scripts (generate_shared.py and the rest).
-if changed '^(backend/|shared/|scripts/)'; then
-  echo "check: ruff"
+if changed '^(backend/|shared/|scripts/|ruff\.toml$)'; then
+  step "ruff"
   (cd "$backend" && python -m ruff check . ../scripts)
   (cd "$backend" && python -m ruff format --check . ../scripts)
 fi
 
 if changed '^(backend/|\.gitleaks\.toml$)'; then
-  echo "check: backend guard tests"
+  step "backend guard tests"
   out=$(bash "$backend/scripts/scratch-test.sh" --no-db tests/test_code_rules.py tests/test_constants_unique.py -q 2>&1) || { echo "$out"; exit 1; }
 fi
 
 if changed '^(backend/app/|frontend/src/)'; then
-  echo "check: file length"
+  step "file length"
   out=$(bash "$backend/scripts/scratch-test.sh" --no-db tests/test_file_length.py -q 2>&1) || { echo "$out"; exit 1; }
 fi
 
 if changed '^(backend/|shared/|scripts/)'; then
-  echo "check: mypy"
+  step "mypy"
   (cd "$backend" && python -m mypy app ../scripts "${mypy_cache[@]}")
 fi
 
@@ -83,7 +93,7 @@ if [ ! -d frontend/node_modules ] && changed '^(frontend/|shared/)'; then
 fi
 
 if $frontend_ready && changed '^(frontend/|shared/)'; then
-  echo "check: eslint"
+  step "eslint"
   if $staged_only; then
     (cd frontend && npm run --silent lint)
   else
@@ -91,17 +101,17 @@ if $frontend_ready && changed '^(frontend/|shared/)'; then
     mapfile -t lintable < <(grep -E '^frontend/(src|scripts|functions|tests)/.*\.tsx?$' <<<"$files" | sed 's|^frontend/||')
     [ ${#lintable[@]} -eq 0 ] || (cd frontend && npx eslint --cache --cache-strategy content "${lintable[@]}")
   fi
-  echo "check: type-check"
+  step "type-check"
   (cd frontend && npm run --silent type-check)
 fi
 
 if $frontend_ready && changed '^frontend/src/(.*\.css$|constants/)'; then
-  echo "check: guard tests"
+  step "guard tests"
   (cd frontend && npx vitest run src/cssRules.test.ts src/constants/mirrors.test.ts src/displayTokens.test.ts)
 fi
 
 if changed '^(backend/app/constants/|frontend/src/constants/|shared/)'; then
-  echo "check: cross-stack hand copies"
+  step "cross-stack hand copies"
   # The test reads both stacks' constants, so it needs the whole tree, not the
   # backend snapshot; with --staged and other changes about, a checkout of the index.
   copies_root=.
@@ -114,3 +124,6 @@ if changed '^(backend/app/constants/|frontend/src/constants/|shared/)'; then
     tests/test_move_to_shared.py::test_no_constant_is_copied_by_hand_across_stacks \
     tests/test_move_to_shared.py::test_no_set_of_values_is_copied_by_hand_across_stacks -q 2>&1) || { echo "$out"; exit 1; }
 fi
+
+step
+[ -z "$timings" ] || echo "check: took ${SECONDS}s ($timings)"

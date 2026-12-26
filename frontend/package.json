@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && cp dist/index.html dist/app-shell.html && ([ -z \"$CF_PAGES$PRERENDER_LOCAL\" ] || (playwright install chromium && tsx scripts/prerender.ts))",
     "preview": "vite preview",
-    "type-check": "tsc --noEmit",
+    "type-check": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsconfig.tsbuildinfo",
     "lint": "eslint --cache --cache-strategy content src scripts functions tests",
     "test": "vitest run",
     "test:watch": "vitest",
