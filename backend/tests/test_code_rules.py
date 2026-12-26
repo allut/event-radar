@@ -4,13 +4,17 @@ Each check scans source text, an AST or a config file, so it needs no database.
 """
 
 import ast
+import importlib
 import io
+import pkgutil
 import re
 import tokenize
 import tomllib
 from pathlib import Path
 
+from app import models
 from app.constants.claims import CLAIM_TOKEN_BYTE_LENGTH, CLAIM_TOKEN_PREFIX
+from app.db import Base
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 GITLEAKS_CONFIG = APP_DIR.parents[1] / ".gitleaks.toml"
@@ -67,6 +71,53 @@ def test_llm_calls_pass_a_prefetched_cache() -> None:
         and all(kw.arg != "prefetched_cache" for kw in node.keywords)
     ]
     assert hits == []
+
+
+def _columns_by_model() -> dict[str, set[str]]:
+    for module in pkgutil.iter_modules(models.__path__):
+        importlib.import_module(f"{models.__name__}.{module.name}")
+    return {
+        mapper.class_.__name__: {attr.key for attr in mapper.column_attrs}
+        for mapper in Base.registry.mappers
+    }
+
+
+def _written_model(values_call: ast.Call) -> str | None:
+    """`Event` in `update(Event).where(...).values(...)`, else None."""
+    node: ast.expr = values_call.func
+    while isinstance(node, ast.Attribute) and isinstance(node.value, ast.Call):
+        call = node.value
+        if _call_name(call) in {"insert", "pg_insert", "update"} and call.args:
+            model = call.args[0]
+            return model.id if isinstance(model, ast.Name) else None
+        node = call.func
+    return None
+
+
+def test_inserts_and_updates_name_real_columns() -> None:
+    """Each keyword of `insert(Model).values(...)` or `update(Model)...values(...)`
+    is a column of that model.
+
+    mypy can't see these names, and a test with a mocked session never compiles the
+    statement, so a write to a dropped column fails only in production. Rows passed
+    as a dict or a list aren't checked.
+    """
+    columns = _columns_by_model()
+    checked = 0
+    hits = []
+    for path in [*_app_modules(), *sorted((APP_DIR.parent / "scripts").glob("*.py"))]:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call) or _call_name(node) != "values":
+                continue
+            model = _written_model(node)
+            if model not in columns:
+                continue
+            for keyword in node.keywords:
+                checked += 1
+                if keyword.arg is not None and keyword.arg not in columns[model]:
+                    hits.append(f"{_rel(path)}:{keyword.lineno} {model}.{keyword.arg}")
+    assert hits == []
+    assert checked, "no insert or update was recognised"
 
 
 _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
