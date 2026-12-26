@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from bs4 import BeautifulSoup
 
-from app.ingestion.selectors import KUMU_HOST
+from app.ingestion.site_config import KUMU_HOST
 from app.ingestion.sources.kumu import kumu_price_bounds
 
 PriceFallbackExtractor = Callable[

@@ -65,7 +65,7 @@ from app.constants.ingestion import (
 )
 from app.constants.jobs import JOB_ID_REFETCH_EVENT_DETAILS
 from app.constants.reports import REPORT_AUTO_RESOLVE_NOTE
-from app.ingestion.selectors import (
+from app.ingestion.site_config import (
     ESTONIA_CONCERT_HALL_HOST,
     KUMU_HOST,
     PILETILEVI_HOST,

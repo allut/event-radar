@@ -16,7 +16,7 @@ from app.constants.ingestion import (
     LOCALIZED_TEXT_MAX_TITLE_CHARS,
 )
 from app.ingestion.pricing import parse_bounded_price
-from app.ingestion.selectors import (
+from app.ingestion.site_config import (
     JSONLD_ADDRESS_FIELDS,
     JSONLD_EVENT_TYPE,
     JSONLD_SCRIPT_TYPE,

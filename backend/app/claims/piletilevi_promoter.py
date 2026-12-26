@@ -37,7 +37,7 @@ from app.ingestion.html_utils import select_first
 from app.ingestion.http_client import host_matches_domain, http_get_stored_url
 from app.ingestion.jsonld import parse_jsonld_graph_items
 from app.ingestion.scrape_selectors import piletilevi_selectors
-from app.ingestion.selectors import (
+from app.ingestion.site_config import (
     JSONLD_EVENT_TYPE,
     PILETILEVI_HOST,
 )

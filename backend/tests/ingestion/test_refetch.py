@@ -32,7 +32,7 @@ from app.ingestion.refetch import (
     _is_suspect_locale_title,
     refetch_event_details,
 )
-from app.ingestion.selectors import KUMU_SITE_NAME_ET, KUMU_SITE_TITLE_SUFFIX
+from app.ingestion.site_config import KUMU_SITE_NAME_ET, KUMU_SITE_TITLE_SUFFIX
 from app.ingestion.sources.kumu import kumu_localized_text
 from app.email.resend import resend_http_client
 from app.models.events import Event, EventReport

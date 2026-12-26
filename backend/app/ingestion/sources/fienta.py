@@ -21,7 +21,7 @@ from app.constants.ingestion import (
     LOCALIZED_TEXT_FIENTA_LOCALES,
 )
 from app.ingestion.scrape_selectors import fienta_selectors
-from app.ingestion.selectors import (
+from app.ingestion.site_config import (
     FIENTA_CITY_FROM_ADDRESS_RE,
     FIENTA_POSTAL_CODE_RE,
 )

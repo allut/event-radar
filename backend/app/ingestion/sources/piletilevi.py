@@ -24,7 +24,7 @@ from app.ingestion.jsonld import (
 from app.ingestion.pricing import normalize_currency, to_float
 from app.ingestion.sanitize import sanitize_html
 from app.ingestion.scrape_selectors import piletilevi_selectors
-from app.ingestion.selectors import (
+from app.ingestion.site_config import (
     PILETILEVI_ALL_PATH,
     PILETILEVI_CODE_RE,
     PILETILEVI_DATE_FORMAT,

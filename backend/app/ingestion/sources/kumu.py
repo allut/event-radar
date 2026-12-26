@@ -13,7 +13,7 @@ from app.constants.ingestion import PRICE_HINT_MAX_CHARS
 from app.ingestion.pricing import eur_price_bounds_from_text, strip_fee_amounts
 from app.ingestion.sanitize import sanitize_html
 from app.ingestion.scrape_selectors import kumu_selectors
-from app.ingestion.selectors import (
+from app.ingestion.site_config import (
     KUMU_DATE_FORMAT,
     KUMU_MAX_PAGES,
     KUMU_SITE_NAME_ET,

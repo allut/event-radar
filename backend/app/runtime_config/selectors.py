@@ -1,6 +1,6 @@
 """Scrape selectors: the CSS selectors each adapter finds its fields with, one
 value per source. A site's hosts, paths and formats stay in
-app/ingestion/selectors.py."""
+app/ingestion/site_config.py."""
 
 from dataclasses import asdict, dataclass, field, fields
 from functools import partial

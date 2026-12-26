@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 
 from app.config import settings
 from app.constants.core import TALLINN_TZ
-from app.ingestion.selectors import (
+from app.ingestion.site_config import (
     ECH_SITE_TITLE_SUFFIX,
     ESTONIA_CONCERT_HALL_AJAX_ACTION,
     ESTONIA_CONCERT_HALL_AJAX_PATH,

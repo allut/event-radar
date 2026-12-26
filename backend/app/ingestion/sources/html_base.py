@@ -37,7 +37,7 @@ from app.ingestion.http_client import host_guard_hook, http_get, http_post
 from app.ingestion.jsonld import extract_jsonld_event_text
 from app.ingestion.locale_urls import fetch_locale_variants
 from app.ingestion.sanitize import sanitize_html
-from app.ingestion.selectors import WP_THUMBNAIL_HOSTS, WP_THUMBNAIL_SUFFIX_RE
+from app.ingestion.site_config import WP_THUMBNAIL_HOSTS, WP_THUMBNAIL_SUFFIX_RE
 
 log = logging.getLogger(__name__)
 

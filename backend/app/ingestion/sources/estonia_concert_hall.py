@@ -19,7 +19,7 @@ from app.ingestion.http_client import http_post
 from app.ingestion.pricing import to_float
 from app.ingestion.sanitize import sanitize_html
 from app.ingestion.scrape_selectors import estonia_concert_hall_selectors
-from app.ingestion.selectors import (
+from app.ingestion.site_config import (
     ECH_SITE_NAME_ET,
     ECH_SITE_TITLE_SUFFIX,
     ESTONIA_CONCERT_HALL_AJAX_ACTION,

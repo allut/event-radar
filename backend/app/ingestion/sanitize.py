@@ -28,7 +28,7 @@ from app.constants.security import (
     HTML_SELF_CLOSING_BR_RE,
     HTML_WHITESPACE_RUN_RE,
 )
-from app.ingestion.selectors import CFEMAIL_HREF_MARKER
+from app.ingestion.site_config import CFEMAIL_HREF_MARKER
 
 _MULTI_BR_RE = re.compile(
     HTML_MULTI_BR_TEMPLATE_RE % (HTML_SANITIZE_MAX_CONSECUTIVE_BR + 1)
