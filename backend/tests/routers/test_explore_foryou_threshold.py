@@ -2,17 +2,15 @@
 real Postgres."""
 
 from collections.abc import AsyncIterator
-from typing import Any
 
 import pytest_asyncio
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 
 from app._generated.shared_constants import RUNTIME_KEY_FORYOU_MIN_AFFINITY
 from app.auth.dependencies import get_optional_user
-from app.db import get_db
 from app.models.events import EventClassification
 from app.routers import browse
+from tests.conftest import router_client
 
 # Unique, so rows other tests leave behind never reach the results.
 TOKEN = "zqx699"
@@ -20,16 +18,8 @@ TOKEN = "zqx699"
 
 @pytest_asyncio.fixture
 async def client(db) -> AsyncIterator[AsyncClient]:
-    app = FastAPI()
-    app.include_router(browse.router)
-
-    async def _db() -> AsyncIterator[Any]:
-        yield db
-
-    app.dependency_overrides[get_db] = _db
-    app.dependency_overrides[get_optional_user] = lambda: None
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
+    async with router_client(
+        db, browse.router, overrides={get_optional_user: lambda: None}
     ) as c:
         yield c
 
