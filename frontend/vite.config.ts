@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { operatorDetailsPlugin } from './scripts/operatorDetails.ts';
 
 // 127.0.0.1, not localhost: uvicorn binds IPv4-only by default and the proxy
 // would otherwise hit the same ::1 resolution trap noted below for the dev
@@ -17,7 +18,7 @@ const BACKEND_TARGET = 'http://127.0.0.1:8000';
 export const PRERENDER_BACKEND_TARGET = process.env.PRERENDER_API_ORIGIN ?? 'https://event-radar-api-r7l6.onrender.com';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), operatorDetailsPlugin({ dev: BACKEND_TARGET, build: PRERENDER_BACKEND_TARGET })],
   server: {
     // Bind IPv4 loopback explicitly. Vite's default `localhost` resolves to ::1
     // first under Node's verbatim DNS order, so the listener can end up IPv6-only

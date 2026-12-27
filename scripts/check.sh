@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The quick checks: the ones CI's lint job runs plus the guard tests, on the areas
-# that changed. No database and no full test suite.
+# The quick checks: the ones CI's lint job runs (except its website build) plus the
+# guard tests, on the areas that changed. No database and no full test suite.
 # --staged also scans for secrets.
 # Usage: bash scripts/check.sh            # everything changed since HEAD
 #        bash scripts/check.sh --staged   # what the commit stages (.githooks/pre-commit)

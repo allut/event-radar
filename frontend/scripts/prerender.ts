@@ -39,7 +39,6 @@ import { EXPLORE_PARAM, SORT_DEFAULT } from '../src/constants/explore';
 import {
   APP_SHELL_FILENAME,
   CHAIN_STATE_PREFIX,
-  PRERENDER_CADENCE_GIT_BRANCH,
   PRERENDER_CHAIN_USER_AGENT,
   PRERENDER_CHAIN_GITHUB_REPO,
   PRERENDER_DIAGNOSTIC_EVENT_MAX_LENGTH,
@@ -100,6 +99,7 @@ import {
   type RoundMarker,
 } from '../src/lib/prerenderChain';
 import { PRERENDER_BACKEND_TARGET } from '../vite.config';
+import { isReleaseBuild } from './pagesBuild';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -1222,7 +1222,7 @@ export function logZeroProgressAbort(marker: RoundMarker): void {
  * committing a chain-state marker against a preview branch ref. Local/dev
  * runs (`CF_PAGES` not set) are unaffected. */
 export function isPreviewBuild(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.CF_PAGES === '1' && env.CF_PAGES_BRANCH !== PRERENDER_CADENCE_GIT_BRANCH;
+  return env.CF_PAGES === '1' && !isReleaseBuild(env);
 }
 
 /** Reads back this build's own commit message (issue #83; extended to

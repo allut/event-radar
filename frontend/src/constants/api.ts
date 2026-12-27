@@ -132,6 +132,7 @@ export const API = {
   explore: '/explore',
   publicShowcase: '/public/showcase',
   publicCounts: '/public/counts',
+  publicOperatorDetails: '/public/operator-details',
   emailUnsubscribe: '/email/unsubscribe',
   emailResubscribe: '/email/resubscribe',
   emailConsentOff: '/email/ads-off',

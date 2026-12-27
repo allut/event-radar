@@ -36,6 +36,12 @@ jobs:
         working-directory: frontend
       - run: npm run type-check
         working-directory: frontend
+      # Catches a broken Vite config or plugin before the release branch builds it.
+      # No backend here: the Operator details bake warns and carries on.
+      - run: npx vite build
+        working-directory: frontend
+        env:
+          PRERENDER_API_ORIGIN: http://127.0.0.1:9
 
   secrets:
     runs-on: ubuntu-24.04

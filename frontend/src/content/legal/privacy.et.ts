@@ -3,8 +3,8 @@ import type { LegalDoc } from './types';
 
 const doc: LegalDoc = {
   title: 'Privaatsuspoliitika',
-  lastUpdated: '2026-12-08',
-  lastUpdatedSlots: '2026-12-08',
+  lastUpdated: '2026-12-26',
+  lastUpdatedSlots: '2026-12-26',
   intro: [
     {
       kind: 'p',
@@ -20,7 +20,11 @@ const doc: LegalDoc = {
         {
           kind: 'p',
           content: [
-            'Vastutav töötleja on Aleksei Lutkov, kes haldab Event Radarit Eestis eraisikuna. Privaatsusküsimuste või oma õiguste kasutamiseks võta ühendust ',
+            'Vastutav töötleja on ',
+            { operator: 'name' },
+            ', ',
+            { operator: 'seat' },
+            '. Privaatsusküsimuste või oma õiguste kasutamiseks võta ühendust ',
             { text: CONTACT_EMAIL, href: CONTACT_MAILTO },
             '.',
           ],

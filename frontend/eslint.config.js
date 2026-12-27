@@ -39,6 +39,13 @@ const INTL_PER_CALL = {
     'An Intl constructor per call is slow in a list render; build it at module scope or use cachedDateTimeFormat() from utils/intlFormat.ts.',
 }
 
+const JS_EXTENSION_IN_CONSTANTS = {
+  selector:
+    ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/^\\.\\.?\\/(?!.*\\.js$)/]',
+  message:
+    'Import with a .js extension here; Pages Functions load the constants as unbundled ESM.',
+}
+
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'src/_generated'] },
   {
@@ -78,6 +85,11 @@ export default tseslint.config(
     // utils/intlFormat.ts holds the formatter caches, whose miss path builds the formatter.
     files: ['src/utils/intlFormat.ts'],
     rules: { 'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX] },
+  },
+  {
+    files: ['src/constants/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, INTL_PER_CALL, JS_EXTENSION_IN_CONSTANTS] },
   },
   {
     files: ['**/*.test.{ts,tsx}', 'src/test/**'],
