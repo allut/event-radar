@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { StatusCodes } from 'http-status-codes';
-import { ApiError, api, organizerApi } from './client';
+import { ApiError, adminApi, api, organizerApi } from './client';
 
 vi.mock('../lib/auth', () => ({
   clearSignedInHint: vi.fn(),
@@ -160,6 +160,27 @@ describe('api.patch', () => {
     await api.patch('/users/me', { locale: 'et' });
     const call = vi.mocked(fetch).mock.calls[0];
     expect((call[1] as RequestInit).method).toBe('PATCH');
+  });
+});
+
+describe('adminApi.put and adminApi.delete', () => {
+  it.each(['put', 'delete'] as const)('%s sends its method with a JSON body', async (method) => {
+    mockFetch(StatusCodes.OK, {});
+    await adminApi[method]('/admin/thing', { expected: null });
+    const [, init] = vi.mocked(fetch).mock.calls[0];
+    expect(init).toMatchObject({
+      method: method.toUpperCase(),
+      body: '{"expected":null}',
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  it('keeps the rest of a structured error detail', async () => {
+    mockFetch(StatusCodes.CONFLICT, { detail: { message: 'Changed', current: { value: 'x' } } }, false);
+    await expect(adminApi.put('/admin/thing', {})).rejects.toMatchObject({
+      message: 'Changed',
+      detail: { current: { value: 'x' } },
+    });
   });
 });
 

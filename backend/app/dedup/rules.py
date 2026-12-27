@@ -94,7 +94,7 @@ def is_candidate_pair(
     (exact time equality, not the ``TIME_WINDOW_HOURS`` window) because unlike a
     near-exact title match, "same venue + same instant" alone is a weak signal —
     plenty of venues legitimately sell several distinct products/sessions at the
-    same advertised time (see LLM_DEDUP_PROMPT_TEMPLATE, which instructs the LLM
+    same advertised time (see the dedup prompt, which instructs the LLM
     to reject those). It therefore requires *both* venue names to be present and
     fuzzy-compatible — unlike ``_venue_compatible``'s normal "unknown venue is
     compatible" rule, a missing venue on either side has zero corroborating

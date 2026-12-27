@@ -19,6 +19,7 @@ from app.constants.reports import (
     REPORT_STATUS_OPEN,
 )
 from app.db import AsyncSessionLocal
+from app.ingestion.source_switch import enabled_source_count
 from app.models.claims import Claim
 from app.models.events import Event, EventReport
 from app.models.ingestion import Source
@@ -83,13 +84,11 @@ async def admin_stats(request: Request) -> dict:
         ).one()
 
         sources_total = (await db.scalar(select(func.count(Source.id)))) or 0
-        sources_enabled = (
-            await db.scalar(
-                select(func.count(Source.id)).where(Source.enabled == true())
-            )
-        ) or 0
 
     return {
         "events": {"total": total, "canonical": canonical},
-        "sources": {"total": sources_total, "enabled": sources_enabled},
+        "sources": {
+            "total": sources_total,
+            "enabled": enabled_source_count(),
+        },
     }

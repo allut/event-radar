@@ -7,10 +7,7 @@ import pytest
 
 from app.constants.promotions import PROMOTION_RESTRICTIONS
 from app.llm.classifier import classify_event
-from app.llm.prompts import (
-    LLM_CLASSIFY_PROMPT_TEMPLATE,
-    LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE,
-)
+from app.llm.prompts import prompt_template
 
 _RAW = {"categories": [], "vibes": [], "why_go": [], "quality": None, "language": "en"}
 
@@ -62,9 +59,6 @@ async def test_missing_or_bad_answer_keeps_previous_value(mock_db, make_event):
 
 
 def test_prompts_name_every_restriction():
-    for template in (
-        LLM_CLASSIFY_PROMPT_TEMPLATE,
-        LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE,
-    ):
+    for task in ("classify", "promo_restriction"):
         for value in PROMOTION_RESTRICTIONS:
-            assert f'"{value}"' in template
+            assert f'"{value}"' in prompt_template(task)

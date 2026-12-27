@@ -34,6 +34,7 @@ _KNOWN_JOB_IDS = {
     "expire_stale_claims",
     "flush_promotion_counters",
     "sweep_promotions",
+    "reload_runtime_config",
 }
 
 

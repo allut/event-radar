@@ -28,6 +28,12 @@ def attr_str(tag: Tag, name: str) -> str:
     return value or ""
 
 
+def select_first(tag: Tag, selector: str) -> Tag | None:
+    """The first match, or None for an empty selector: a scrape selector an admin
+    left empty finds nothing."""
+    return tag.select_one(selector) if selector else None
+
+
 def og_title(soup: BeautifulSoup) -> str | None:
     """Return og:title content, or None if absent."""
     tag = soup.find("meta", property="og:title")
@@ -40,7 +46,7 @@ def og_title(soup: BeautifulSoup) -> str | None:
 
 def localized_description(soup: BeautifulSoup, selector: str) -> str | None:
     """Sanitized detail-page description, truncated to LOCALIZED_TEXT_MAX_DESC_CHARS."""
-    desc_tag = soup.select_one(selector)
+    desc_tag = select_first(soup, selector)
     if not desc_tag:
         return None
     html = sanitize_html(desc_tag.decode_contents())

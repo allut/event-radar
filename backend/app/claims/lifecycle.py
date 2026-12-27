@@ -74,6 +74,7 @@ from app.email.claim_resolution import (
     send_claim_granted_email,
     send_claim_self_cancelled_email,
 )
+from app.email.organizer_admin import send_claim_notice
 from app.email.resend import resend_http_client
 from app.ingestion.http_client import http_get_stored_url
 from app.models.claims import Claim
@@ -698,6 +699,15 @@ async def create_claim(
         raise ClaimError(
             HTTPStatus.CONFLICT, ERROR_CLAIM_TARGET_ALREADY_APPROVED
         ) from None
+    try:
+        await send_claim_notice(claim, event.title_orig, organizer)
+    except Exception:
+        log.error(
+            "Failed to send claim notice (claim_id=%s)",
+            claim.id,
+            exc_info=True,
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
+        )
     if auto_granted:
         try:
             await send_claim_granted_email(

@@ -5,12 +5,13 @@ import os
 # Must be set before any app module import so pydantic-settings can validate Settings.
 os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production-32chars")
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 import pytest_asyncio
 from sqlalchemy import event as sa_event
@@ -29,16 +30,20 @@ from app._generated.shared_constants import (
 )
 from app.constants.core import TALLINN_TZ
 from app.constants.events import TALLINN_CENTER_LAT, TALLINN_CENTER_LNG
-from app.constants.ops import PG_SQLSTATE_DEADLOCK_DETECTED
+from app.constants.ops import (
+    DEV_DB_NAME,
+    PG_SQLSTATE_DEADLOCK_DETECTED,
+    SQLALCHEMY_ENGINE_LOGGER_NAME,
+)
 from app.constants.promotions import PROMOTION_STATUS_PAID
+from app.constants.runtime_config import RUNTIME_KIND_TUNABLE
 from app.models.ingestion import Source
 from app.models.claims import Claim, Publisher
 from app.models.events import Event, EventSource
 from app.models.organizers import Organizer, Venue
 from app.models.promotions import Promotion
-
-
-DEV_DB_NAME = "eventradar"
+from app.runtime_config.entry import RuntimeValue
+from app.runtime_config.registry import RUNTIME_VALUES
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -52,6 +57,63 @@ def pytest_configure(config: pytest.Config) -> None:
             "Run bash backend/scripts/scratch-test.sh [pytest args] instead.",
             returncode=2,
         )
+
+
+@pytest.fixture(autouse=True)
+def _quiet_sql_log() -> None:
+    """In development the app logs every SQL statement, which would bury a failing
+    test's own output. Set before each test: importing app.main turns it back on."""
+    logging.getLogger(SQLALCHEMY_ENGINE_LOGGER_NAME).setLevel(logging.WARNING)
+
+
+@pytest.fixture(autouse=True)
+def _clear_runtime_config() -> Iterator[None]:
+    """The runtime config cache is module-level, so one test's override would
+    reach the next."""
+    from app.runtime_config import store
+
+    store._applied.clear()
+    store._logged.clear()
+    yield
+    store._applied.clear()
+    store._logged.clear()
+
+
+@pytest.fixture
+def override_runtime_value() -> Callable[[str, Any], None]:
+    """Factory: make `runtime_value(key)` return `value` (in JSON form) for this
+    test. Raises the registry validator's ValueError on a value a save would reject."""
+    from app.runtime_config import store
+
+    def _override(key: str, value: Any) -> None:
+        store._applied[key] = RUNTIME_VALUES[key].checked(value)
+
+    return _override
+
+
+LIMIT_KEY = "testing.limit"
+
+
+def _check_limit(value: Any) -> None:
+    if not isinstance(value, int) or value < 1:
+        raise ValueError("must be a whole number above 0")
+
+
+@pytest.fixture
+def limit_value(monkeypatch) -> RuntimeValue:
+    """Registers the tunable `testing.limit`: an int above 0, repo default 5."""
+    entry = RuntimeValue(
+        key=LIMIT_KEY,
+        area="testing",
+        label="Limit",
+        kind=RUNTIME_KIND_TUNABLE,
+        type="number",
+        validate=_check_limit,
+        parse=int,
+        default=5,
+    )
+    monkeypatch.setitem(RUNTIME_VALUES, LIMIT_KEY, entry)
+    return entry
 
 
 @pytest.fixture
@@ -157,6 +219,19 @@ def patch_client(monkeypatch):
         return post
 
     return _factory
+
+
+@pytest.fixture
+def admin_notice_post(patch_client, monkeypatch):
+    """The mock Resend `.post` with sending configured and admin notices going to
+    owner@radar.example."""
+    from app.config import settings
+    from app.email import resend
+
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "re_key")
+    monkeypatch.setattr(settings, "CONTACT_TO_ADDRESS", "owner@radar.example")
+    monkeypatch.setattr(settings, "FRONTEND_URL", "https://radar.example")
+    return patch_client(resend, MagicMock(status_code=httpx.codes.OK, text="ok"))
 
 
 @pytest.fixture

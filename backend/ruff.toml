@@ -1,7 +1,9 @@
 line-length = 88
 # One line per finding; `--fix` or `--output-format full` shows the fix diffs.
 output-format = "concise"
-extend-exclude = ["app/_generated"]
+# scripts/_* is gitignored too, but ruff now and then misses that rule when it is
+# given two paths.
+extend-exclude = ["app/_generated", "scripts/_*"]
 preview = true
 
 [lint]

@@ -1,0 +1,2 @@
+# For runs from the repo root. Without it, ruff checks scripts/ against its defaults.
+extend = "backend/ruff.toml"

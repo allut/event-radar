@@ -141,7 +141,7 @@ ERROR_CSRF_ORIGIN_MISMATCH = "Origin header does not match a trusted origin."
 # stays False regardless (see main.py's CORSMiddleware call site) — the session
 # cookie only ever travels same-origin through the `/api` proxy, never
 # via a credentialed cross-origin request.
-CORS_ALLOWED_METHODS: list[str] = ["GET", "POST", "PATCH", "DELETE"]
+CORS_ALLOWED_METHODS: list[str] = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 CORS_ALLOWED_HEADERS: list[str] = ["Authorization", "Content-Type"]
 
 # Single source for the dev-only origins in both config.CORS_ORIGINS' literal
@@ -154,9 +154,7 @@ DEV_CORS_ORIGINS_DEFAULT: frozenset[str] = frozenset({
 })
 
 # CSRF — methods CsrfOriginCheckMiddleware (app/middleware.py) enforces the Origin
-# check against. Deliberately includes PUT even though the API never routes
-# it today (CORS_ALLOWED_METHODS above omits it) — this is a defense-in-depth
-# check ahead of #24's cookie migration, not a mirror of what's currently wired up.
+# check against.
 CSRF_UNSAFE_METHODS: frozenset[str] = frozenset({"POST", "PATCH", "DELETE", "PUT"})
 
 # Security response headers — applied to every response by SecurityHeadersMiddleware

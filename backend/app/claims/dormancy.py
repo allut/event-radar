@@ -100,9 +100,9 @@ async def load_claims_for_events(
     venue name — never the event's primary key. This is what makes claims
     durable across re-ingestion: a brand-new occurrence row re-matches its
     claim by key exactly like the original row did, with no reference back
-    to any specific prior Event id. Organizer retirement/revival and source
-    disablement need no special-casing here — they change ``Publisher.status``
-    /``Source.enabled``, neither of which this lookup joins against.
+    to any specific prior Event id. Organizer retirement/revival and switching
+    a source off need no special-casing here — they change ``Publisher.status``
+    and a runtime value, neither of which this lookup reads.
 
     Venue name for the series-key fallback is resolved the same way
     ``resolve_claim_target()`` resolved it at claim-creation time

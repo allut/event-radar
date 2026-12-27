@@ -43,10 +43,7 @@ from app.email.resend import resend_http_client
 from app.events.queries import event_not_ended_filter
 from app.events.venue import resolve_venue_name
 from app.ingestion.sanitize import html_to_text
-from app.llm.prompts import (
-    LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE,
-    escape_prompt_delimiters,
-)
+from app.llm.prompts import escape_prompt_delimiters, prompt_template
 from app.llm.router import llm_http_client, llm_json_or_none, prefetch_llm_cache
 from app.models.events import Event
 from app.models.promotions import Promotion
@@ -178,7 +175,7 @@ async def notify_newly_restricted(
 
 def _assess_prompt(event: Event) -> str:
     desc = (html_to_text(event.description_orig) or "").strip()[:LLM_MAX_PROMPT_CHARS]
-    return LLM_PROMOTION_RESTRICTION_PROMPT_TEMPLATE.format(
+    return prompt_template(LLM_TASK_PROMOTION_RESTRICTION).format(
         title=escape_prompt_delimiters(event.title_orig),
         venue=escape_prompt_delimiters(
             resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK
@@ -193,15 +190,15 @@ async def assess_events(db: AsyncSession, events: Sequence[Event]) -> int:
     edits and the backfill. Returns how many events were assessed. Caller commits."""
     if not events:
         return 0
-    prompts = {event.id: _assess_prompt(event) for event in events}
-    prefetched_cache = await prefetch_llm_cache(db, prompts.values())
+    prefetched_cache = await prefetch_llm_cache(db, map(_assess_prompt, events))
     semaphore = asyncio.Semaphore(LLM_BATCH_FANOUT_CONCURRENCY)
 
     async def _one(event: Event) -> str | None:
         async with semaphore:
             response = await llm_json_or_none(
                 LLM_TASK_PROMOTION_RESTRICTION,
-                prompts[event.id],
+                # Built here, so an admin's change applies from the next event.
+                _assess_prompt(event),
                 db,
                 event_id=event.id,
                 context=f"restriction assess failed for event_id={event.id}",

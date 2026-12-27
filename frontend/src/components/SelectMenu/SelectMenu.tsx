@@ -3,9 +3,11 @@ import { cx } from '../../utils/style';
 import { useDropdown } from '../../hooks/useDropdown';
 import type { ChipOption } from '../Chip';
 import menuStyles from '../shared/Menu.module.css';
+import srStyles from '../shared/Visually.module.css';
 import styles from './SelectMenu.module.css';
 
 interface SelectMenuProps {
+  /** Visible label. Empty shows the value alone; `ariaLabel` then names the trigger. */
   label: string;
   value: string;
   options: ChipOption[];
@@ -60,7 +62,7 @@ const SelectMenu = memo(function SelectMenu({
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className={styles.label}>{label}</span>{' '}
+        <span className={label ? styles.label : srStyles.srOnly}>{label || ariaLabel}</span>{' '}
         <span className={styles.value}>{current?.label ?? value}</span>
         <span className={styles.chev} aria-hidden>▾</span>
       </button>

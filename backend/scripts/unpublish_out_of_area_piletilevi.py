@@ -85,8 +85,10 @@ async def main(keep: set[int], confirm: bool, expect: str | None) -> int:
         unpublish_out_of_area,
     )
     from app.promotions.windows import now_tallinn
+    from app.runtime_config.store import load_runtime_config
 
     print(f"DB: {mask_db_url(settings.DATABASE_URL)}")
+    await load_runtime_config()
     try:
         async with AsyncSessionLocal() as db:
             found = await find_out_of_area_piletilevi(db, now_tallinn())

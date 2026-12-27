@@ -24,7 +24,7 @@ from app._generated.shared_constants import (
     CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
 )
 from app.constants.claims import (
-    CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+    CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
     CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
 )
 from app.constants.ingestion import SINGLE_INSTITUTION_SOURCES
@@ -49,7 +49,7 @@ def _outcome_for(verified: bool) -> str:
     return (
         CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT
         if verified
-        else CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW
+        else CLAIM_VERIFICATION_OUTCOME_UNPROVEN
     )
 
 
@@ -103,7 +103,7 @@ async def verify_piletilevi_claim(
     if contact is None:
         return VerificationResult(
             CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
-            CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+            CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
         )
     if contact.domain is not None:
         verified = await verify_dns_txt_token(client, contact.domain, token)
@@ -129,5 +129,5 @@ def series_claim_result() -> VerificationResult:
     used to provide one)."""
     return VerificationResult(
         CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
-        CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+        CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
     )

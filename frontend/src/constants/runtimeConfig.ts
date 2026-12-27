@@ -1,0 +1,203 @@
+// Runtime config page (/admin/runtime-config). English literals: the admin console has no i18n.
+// .js extensions required: Cloudflare Pages Functions import constants as unbundled ESM.
+
+import {
+  OPERATOR_VAT_NUMBER_PATTERN,
+  RUNTIME_KEY_OPERATOR_NAME,
+  RUNTIME_KEY_OPERATOR_REGISTRY_CODE,
+  RUNTIME_KEY_OPERATOR_SEAT,
+  RUNTIME_KEY_OPERATOR_VAT_NUMBER,
+  RUNTIME_STATE_INVALID,
+  RUNTIME_STATE_NOT_SUPPLIED,
+  RUNTIME_STATE_OVERRIDE,
+  RUNTIME_STATE_REPO_DEFAULT,
+  RUNTIME_STATE_STALE,
+  RUNTIME_STATE_SUPPLIED,
+} from '../_generated/sharedConstants.js';
+import { PROMOTION_REGISTRY_CODE_RE } from './promotions.js';
+
+// The API lists orphaned overrides apart from the values, so it sends no state for them.
+export const RUNTIME_STATE_ORPHANED = 'orphaned';
+
+export type RuntimeState =
+  | typeof RUNTIME_STATE_REPO_DEFAULT
+  | typeof RUNTIME_STATE_OVERRIDE
+  | typeof RUNTIME_STATE_STALE
+  | typeof RUNTIME_STATE_INVALID
+  | typeof RUNTIME_STATE_NOT_SUPPLIED
+  | typeof RUNTIME_STATE_SUPPLIED
+  | typeof RUNTIME_STATE_ORPHANED;
+
+export const RUNTIME_STATE_STAMPS: Record<RuntimeState, string> = {
+  [RUNTIME_STATE_REPO_DEFAULT]: 'Repo default',
+  [RUNTIME_STATE_OVERRIDE]: 'Override',
+  [RUNTIME_STATE_STALE]: 'Stale override',
+  [RUNTIME_STATE_INVALID]: 'Invalid override',
+  [RUNTIME_STATE_NOT_SUPPLIED]: 'Not supplied',
+  [RUNTIME_STATE_SUPPLIED]: 'Supplied',
+  [RUNTIME_STATE_ORPHANED]: 'Orphaned',
+};
+
+// Header tally, in order. A state with no values is left out, except the last.
+export const RUNTIME_TALLY: readonly { state: RuntimeState; label: string }[] = [
+  { state: RUNTIME_STATE_OVERRIDE, label: 'overrides' },
+  { state: RUNTIME_STATE_SUPPLIED, label: 'supplied' },
+  { state: RUNTIME_STATE_STALE, label: 'stale' },
+  { state: RUNTIME_STATE_INVALID, label: 'invalid' },
+  { state: RUNTIME_STATE_ORPHANED, label: 'orphaned' },
+  { state: RUNTIME_STATE_NOT_SUPPLIED, label: 'not supplied' },
+  { state: RUNTIME_STATE_REPO_DEFAULT, label: 'at repo default' },
+];
+
+// One table per area. An area missing here falls back to its id, with no note.
+// `saved` and `removed` end the toast by saying when a change applies.
+export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: string; saved: string; removed: string }>> = {
+  operator: {
+    label: 'Operator details',
+    note: 'Who runs Event Radar. Private: never in the repo, so each field stays empty until an admin supplies it.',
+    saved: 'Emails and invoices use the new value now; the website after the next production build.',
+    removed: 'Emails and invoices stop using it now; the website after the next production build.',
+  },
+  sources: {
+    label: 'Sources',
+    note: 'A source that is off is neither ingested nor refetched; its published events stay live until they age out. Retired sources aren’t listed.',
+    saved: 'A running job follows it from its next source or event.',
+    removed: 'A running job follows it from its next source or event.',
+  },
+  prompts: {
+    label: 'LLM prompts',
+    note: 'What each task asks the LLM. Keep every {placeholder}, directly inside its <tag> where it has one, and write {{ and }} for braces the LLM should see. A changed prompt can’t reuse the answers to the old one.',
+    saved: 'A running job uses it from its next item.',
+    removed: 'A running job uses the repo default from its next item.',
+  },
+  selectors: {
+    label: 'Scrape selectors',
+    note: 'The CSS selectors that find each field on a source’s pages. When a site changes its markup, fix them here.',
+    saved: 'A running scrape uses it from its next page.',
+    removed: 'A running scrape uses the repo default from its next page.',
+  },
+};
+
+// What an open row says about its field. `format` is checked while typing, so a
+// typo doesn't cost an authenticator code; the server checks every value again.
+export const RUNTIME_FIELDS: Readonly<Record<string, {
+  hint?: string;
+  shownOn: string;
+  format?: { re: RegExp; message: string };
+}>> = {
+  [RUNTIME_KEY_OPERATOR_NAME]: {
+    hint: 'The full registered name, legal form included, such as “Näide OÜ”.',
+    shownOn: 'Privacy notice, Organizer terms, site footer, notice emails and invoices',
+  },
+  [RUNTIME_KEY_OPERATOR_REGISTRY_CODE]: {
+    shownOn: 'Organizer terms, site footer, notice emails and invoices',
+    format: { re: PROMOTION_REGISTRY_CODE_RE, message: 'Must be 8 digits.' },
+  },
+  [RUNTIME_KEY_OPERATOR_SEAT]: {
+    hint: 'The registered address.',
+    shownOn: 'Privacy notice, Organizer terms, site footer, notice emails and invoices',
+  },
+  [RUNTIME_KEY_OPERATOR_VAT_NUMBER]: {
+    shownOn: 'Organizer terms, site footer, notice emails and invoices',
+    format: { re: new RegExp(`^(?:${OPERATOR_VAT_NUMBER_PATTERN})$`), message: 'Must be EE followed by 9 digits.' },
+  },
+};
+
+// Longer than the shared toast delay: the message says when the change applies.
+export const RUNTIME_TOAST_CLEAR_DELAY_MS = 8000;
+
+// A line diff folds a run of more unchanged lines than this.
+export const RUNTIME_DIFF_LONGEST_RUN = 4;
+export const RUNTIME_DIFF_MARKS = { same: '  ', fold: '  ', removed: '− ', added: '+ ' } as const;
+
+const lineCount = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+
+export const RUNTIME_CONFIG_COPY = {
+  eyebrow: 'Admin / Ops',
+  title: 'Runtime config',
+  lede: 'Every value Event Radar lets an admin change without a deploy, one table per area. Open a row to edit it.',
+  tally: 'Values by state',
+  loadFailed: 'Couldn’t load runtime config.',
+  notSupplied: '— not supplied —',
+  on: 'On',
+  off: 'Off',
+  nameColumn: 'Value',
+  stateColumn: 'State',
+  appliesColumn: 'Applies now',
+  storedColumn: 'Stored override',
+  actionColumn: 'Action',
+  edit: 'Edit',
+  details: 'Details',
+  close: 'Close',
+  save: 'Save',
+  discard: 'Discard changes',
+  clear: 'Clear',
+  reset: 'Reset to default',
+  repoDefault: 'Repo default',
+  selectorCount: (n: number) => `${n} ${n === 1 ? 'selector' : 'selectors'}`,
+  selectorLine: (label: string, selector: string) => `${label}: ${selector || '(none)'}`,
+  textPreview: (firstLine: string) => `${firstLine}…`,
+  linesChanged: (added: number, removed: number) =>
+    [added && `${lineCount(added)} added`, removed && `${added ? removed : lineCount(removed)} removed`]
+      .filter(Boolean).join(', '),
+  diffFold: (n: number) => `⋯ ${lineCount(n)} unchanged`,
+  draftDiff: 'Changes from the repo default',
+  sameAsDefault: 'Same as the repo default.',
+  staleDiff: 'What the new default changed',
+  conflictDiff: 'Stored now against yours',
+  conflictDiffKey: 'Lines marked − are stored now, + are yours.',
+  optional: 'optional',
+  backToDefault: 'Use it',
+  backToDefaultLabel: (label: string) => `Use the repo default for ${label}`,
+  delete: 'Delete',
+  deleted: (key: string) => `Deleted the orphaned override ${key}.`,
+  notSuppliedLine: 'Not supplied. Legal pages show a placeholder, and everything else that needs it is withheld.',
+  suppliedLine: (when: string) => `Supplied ${when}.`,
+  invalidPrivateLine: 'The stored value fails its checks, so it counts as not supplied.',
+  invalidTunableLine: 'The stored value fails its checks, so the repo default applies.',
+  defaultLine: 'No admin has changed it.',
+  switchDefaultLine: (state: string) => `${state} by default. No admin has changed it.`,
+  overrideLine: (when: string) => `Changed by an admin ${when}. Applies instead of the repo default.`,
+  switchOverrideLine: (state: string, when: string, byDefault: string) =>
+    `Switched ${state} by an admin ${when}. Repo default: ${byDefault}.`,
+  staleLine: (when: string) =>
+    `The repo default changed in a deploy after this override was written ${when}. The override still applies.`,
+  staleThen: 'Default when it was written',
+  staleNow: 'Repo default now',
+  staleOverride: 'Override (applies)',
+  keepMine: 'Keep mine',
+  useNewDefault: 'Use the new default',
+  startAgain: 'Start again from the new default',
+  shownOn: (places: string) => `Shown on: ${places}.`,
+  history: 'History',
+  historyEmpty: 'No changes yet.',
+  historyFailed: 'Couldn’t load the history.',
+  historyWhen: 'When',
+  historyChange: 'Change',
+  historySetTo: 'Set to',
+  historySaved: 'Saved',
+  historyCleared: 'Cleared',
+  historyReset: 'Reset',
+  historyCurrent: 'Current',
+  restore: 'Restore',
+  restoreLabel: (value: string, when: string) => `Restore ${value} from ${when}`,
+  stepUpTitle: 'Confirm with your authenticator',
+  stepUpLead: {
+    save: (label: string) => `Enter the current code from your authenticator app to save “${label}”.`,
+    clear: (label: string) => `Enter the current code from your authenticator app to clear “${label}”.`,
+    restore: (label: string) => `Enter the current code from your authenticator app to restore “${label}”.`,
+  },
+  stepUpCode: 'Authenticator code',
+  stepUpConfirm: 'Confirm',
+  cancel: 'Cancel',
+  toast: { save: 'Saved', restore: 'Restored', clear: 'Cleared', reset: 'Reset to default', on: 'Switched on', off: 'Switched off' },
+  conflictTitle: (label: string) => `${label} changed while you were editing`,
+  conflictLead: 'Someone else saved it first, so your change wasn’t saved.',
+  conflictTheirs: 'Stored now',
+  conflictMine: 'Yours',
+  keepTheirs: 'Keep theirs, drop mine',
+  keepEditing: 'Keep editing',
+  saveMine: 'Save mine over theirs',
+  orphanedHeading: 'Orphaned overrides',
+  orphanedNote: 'Stored for values Event Radar no longer defines. Ignored, and kept until an admin deletes them.',
+} as const;

@@ -46,7 +46,7 @@ from app.constants.llm import (
     LLM_TASK_DEDUP,
 )
 from app.events.venue import resolve_venue_name
-from app.llm.prompts import LLM_DEDUP_PROMPT_TEMPLATE, escape_prompt_delimiters
+from app.llm.prompts import escape_prompt_delimiters, prompt_template
 from app.claims.dormancy import (
     apply_claim_dormancy,
     load_claims_for_events,
@@ -119,7 +119,7 @@ def _build_prompt(
     cache = fragment_cache if fragment_cache is not None else {}
     title_a, date_a, venue_a = _event_fragment(a, cache)
     title_b, date_b, venue_b = _event_fragment(b, cache)
-    return LLM_DEDUP_PROMPT_TEMPLATE.format(
+    return prompt_template(LLM_TASK_DEDUP).format(
         title_a=title_a,
         date_a=date_a,
         venue_a=venue_a,
@@ -137,9 +137,9 @@ def _dedup_pair_hash(
     Must derive the *identical* hash ``llm_json`` stores in
     ``llm_calls.content_hash`` for this pair, so the bulk prefetch can find
     cached decisions without re-importing a private helper. Couples to
-    ``_build_prompt`` / ``LLM_DEDUP_PROMPT_TEMPLATE``: changing either
-    invalidates the entire dedup LLM cache (expected one-time re-warm, not a
-    bug).
+    ``_build_prompt`` / the dedup prompt template: changing either, an
+    admin's override included, invalidates the entire dedup LLM cache
+    (expected one-time re-warm, not a bug).
     """
     return content_hash(_build_prompt(a, b, fragment_cache))
 

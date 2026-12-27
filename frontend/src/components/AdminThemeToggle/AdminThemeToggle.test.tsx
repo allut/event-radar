@@ -11,12 +11,12 @@ describe('AdminThemeToggle', () => {
 
   it('shows the device-resolved theme (Light) on the trigger by default', () => {
     render(<AdminThemeToggle />);
-    expect(screen.getByRole('button', { name: 'Light' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Theme Light' })).toBeInTheDocument();
   });
 
   it('opens a popover listing exactly two options on trigger click — no System entry', async () => {
     render(<AdminThemeToggle />);
-    await userEvent.click(screen.getByRole('button', { name: 'Light' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Theme Light' }));
     const group = screen.getByRole('group', { name: 'Theme' });
     for (const label of ['Light', 'Dark']) {
       expect(within(group).getByRole('button', { name: label })).toBeInTheDocument();
@@ -28,7 +28,7 @@ describe('AdminThemeToggle', () => {
     localStorage.setItem('theme_override', 'dark');
     localStorage.setItem('theme_override_device', 'light');
     render(<AdminThemeToggle />);
-    await userEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Theme Dark' }));
     const group = screen.getByRole('group', { name: 'Theme' });
     expect(within(group).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(group).getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'false');
@@ -36,23 +36,23 @@ describe('AdminThemeToggle', () => {
 
   it('writes the selected option as a browser-local override and applies it immediately', async () => {
     render(<AdminThemeToggle />);
-    await userEvent.click(screen.getByRole('button', { name: 'Light' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Theme Light' }));
     const group = screen.getByRole('group', { name: 'Theme' });
     await userEvent.click(within(group).getByRole('button', { name: 'Dark' }));
 
     expect(getResolvedTheme()).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Theme Dark' })).toBeInTheDocument();
   });
 
   it('persists across a remount, mirroring a reload/new session', async () => {
     const { unmount } = render(<AdminThemeToggle />);
-    await userEvent.click(screen.getByRole('button', { name: 'Light' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Theme Light' }));
     const group = screen.getByRole('group', { name: 'Theme' });
     await userEvent.click(within(group).getByRole('button', { name: 'Dark' }));
     unmount();
 
     render(<AdminThemeToggle />);
-    expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Theme Dark' })).toBeInTheDocument();
   });
 });

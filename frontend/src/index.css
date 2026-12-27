@@ -339,6 +339,8 @@
   --checkbox-mark-size: 14px;   /* its check glyph */
   --textarea-height-sm: 100px;  /* EventSubmit description */
   --textarea-height-md: 120px;  /* Contact message */
+  --textarea-height-lg: 360px;  /* Runtime config prompt editor */
+  --diff-max-height: 360px;     /* Runtime config line diff, then it scrolls */
 
   /* Flex-basis geometry (form-field wrap points) */
   --flex-basis-sm: 200px;  /* EventSubmit */

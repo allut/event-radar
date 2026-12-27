@@ -1,0 +1,34 @@
+/* A line diff of long text (#685): + added, − removed. */
+
+.diff {
+  max-height: var(--diff-max-height);
+  overflow: auto;
+  padding: var(--space-3);
+  background: var(--bg-raised);
+  border: var(--border-w-hair) solid var(--border-subtle);
+}
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: var(--leading-relaxed);
+  color: var(--text-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.same,
+.fold { color: var(--text-muted); }
+
+.added {
+  background: var(--success-faint);
+  color: var(--success);
+}
+
+.removed {
+  background: var(--danger-faint);
+  color: var(--danger);
+}

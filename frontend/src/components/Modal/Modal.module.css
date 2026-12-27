@@ -18,6 +18,8 @@
   padding: var(--space-5);
 }
 
+.panel.wide { max-width: var(--page-max-narrow); }
+
 .panel:focus {
   outline: none;
 }

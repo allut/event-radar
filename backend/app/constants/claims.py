@@ -79,10 +79,12 @@ CLAIM_AUTOMATED_VERIFICATION_MECHANISMS = frozenset({
 })
 
 CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT = "auto_grant"
-CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW = "admin_review"
+# Not auto-granted. The claim's mechanism says who acts next: the organizer for
+# CLAIM_AUTOMATED_VERIFICATION_MECHANISMS, the admin for the rest.
+CLAIM_VERIFICATION_OUTCOME_UNPROVEN = "unproven"
 VALID_CLAIM_VERIFICATION_OUTCOMES = frozenset({
     CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
-    CLAIM_VERIFICATION_OUTCOME_ADMIN_REVIEW,
+    CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
 })
 # CLAIM_EXPIRY_DAYS (inactivity window before an unverified automated-mechanism
 # claim expires, #413, resets on every POST /organizer/claims/{id}/recheck)

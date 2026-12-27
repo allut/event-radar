@@ -65,6 +65,15 @@ PROMOTION_ADMIN_ACTIONS = frozenset({
     ADMIN_ACTION_PROMOTION_SYSTEM_PAID,
     ADMIN_ACTION_PROMOTION_SYSTEM_LATE_REFUND,
 })
+# Runtime config writes; the target is the value's key.
+ADMIN_ACTION_RUNTIME_VALUE_SET = "runtime_value.set"
+ADMIN_ACTION_RUNTIME_VALUE_RESET = "runtime_value.reset"
+ADMIN_ACTION_RUNTIME_VALUE_DELETE = "runtime_value.delete"  # an orphaned override
+RUNTIME_VALUE_ADMIN_ACTIONS = frozenset({
+    ADMIN_ACTION_RUNTIME_VALUE_SET,
+    ADMIN_ACTION_RUNTIME_VALUE_RESET,
+    ADMIN_ACTION_RUNTIME_VALUE_DELETE,
+})
 # `action` field values for the /admin/pipeline job triggers (issue #159).
 ADMIN_ACTION_INGEST = "ingest"
 ADMIN_ACTION_INGEST_SOURCE = "ingest_source"

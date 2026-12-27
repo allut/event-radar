@@ -25,3 +25,7 @@
   border: var(--border-w-hair) solid var(--danger-border);
   color: var(--danger);
 }
+
+/* Modifier: the status tint over a solid ground. */
+.toastSuccess.opaque { background: linear-gradient(var(--success-faint), var(--success-faint)), var(--bg); }
+.toastError.opaque { background: linear-gradient(var(--danger-faint), var(--danger-faint)), var(--bg); }
