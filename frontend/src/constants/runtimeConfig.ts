@@ -121,7 +121,7 @@ export const RUNTIME_FIELDS: Readonly<Record<string, {
     format: { re: new RegExp(`^(?:${OPERATOR_VAT_NUMBER_PATTERN})$`), message: 'Must be EE followed by 9 digits.' },
   },
   [RUNTIME_KEY_SCORE_WEIGHTS]: {
-    hint: 'Recency and Feedback must be equal. Signed-out readers have no feedback, so its weight is shared out among Recency, Quality and Locality.',
+    hint: 'Every weight must be more than 0, and Recency and Feedback must be equal. Signed-out readers have no feedback, so its weight is shared out among Recency, Quality and Locality.',
     applies: 'Applies from the next Daily 5 build, and in Explore within a minute.',
   },
   [RUNTIME_KEY_RECENCY_DECAY_DAYS]: {

@@ -740,8 +740,7 @@ async def test_the_ranking_area_lists_its_values_and_their_defaults(console):
             "quality": 0.04,
             "locality": 0.03,
         },
-        # The lightest signal may count for nothing.
-        {"affinity": 0.5, "locality": 0},
+        {"affinity": 0.49, "locality": 0.01},
     ],
 )
 async def test_weights_that_keep_the_disclosed_order_save_and_apply(console, change):
@@ -778,6 +777,8 @@ _ORDER = (
         ({"recency": 0.21, "feedback": 0.19}, _ORDER),
         ({"affinity": 0.15, "recency": 0.35, "feedback": 0.35}, _ORDER),
         ({"quality": 0.05, "locality": 0.10}, _ORDER),
+        # The page says every signal counts for something.
+        ({"affinity": 0.5, "locality": 0}, "Locality must be more than 0"),
         # A tie is not an order.
         ({"quality": 0.075, "locality": 0.075}, _ORDER),
         ({"novelty": 0}, "must hold exactly the settings of its form"),

@@ -115,6 +115,10 @@ def _check_weights(value: Any) -> None:
         raise ValueError(f"{_WEIGHT_LABELS['feedback']} must be less than 1")
     if not isclose(sum(value.values()), 1, abs_tol=RANKING_WEIGHT_SUM_TOLERANCE):
         raise ValueError("must add up to 1")
+    # The /ranking page says that each signal counts for something.
+    for name, label in _WEIGHT_LABELS.items():
+        if value[name] == 0:
+            raise ValueError(f"{label} must be more than 0")
     if not _keeps_disclosed_order(value):
         raise ValueError(
             f"must keep the order the public ranking page gives: {_disclosed_order()}"
