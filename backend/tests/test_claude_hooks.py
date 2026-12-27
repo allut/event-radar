@@ -6,13 +6,18 @@ from pathlib import Path
 
 import pytest
 
-HOOKS = Path(__file__).resolve().parents[2] / ".claude" / "hooks"
+REPO = Path(__file__).resolve().parents[2]
+HOOKS = REPO / ".claude" / "hooks"
 
 
 def _denied(hook: str, command: str) -> bool:
     result = subprocess.run(
         ["bash", str(HOOKS / hook)],
-        input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
+        input=json.dumps({
+            "tool_name": "Bash",
+            "tool_input": {"command": command},
+            "cwd": str(REPO),
+        }),
         capture_output=True,
         text=True,
         check=True,
@@ -53,3 +58,30 @@ def test_gh_issue_comments_without_json_is_denied(command: str) -> None:
 )
 def test_other_gh_commands_pass(command: str) -> None:
     assert not _denied("gh-issue-view-json.sh", command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "grep -r needle",
+        "grep -rn needle backend",
+        "grep -n needle README.md backend/tests -r",
+        "git status; grep -R needle frontend/src | head",
+        "grep -r needle backend/*.py",
+    ],
+)
+def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
+    assert _denied("grep-recursive-git-grep.sh", command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "grep -n needle README.md",
+        "grep -n needle -r README.md scripts/check.sh",
+        "grep -rn needle /tmp",
+        "git grep -n needle -- backend",
+    ],
+)
+def test_other_greps_pass(command: str) -> None:
+    assert not _denied("grep-recursive-git-grep.sh", command)
