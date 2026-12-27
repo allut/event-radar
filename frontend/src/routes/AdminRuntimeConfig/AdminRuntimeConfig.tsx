@@ -8,6 +8,7 @@ import { UI_STATE } from '../../constants/core';
 import {
   RUNTIME_AREAS,
   RUNTIME_CONFIG_COPY,
+  RUNTIME_FIELDS,
   RUNTIME_STATE_ORPHANED,
   RUNTIME_STATE_STAMPS,
   RUNTIME_TALLY,
@@ -53,7 +54,7 @@ function savedMessage({ kind, row, value }: RuntimeWrite): string {
   const verb = value === null
     ? (isPrivate(row) ? toast.clear : toast.reset)
     : isSwitch(row) ? (value ? toast.on : toast.off) : toast[kind];
-  return `${verb}: ${row.label}. ${(value === null ? area?.removed : area?.saved) ?? ''}`.trim();
+  return `${verb}: ${row.label}. ${RUNTIME_FIELDS[row.key]?.applies ?? (value === null ? area?.removed : area?.saved) ?? ''}`.trim();
 }
 
 const panelId = (key: string) => `runtime-value-${key}`;

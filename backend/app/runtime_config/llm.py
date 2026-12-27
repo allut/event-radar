@@ -22,7 +22,7 @@ from app.constants.runtime_config import (
     RUNTIME_KEY_PROVIDER_CHAIN,
     RUNTIME_KIND_TUNABLE,
 )
-from app.runtime_config.checks import check_text
+from app.runtime_config.checks import check_fields, check_text, check_whole_number
 from app.runtime_config.entry import RuntimeValue, RuntimeValueField
 
 
@@ -80,16 +80,11 @@ def _check_model(value: Any) -> None:
 
 
 def _check_settings(value: Any) -> None:
-    names = {spec.name for spec in _SETTINGS_FIELDS}
-    if not isinstance(value, dict) or value.keys() != names:
-        raise ValueError("must hold exactly the settings of its form")
+    check_fields(value, _SETTINGS_FIELDS)
     _check_model(value[_MODEL.name])
-    max_tokens = value[_MAX_TOKENS.name]
-    # type(), because True is an int too.
-    if type(max_tokens) is not int or not 1 <= max_tokens <= LLM_MAX_TOKENS_CEILING:
-        raise ValueError(
-            f"{_MAX_TOKENS.label} must be a whole number from 1 to {LLM_MAX_TOKENS_CEILING}"
-        )
+    check_whole_number(
+        value[_MAX_TOKENS.name], 1, LLM_MAX_TOKENS_CEILING, _MAX_TOKENS.label
+    )
     effort = value[_REASONING_EFFORT.name]
     if effort is not None and effort not in LLM_REASONING_EFFORTS:
         raise ValueError(

@@ -35,6 +35,10 @@ VENUE_PROMPT = "prompts.venue_extract"
 DEDUP_PROMPT = "prompts.dedup"
 CHAIN = "llm.provider_order"
 GROQ = "llm.provider.groq"
+WEIGHTS = "ranking.score_weights"
+DECAY = "ranking.recency_decay_days"
+CAPS = "ranking.daily5_category_caps"
+FORYOU = "ranking.foryou_min_affinity"
 SECRET = pyotp.random_base32()
 
 
@@ -686,6 +690,178 @@ async def test_provider_settings_of_the_wrong_shape_are_refused(console, value):
     resp = await console.put(GROQ, value)
     assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
     assert resp.json()["detail"] == f"Groq {_FORM}"
+
+
+async def test_the_ranking_area_lists_its_values_and_their_defaults(console):
+    body = (await console.client.get("/admin/runtime-config")).json()
+    rows = [v for v in body["values"] if v["area"] == "ranking"]
+    assert [(v["key"], v["label"], v["value"]) for v in rows] == [
+        (
+            WEIGHTS,
+            "Score weights",
+            {
+                "affinity": 0.45,
+                "recency": 0.20,
+                "feedback": 0.20,
+                "quality": 0.10,
+                "locality": 0.05,
+            },
+        ),
+        (DECAY, "Recency decay", 21),
+        (
+            CAPS,
+            "Daily 5 category caps",
+            {"max_per_category": 2, "backfill_max_per_category": 3},
+        ),
+        (FORYOU, "For-you threshold", 0.4),
+    ]
+    assert [f["name"] for f in rows[0]["fields"]] == [
+        "affinity",
+        "recency",
+        "feedback",
+        "quality",
+        "locality",
+    ]
+    assert [f["name"] for f in rows[2]["fields"]] == [
+        "max_per_category",
+        "backfill_max_per_category",
+    ]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"affinity": 0.35, "recency": 0.25, "feedback": 0.25},
+        # As floats these add up to a hair off 1.
+        {
+            "affinity": 0.69,
+            "recency": 0.12,
+            "feedback": 0.12,
+            "quality": 0.04,
+            "locality": 0.03,
+        },
+        # The lightest signal may count for nothing.
+        {"affinity": 0.5, "locality": 0},
+    ],
+)
+async def test_weights_that_keep_the_disclosed_order_save_and_apply(console, change):
+    tuned = {**(await console.row(WEIGHTS))["default"], **change}
+    resp = await console.put(WEIGHTS, tuned)
+    assert resp.status_code == http.HTTPStatus.OK, resp.text
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", tuned)
+    applied = runtime_value(WEIGHTS)
+    assert {name: getattr(applied, name) for name in tuned} == tuned
+
+
+_ORDER = (
+    "must keep the order the public ranking page gives: Persona affinity, "
+    "then Recency and Feedback equally, then Quality, then Locality"
+)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"affinity": 0.46}, "must add up to 1"),
+        ({"affinity": 0.4501}, "must add up to 1"),
+        ({"affinity": -0.1}, "Persona affinity must be a number from 0 to 1"),
+        ({"affinity": 1.1}, "Persona affinity must be a number from 0 to 1"),
+        ({"quality": "0.1"}, "Quality must be a number from 0 to 1"),
+        ({"quality": None}, "Quality must be a number from 0 to 1"),
+        ({"quality": True}, "Quality must be a number from 0 to 1"),
+        # The signed-out weights divide by 1 - feedback.
+        (
+            {"affinity": 0, "recency": 0, "feedback": 1, "quality": 0, "locality": 0},
+            "Feedback must be less than 1",
+        ),
+        # Recency and feedback "count equally" on the page.
+        ({"recency": 0.21, "feedback": 0.19}, _ORDER),
+        ({"affinity": 0.15, "recency": 0.35, "feedback": 0.35}, _ORDER),
+        ({"quality": 0.05, "locality": 0.10}, _ORDER),
+        # A tie is not an order.
+        ({"quality": 0.075, "locality": 0.075}, _ORDER),
+        ({"novelty": 0}, "must hold exactly the settings of its form"),
+    ],
+)
+async def test_weights_the_page_would_misstate_are_refused(
+    db, console, change, message
+):
+    default = (await console.row(WEIGHTS))["default"]
+    resp = await console.put(WEIGHTS, {**default, **change})
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Score weights {message}"
+    assert await _audit(db) == []
+
+
+@pytest.mark.parametrize("key", [WEIGHTS, CAPS])
+@pytest.mark.parametrize("value", [None, 1, "x", [], {}])
+async def test_a_ranking_form_of_the_wrong_shape_is_refused(console, key, value):
+    resp = await console.put(key, value)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert "must hold exactly the settings of its form" in resp.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        (DECAY, 1),
+        (DECAY, 90),
+        (FORYOU, 0),
+        (FORYOU, 1),
+        (FORYOU, 0.55),
+        (CAPS, {"max_per_category": 1, "backfill_max_per_category": 1}),
+        (CAPS, {"max_per_category": 5, "backfill_max_per_category": 5}),
+    ],
+)
+async def test_ranking_values_save_up_to_their_bounds(console, key, value):
+    resp = await console.put(key, value)
+    assert resp.status_code == http.HTTPStatus.OK, resp.text
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", value)
+
+
+_DAYS = "Recency decay must be a whole number from 1 to 90"
+_SHARE = "For-you threshold must be a number from 0 to 1"
+_CAP = "must be a whole number from 1 to 5"
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "detail"),
+    [
+        (DECAY, 0, _DAYS),
+        (DECAY, 91, _DAYS),
+        (DECAY, 21.5, _DAYS),
+        (DECAY, "21", _DAYS),
+        (DECAY, True, _DAYS),
+        (DECAY, None, _DAYS),
+        (FORYOU, -0.01, _SHARE),
+        (FORYOU, 1.01, _SHARE),
+        (FORYOU, "0.4", _SHARE),
+        (FORYOU, False, _SHARE),
+        (
+            CAPS,
+            {"max_per_category": 0, "backfill_max_per_category": 3},
+            f"Daily 5 category caps Max per category {_CAP}",
+        ),
+        (
+            CAPS,
+            {"max_per_category": 2, "backfill_max_per_category": 6},
+            f"Daily 5 category caps Backfill max per category {_CAP}",
+        ),
+        (
+            CAPS,
+            {"max_per_category": 3, "backfill_max_per_category": 2},
+            "Daily 5 category caps Backfill max per category must be at least "
+            "Max per category",
+        ),
+    ],
+)
+async def test_ranking_values_out_of_bounds_are_refused(
+    db, console, key, value, detail
+):
+    resp = await console.put(key, value)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == detail
+    assert await _audit(db) == []
 
 
 async def test_the_log_line_names_the_key_and_no_value(console, caplog):

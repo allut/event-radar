@@ -3,7 +3,12 @@
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 
+import pytest
 
+from app._generated.shared_constants import (
+    RUNTIME_KEY_RECENCY_DECAY_DAYS,
+    RUNTIME_KEY_SCORE_WEIGHTS,
+)
 from app.constants.core import TALLINN_TZ
 from app.constants.ranking import SCORE_HARD_EXCLUDE
 from app.models.events import Event
@@ -211,6 +216,12 @@ class TestRecencyBoost:
         b7 = recency_boost(now + timedelta(days=7), now)
         b14 = recency_boost(now + timedelta(days=14), now)
         assert abs(b7 - 2 * b14) < 1e-9  # exactly linear
+
+    def test_decay_follows_its_runtime_value(self, override_runtime_value):
+        now = fixed_now()
+        override_runtime_value(RUNTIME_KEY_RECENCY_DECAY_DAYS, 10)
+        assert recency_boost(now + timedelta(days=5), now) == 0.5
+        assert recency_boost(now + timedelta(days=10), now) == 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -448,6 +459,42 @@ class TestScoreEvent:
         assert score_match is not None
         assert score_miss is not None
         assert score_match > score_miss
+
+
+class TestScoreWeightsRuntimeValue:
+    """An admin's weights replace the repo default in both formulas."""
+
+    WEIGHTS = {
+        "affinity": 0.35,
+        "recency": 0.25,
+        "feedback": 0.25,
+        "quality": 0.10,
+        "locality": 0.05,
+    }
+
+    # Recency 1, quality 0.8, inside Tallinn; no persona and no feedback are neutral.
+    @staticmethod
+    def _event() -> Event:
+        return make_event(starts_at=fixed_now(), quality=0.8)
+
+    def test_signed_in_score(self, override_runtime_value):
+        now = fixed_now()
+        before = score_event([], make_ctx(), self._event(), now)
+        assert before == pytest.approx(0.655)
+        override_runtime_value(RUNTIME_KEY_SCORE_WEIGHTS, self.WEIGHTS)
+        after = score_event([], make_ctx(), self._event(), now)
+        # 0.35 x 0.5 + 0.25 x 1 + 0.25 x 0.5 + 0.10 x 0.8 + 0.05 x 1
+        assert after == pytest.approx(0.68)
+
+    def test_signed_out_score_shares_out_the_feedback_weight(
+        self, override_runtime_value
+    ):
+        now = fixed_now()
+        override_runtime_value(RUNTIME_KEY_SCORE_WEIGHTS, self.WEIGHTS)
+        # 0.35 x 0.5, then 0.25, 0.10 x 0.8 and 0.05 each over the 0.75 left
+        assert anonymous_score_event(self._event(), now) == pytest.approx(
+            0.175 + 0.38 / 0.75
+        )
 
 
 class TestClaimStatusRankingNeutrality:

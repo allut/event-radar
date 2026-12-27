@@ -29,11 +29,11 @@ assert len(PERSONA_RANK_WEIGHTS) == PERSONA_MAX_SELECTABLE, (
 FEED_BUILD_USER_BATCH_SIZE = 500
 
 # Ranking / scoring
+# The score weights, the recency decay, the Daily 5 category caps and the For-you
+# threshold are runtime values: app/runtime_config/ranking.py. Their limits are here.
+RECENCY_DECAY_DAYS_MIN = 1
+RECENCY_DECAY_DAYS_MAX = 90
 DAILY_5_COUNT = 5
-DAILY_5_MAX_PER_CATEGORY = 2
-DAILY_5_BACKFILL_MAX_PER_CATEGORY = 3  # relaxed per-category cap during backfill;
-# Tier-1 MMR keeps DAILY_5_MAX_PER_CATEGORY (2). Exceeded only by the final
-# uncapped sweep, so the feed still reaches DAILY_5_COUNT when events are scarce.
 DAILY_5_LOOKAHEAD_DAYS = 14
 # select_with_backfill truncates each scored pool to n * this multiplier via
 # heapq.nlargest before running the MMR/backfill tiers, instead of sorting the
@@ -44,27 +44,12 @@ DAILY_5_BACKFILL_TRUNCATION_MULTIPLIER = 40
 # that series back into a user's Daily 5 pool — keeps a multi-day series (one
 # canonical event per day) from being re-picked night after night.
 DAILY5_SERIES_COOLDOWN_DAYS = 3
-RECENCY_DECAY_DAYS = 21
 FEEDBACK_DECAY_BASE: float = 0.9  # per-day decay on feedback signal
 FEEDBACK_INDIRECT_WEIGHT: float = 0.5  # weight of category-matched indirect signal
 SCORE_HARD_EXCLUDE: float = (
     -2.0
 )  # sentinel: outside [-1,1] clamp, cannot be a valid score
 NEUTRAL_SCORE: float = 0.5  # neutral midpoint returned when a signal's data is unknown
-SCORE_WEIGHT_AFFINITY: float = 0.45
-SCORE_WEIGHT_RECENCY: float = 0.20
-SCORE_WEIGHT_FEEDBACK: float = 0.20
-SCORE_WEIGHT_QUALITY: float = 0.10
-SCORE_WEIGHT_LOCALITY: float = 0.05
-# Anonymous /explore scoring (#234): feedback_signal (0.20) is dropped — no
-# event-level aggregate feedback signal exists anywhere in the codebase.
-# persona_affinity keeps SCORE_WEIGHT_AFFINITY unchanged (it already returns
-# NEUTRAL_SCORE with no persona). The freed 0.20 is redistributed by uniformly
-# scaling the three remaining differentiating terms by 1/0.80 — a pure
-# rescale that preserves their relative influence.
-SCORE_WEIGHT_ANON_RECENCY: float = 0.25
-SCORE_WEIGHT_ANON_QUALITY: float = 0.125
-SCORE_WEIGHT_ANON_LOCALITY: float = 0.0625
 # Chunk size for the bulk pg_insert(...).on_conflict_do_update(...) upserts in
 # build_daily_feeds (_persist_new_scores / _persist_daily_feeds). The Postgres
 # wire protocol caps bind parameters at 32767 (int16); with 4 params/row and a
@@ -132,12 +117,6 @@ BROWSE_ANON_CACHE_SENTINEL: int = 0
 # negligible (0.9^90 ~= 0.0000265) to score_event() anyway, so the cutoff drops
 # no meaningfully-weighted signal.
 FEEDBACK_HISTORY_LOOKBACK_DAYS = 90
-
-# For-you soft-filter: events below this persona_affinity() score ([0, 1], see
-# ranking/score.py) are hidden from the For-you pool. Tuned below NEUTRAL_SCORE (0.5)
-# so an event with no strong signal either way still surfaces; only a
-# below-neutral (poor) match is filtered out.
-BROWSE_FORYOU_MIN_AFFINITY: float = 0.4
 BROWSE_SORT_RELEVANCE = "relevance"
 BROWSE_SORT_DATE = "date"
 BROWSE_SORT_PRICE = "price"

@@ -8,12 +8,15 @@ import {
   formatRuntimeValue,
   isForm,
   isLongText,
+  isNumber,
   isPrivate,
   isRepaired,
   isSwitch,
+  isWeights,
   sameValue,
   savedValue,
   stateLine,
+  weightsSum,
   type FieldTexts,
   type RuntimeValue,
 } from '../../lib/runtimeConfig';
@@ -22,6 +25,8 @@ import LineDiff from './LineDiff';
 import RuntimeValueHistory from './RuntimeValueHistory';
 import StaleOverride from './StaleOverride';
 import ValueFields from './ValueFields';
+import WeightsBar from './WeightsBar';
+import WeightsEditor from './WeightsEditor';
 import styles from './RuntimeValuePanel.module.css';
 
 interface RuntimeValuePanelProps {
@@ -46,6 +51,9 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
   const savable = dirty || isRepaired(row);
   const value = savedValue(row, draft);
   const malformed = dirty && typeof value === 'string' && value && field?.format && !field.format.re.test(value) ? field.format.message : undefined;
+  const sum = isWeights(row) ? weightsSum(draft as FieldTexts) : null;
+  // Not a falsy check: 0 is a value.
+  const ready = savable && value !== '' && !malformed && sum?.ok !== false;
   const error = malformed ?? writes.refusalOf(key);
 
   /** Writes over what is stored now, whatever the draft says. */
@@ -55,7 +63,7 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (savable && value && !malformed) writes.request({ kind: 'save', row, value, base });
+    if (ready) writes.request({ kind: 'save', row, value, base });
   }
 
   function startAgain() {
@@ -77,7 +85,8 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
       <form className={`${styles.editor} ${styles[state] ?? ''}`} onSubmit={submit} noValidate>
         <p className={styles.stateLine}>
           {stateLine(row)}
-          {field && ` ${COPY.shownOn(field.shownOn)}`}
+          {field?.shownOn && ` ${COPY.shownOn(field.shownOn)}`}
+          {field?.applies && ` ${field.applies}`}
         </p>
         {stale && (
           <StaleOverride
@@ -95,6 +104,11 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
                 <label className={styles.label} htmlFor={`${id}-value`}>{label}</label>
                 {isLongText(row) ? (
                   <textarea ref={textarea} className={`${styles.input} ${styles.longText}`} spellCheck={false} {...textBox} />
+                ) : isNumber(row) ? (
+                  <div className={styles.number}>
+                    <input ref={input} type="text" inputMode="decimal" className={`${styles.input} ${styles.numberInput}`} autoComplete="off" {...textBox} />
+                    {field?.unit && <span className={styles.hint}>{field.unit}</span>}
+                  </div>
                 ) : (
                   <input ref={input} type="text" className={styles.input} autoComplete="off" {...textBox} />
                 )}
@@ -112,6 +126,17 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
                   onChange={(next) => writes.setDraft(row, next)}
                 />
               </>
+            ) : sum ? (
+              <WeightsEditor
+                label={label}
+                noteId={`${id}-note`}
+                fields={row.fields}
+                texts={draft}
+                sum={sum}
+                readOnly={saving}
+                firstInput={input}
+                onChange={(next) => writes.setDraft(row, next)}
+              />
             ) : (
               <ValueFields
                 label={label}
@@ -131,7 +156,7 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
         )}
         <div className={styles.buttons}>
           {editable && (
-            <button type="submit" className={styles.primaryButton} disabled={saving || !savable || !value || Boolean(malformed)}>
+            <button type="submit" className={styles.primaryButton} disabled={saving || !ready}>
               {COPY.save}
             </button>
           )}
@@ -175,6 +200,7 @@ function RepoDefault({ row, draft }: { row: RuntimeValue; draft: unknown }) {
     return (
       <div>
         <h3 className={styles.label}>{COPY.repoDefault}</h3>
+        {isWeights(row) && <WeightsBar fields={row.fields} texts={editorValue(row, null) as FieldTexts} />}
         <p className={styles.version}>{repoDefault}</p>
       </div>
     );

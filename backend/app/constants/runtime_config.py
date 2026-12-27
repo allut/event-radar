@@ -1,6 +1,6 @@
 """Runtime config: tunable kind, the text type, the write lock and API messages. The
-RUNTIME_KEY_OPERATOR_* keys, the RUNTIME_STATE_* values, the private kind and the
-boolean, selectors, long text, provider chain and LLM provider types are cross-stack: shared/app-config.json."""
+operator and ranking keys, the RUNTIME_STATE_* values, the private kind and every
+other type are cross-stack: shared/app-config.json."""
 
 # A tunable has a repo default; a private value has none and reads None until supplied.
 RUNTIME_KIND_TUNABLE = "tunable"
@@ -10,6 +10,7 @@ RUNTIME_TYPE_TEXT = "text"
 
 RUNTIME_AREA_OPERATOR = "operator"
 RUNTIME_AREA_SOURCES = "sources"
+RUNTIME_AREA_RANKING = "ranking"
 RUNTIME_AREA_PROMPTS = "prompts"
 RUNTIME_AREA_LLM = "llm"
 RUNTIME_AREA_SELECTORS = "selectors"

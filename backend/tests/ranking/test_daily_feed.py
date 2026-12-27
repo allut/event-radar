@@ -1,10 +1,15 @@
 """Tests for the Daily 5 feed build (``app.ranking.daily_feed``)."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app._generated.shared_constants import (
+    RUNTIME_KEY_DAILY5_CATEGORY_CAPS,
+    RUNTIME_KEY_SCORE_WEIGHTS,
+)
+from app.constants.core import TALLINN_TZ
 from app.models.events import Event
 from app.ranking.score import FeedbackContext
 from tests.ranking.conftest import fixed_now, make_ctx, make_event
@@ -356,6 +361,116 @@ class TestBuildDailyFeedsSeriesCooldown:
         assert (
             "ARRAY[1, 2, 3]" in compiled
         )  # ev5 excluded, feed stays short — no fabrication
+
+
+class TestCategoryCapsRuntimeValue:
+    @staticmethod
+    async def _feed(mock_db) -> str:
+        """One user's feed over five concerts, best first, and a play whose series
+        they were shown yesterday, so it only backfills."""
+        from app.ranking.daily_feed import build_daily_feeds
+
+        concerts = [
+            _feed_event(i, f"Concert {i}", "Hall", ["music"]) for i in range(1, 6)
+        ]
+        for i, concert in enumerate(concerts):
+            assert concert.classification is not None
+            concert.classification.quality_score = 0.9 - i / 10
+        play = _feed_event(6, "Play", "Theater", ["theater"])
+        shown = _feed_event(150, "Play", "Theater", ["theater"])
+        df = MagicMock()
+        df.user_id = 1
+        df.event_ids = [150]
+        mock_db.scalars.side_effect = [
+            _scalar_result([1]),  # user ids
+            _scalar_result([*concerts, play]),  # candidate events
+            _scalar_result([_user(1)]),  # users
+            _scalar_result([]),  # personas
+            _scalar_result([]),  # feedback
+            _scalar_result([df]),  # cooldown-window feeds
+            _scalar_result([shown]),  # shown events resolved
+        ]
+        await build_daily_feeds(mock_db)
+        stmt = mock_db.execute.call_args.args[0]
+        return str(stmt.compile(compile_kwargs={"literal_binds": True}))
+
+    # The play comes in once the backfill cap stops the concerts.
+    @pytest.mark.parametrize(
+        ("caps", "feed"),
+        [
+            (None, "ARRAY[1, 2, 3, 6, 4]"),  # the repo default, 2 then 3
+            ((1, 1), "ARRAY[1, 6, 2, 3, 4]"),
+            ((1, 2), "ARRAY[1, 2, 6, 3, 4]"),
+            ((5, 5), "ARRAY[1, 2, 3, 4, 5]"),
+        ],
+    )
+    async def test_the_build_follows_the_caps(
+        self, mock_db, override_runtime_value, caps, feed
+    ):
+        if caps:
+            override_runtime_value(
+                RUNTIME_KEY_DAILY5_CATEGORY_CAPS,
+                {"max_per_category": caps[0], "backfill_max_per_category": caps[1]},
+            )
+        assert feed in await self._feed(mock_db)
+
+
+class TestRankingChangedDuringABuild:
+    async def test_every_page_of_users_follows_the_values_the_build_started_with(
+        self, mock_db, monkeypatch, override_runtime_value
+    ):
+        """An admin saves new weights and caps while the second page loads."""
+        from app.ranking import daily_feed as daily_feed_mod
+
+        monkeypatch.setattr(daily_feed_mod, "FEED_BUILD_USER_BATCH_SIZE", 1)
+        now = datetime.now(TALLINN_TZ)
+        candidates = []
+        for eid, days, quality, category in (
+            (1, 10, 1.0, "music"),  # just ahead of 2, until recency counts for more
+            (2, 0.01, 0.0, "music"),
+            (3, 10, 0.0, "music"),  # over the category cap
+            (4, 13, 0.0, "theater"),
+        ):
+            event = _feed_event(eid, f"Event {eid}", "Hall", [category])
+            assert event.classification is not None
+            event.starts_at = now + timedelta(days=days)
+            event.classification.quality_score = quality
+            candidates.append(event)
+
+        # Feedback, though on another event, so no user reuses another's scores.
+        def page(uid: int) -> list[list]:
+            return [[_user(uid)], [], [_dislike_row(999, uid)], []]
+
+        answers = iter([[1, 2], candidates, *page(1), *page(2)])
+        second_page_starts = 7
+
+        def answer(*_: object) -> MagicMock:
+            if mock_db.scalars.call_count == second_page_starts:
+                override_runtime_value(
+                    RUNTIME_KEY_SCORE_WEIGHTS,
+                    {
+                        "affinity": 0.35,
+                        "recency": 0.25,
+                        "feedback": 0.25,
+                        "quality": 0.10,
+                        "locality": 0.05,
+                    },
+                )
+                override_runtime_value(
+                    RUNTIME_KEY_DAILY5_CATEGORY_CAPS,
+                    {"max_per_category": 5, "backfill_max_per_category": 5},
+                )
+            return _scalar_result(next(answers))
+
+        mock_db.scalars.side_effect = answer
+        await daily_feed_mod.build_daily_feeds(mock_db)
+
+        feeds = [
+            str(call.args[0].compile(compile_kwargs={"literal_binds": True}))
+            for call in mock_db.execute.call_args_list
+        ]
+        assert len(feeds) == 2
+        assert all("ARRAY[1, 2, 4, 3]" in feed for feed in feeds), feeds
 
 
 class TestCollapseSeriesDuplicates:

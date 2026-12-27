@@ -1,4 +1,6 @@
 import {
+  LOCALE_EN,
+  RANKING_WEIGHT_SUM_TOLERANCE,
   RUNTIME_KIND_PRIVATE,
   RUNTIME_STATE_INVALID,
   RUNTIME_STATE_NOT_SUPPLIED,
@@ -6,13 +8,18 @@ import {
   RUNTIME_STATE_STALE,
   RUNTIME_STATE_SUPPLIED,
   RUNTIME_TYPE_BOOLEAN,
+  RUNTIME_TYPE_CATEGORY_CAPS,
   RUNTIME_TYPE_LLM_PROVIDER,
   RUNTIME_TYPE_LONG_TEXT,
+  RUNTIME_TYPE_NUMBER,
   RUNTIME_TYPE_PROVIDER_CHAIN,
+  RUNTIME_TYPE_SCORE_WEIGHTS,
   RUNTIME_TYPE_SELECTORS,
 } from '../_generated/sharedConstants';
 import {
   RUNTIME_CONFIG_COPY as COPY,
+  RUNTIME_FIELDS,
+  RUNTIME_WEIGHT_DECIMALS,
   type RUNTIME_STATE_ORPHANED,
   type RuntimeState,
 } from '../constants/runtimeConfig';
@@ -103,9 +110,20 @@ export const isSwitch = (row: RuntimeValue): boolean => row.type === RUNTIME_TYP
 
 const isSelectors = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_SELECTORS;
 
-/** One source's scrape selectors, or one LLM provider's settings: edited as a
- * form with a field for each. */
-export const isForm = (row: RuntimeValue): boolean => isSelectors(row) || row.type === RUNTIME_TYPE_LLM_PROVIDER;
+const FORM_TYPES: readonly string[] = [RUNTIME_TYPE_SELECTORS, RUNTIME_TYPE_LLM_PROVIDER, RUNTIME_TYPE_CATEGORY_CAPS];
+
+/** An object edited as a form with a field for each part, such as one source's
+ * scrape selectors or one LLM provider's settings. */
+export const isForm = (row: RuntimeValue): boolean => FORM_TYPES.includes(row.type);
+
+/** The score weights: edited as inputs under a bar, and saved only when they add up. */
+export const isWeights = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_SCORE_WEIGHTS;
+
+/** One number, whole or not. */
+export const isNumber = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_NUMBER;
+
+/** An object, whose editor holds a text for each field. */
+const hasFieldTexts = (row: RuntimeValue): boolean => isForm(row) || isWeights(row);
 
 /** The LLM provider chain: edited as an ordered list. */
 export const isChain = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_PROVIDER_CHAIN;
@@ -117,10 +135,34 @@ export const isLongText = (row: RuntimeValue): boolean => row.type === RUNTIME_T
  * `row.value`: an invalid override doesn't. */
 export const overrideOrDefault = (row: RuntimeValue, override: unknown): unknown => override ?? row.default;
 
+/** The number a text says, or null when it isn't one. */
+export function typedNumber(text: string): number | null {
+  const typed = text.trim();
+  return /^(\d+\.?\d*|\.\d+)$/.test(typed) ? Number(typed) : null;
+}
+
+const weightFormat = new Intl.NumberFormat(LOCALE_EN, {
+  minimumFractionDigits: RUNTIME_WEIGHT_DECIMALS.min,
+  maximumFractionDigits: RUNTIME_WEIGHT_DECIMALS.max,
+});
+
+/** Whether the weights typed so far may be saved, and what to say about their sum. */
+export function weightsSum(texts: FieldTexts): { ok: boolean; line: string } {
+  const weights = Object.values(texts).map(typedNumber);
+  if (weights.includes(null)) return { ok: false, line: COPY.weightsMalformed };
+  const sum = weights.reduce<number>((total, weight) => total + (weight ?? 0), 0);
+  const ok = Math.abs(sum - 1) <= RANKING_WEIGHT_SUM_TOLERANCE;
+  return { ok, line: ok ? COPY.weightsAddUp : COPY.weightsOff(weightFormat.format(sum)) };
+}
+
+/** Whether a stored object still has the row's fields. */
+const hasFields = (row: RuntimeValue, value: unknown): value is Record<string, unknown> =>
+  isObject(value) && row.fields.every(({ name }) => value[name] !== undefined);
+
 /** An object as a line for each field, or as JSON when a stored one no longer has
  * the row's fields. */
 function fieldLines(row: RuntimeValue, value: unknown, fields: RuntimeValueField[]): string {
-  if (!isObject(value) || row.fields.some(({ name }) => value[name] === undefined)) return formatRuntimeValue(value);
+  if (!hasFields(row, value)) return formatRuntimeValue(value);
   return fields.map(({ name, label }) => COPY.fieldLine(label, formatRuntimeValue(value[name] ?? ''))).join('\n');
 }
 
@@ -129,9 +171,14 @@ function fieldLines(row: RuntimeValue, value: unknown, fields: RuntimeValueField
 export const fieldLabel = (fields: RuntimeValueField[], name: string): string =>
   fields.find((field) => field.name === name)?.label ?? name;
 
-/** A whole value as text: a chain with its providers' labels, a form line by line. */
+/** A whole value as text: a chain with its providers' labels, a form line by line,
+ * the weights in form order and a number with its unit. */
 export function describeValue(row: RuntimeValue, value: unknown): string {
   if (isForm(row)) return fieldLines(row, value, row.fields);
+  if (isWeights(row) && hasFields(row, value)) {
+    return COPY.weights(row.fields.map(({ name }) => weightFormat.format(Number(value[name]))));
+  }
+  if (isNumber(row)) return COPY.number(formatRuntimeValue(value), RUNTIME_FIELDS[row.key]?.unit);
   if (!isChain(row) || !Array.isArray(value)) return formatRuntimeValue(value);
   return COPY.chain(value.map((name) => fieldLabel(row.fields, String(name))));
 }
@@ -157,7 +204,7 @@ export function describeApplied(row: RuntimeValue): unknown {
     const [firstLine] = formatRuntimeValue(row.value).split('\n');
     return [COPY.textPreview(firstLine), linesChanged(row, row.value)].filter(Boolean).join('\n');
   }
-  if (!isSelectors(row)) return isForm(row) || isChain(row) ? describeValue(row, row.value) : row.value;
+  if (!isSelectors(row)) return row.value === null ? null : describeValue(row, row.value);
   const changed = differingFields(row, row.default, row.value);
   return changed.length ? fieldLines(row, row.value, changed) : COPY.selectorCount(row.fields.length);
 }
@@ -195,7 +242,7 @@ function fieldText({ required, choices }: RuntimeValueField, stored: unknown, re
  * repo default, and a chain loses the providers Event Radar no longer defines. */
 export function editorValue(row: RuntimeValue, override: unknown): EditorValue {
   const value = overrideOrDefault(row, override);
-  if (isForm(row)) {
+  if (hasFieldTexts(row)) {
     const stored = isObject(value) ? value : {};
     const defaults = row.default as Record<string, unknown>;
     return Object.fromEntries(row.fields.map((field) => [field.name, fieldText(field, stored[field.name], defaults[field.name])]));
@@ -209,16 +256,16 @@ export function editorValue(row: RuntimeValue, override: unknown): EditorValue {
 }
 
 /** What a save sends for an editor's value: texts without the spaces around them,
- * and a form's texts in the types of its repo default. A number that isn't one goes
- * as typed, for the server to refuse. */
+ * and numbers where the repo default has them. A number that isn't one goes as
+ * typed, for the server to refuse. */
 export function savedValue(row: RuntimeValue, value: EditorValue): unknown {
-  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'string') return (isNumber(row) ? typedNumber(value) : null) ?? value.trim();
   if (Array.isArray(value)) return value;
   const defaults = row.default as Record<string, unknown>;
   return Object.fromEntries(row.fields.map(({ name, choices }) => {
     const text = value[name].trim();
     if (choices.length) return [name, text || null];
-    return [name, typeof defaults[name] === 'number' && /^\d+$/.test(text) ? Number(text) : text];
+    return [name, (typeof defaults[name] === 'number' ? typedNumber(text) : null) ?? text];
   }));
 }
 
@@ -226,7 +273,7 @@ export function savedValue(row: RuntimeValue, value: EditorValue): unknown {
  * an override from before a deploy changed the fields or the providers. Saving it
  * unchanged makes that override valid again. */
 export const isRepaired = (row: RuntimeValue): boolean =>
-  (isForm(row) || isChain(row))
+  (hasFieldTexts(row) || isChain(row))
   && !sameValue(savedValue(row, editorValue(row, row.override)), overrideOrDefault(row, row.override));
 
 /** What the row's state means, in a sentence. */

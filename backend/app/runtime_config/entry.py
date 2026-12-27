@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 
@@ -23,9 +24,9 @@ class RuntimeValueField:
 class RuntimeValue:
     """`validate` raises ValueError on a JSON value the app can't use, with a
     message that never quotes the value: it may be private. `parse` turns a
-    valid JSON value into what callers read. `default` is in JSON form, and
-    stays None for a private value. `fields` describes an object, in form order,
-    or what a list may hold."""
+    valid JSON value into what callers read, which must be immutable: they share
+    it. `default` is in JSON form, and stays None for a private value. `fields`
+    describes an object, in form order, or what a list may hold."""
 
     key: str
     area: str
@@ -51,5 +52,10 @@ class RuntimeValue:
         self.validate(value)
         return self.parse(value)
 
-    def parsed_default(self) -> Any:
+    @cached_property
+    def _parsed_default(self) -> Any:
         return None if self.default is None else self.parse(self.default)
+
+    def parsed_default(self) -> Any:
+        """Parsed once: ranking reads it for every event it scores."""
+        return self._parsed_default

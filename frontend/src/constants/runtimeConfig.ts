@@ -3,10 +3,14 @@
 
 import {
   OPERATOR_VAT_NUMBER_PATTERN,
+  RUNTIME_KEY_DAILY5_CATEGORY_CAPS,
+  RUNTIME_KEY_FORYOU_MIN_AFFINITY,
   RUNTIME_KEY_OPERATOR_NAME,
   RUNTIME_KEY_OPERATOR_REGISTRY_CODE,
   RUNTIME_KEY_OPERATOR_SEAT,
   RUNTIME_KEY_OPERATOR_VAT_NUMBER,
+  RUNTIME_KEY_RECENCY_DECAY_DAYS,
+  RUNTIME_KEY_SCORE_WEIGHTS,
   RUNTIME_STATE_INVALID,
   RUNTIME_STATE_NOT_SUPPLIED,
   RUNTIME_STATE_OVERRIDE,
@@ -50,8 +54,9 @@ export const RUNTIME_TALLY: readonly { state: RuntimeState; label: string }[] = 
 ];
 
 // One table per area. An area missing here falls back to its id, with no note.
-// `saved` and `removed` end the toast by saying when a change applies.
-export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: string; saved: string; removed: string }>> = {
+// `saved` and `removed` end the toast by saying when a change applies, where that
+// is the same for the whole area. Otherwise each field's `applies` does.
+export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: string; saved?: string; removed?: string }>> = {
   operator: {
     label: 'Operator details',
     note: 'Who runs Event Radar. Private: never in the repo, so each field stays empty until an admin supplies it.',
@@ -63,6 +68,10 @@ export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: strin
     note: 'A source that is off is neither ingested nor refetched; its published events stay live until they age out. Retired sources aren’t listed.',
     saved: 'A running job follows it from its next source or event.',
     removed: 'A running job follows it from its next source or event.',
+  },
+  ranking: {
+    label: 'Ranking',
+    note: 'How events are scored and picked for the Daily 5 and for Explore. The public ranking page names the signals in order, so the weights can’t change that order without a deploy.',
   },
   prompts: {
     label: 'LLM prompts',
@@ -88,7 +97,11 @@ export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: strin
 // typo doesn't cost an authenticator code; the server checks every value again.
 export const RUNTIME_FIELDS: Readonly<Record<string, {
   hint?: string;
-  shownOn: string;
+  shownOn?: string;
+  /** When a change applies, where the area can't say it for every value. */
+  applies?: string;
+  /** What a number counts. */
+  unit?: string;
   format?: { re: RegExp; message: string };
 }>> = {
   [RUNTIME_KEY_OPERATOR_NAME]: {
@@ -107,7 +120,27 @@ export const RUNTIME_FIELDS: Readonly<Record<string, {
     shownOn: 'Organizer terms, site footer, notice emails and invoices',
     format: { re: new RegExp(`^(?:${OPERATOR_VAT_NUMBER_PATTERN})$`), message: 'Must be EE followed by 9 digits.' },
   },
+  [RUNTIME_KEY_SCORE_WEIGHTS]: {
+    hint: 'Recency and Feedback must be equal. Signed-out readers have no feedback, so its weight is shared out among Recency, Quality and Locality.',
+    applies: 'Applies from the next Daily 5 build, and in Explore within a minute.',
+  },
+  [RUNTIME_KEY_RECENCY_DECAY_DAYS]: {
+    hint: 'How far ahead an event stops scoring for being soon.',
+    applies: 'Applies from the next Daily 5 build, and in Explore within a minute.',
+    unit: 'days',
+  },
+  [RUNTIME_KEY_DAILY5_CATEGORY_CAPS]: {
+    hint: 'How many of the five may share a category. The backfill cap takes over when the first pick finds fewer than five.',
+    applies: 'Applies from the next Daily 5 build.',
+  },
+  [RUNTIME_KEY_FORYOU_MIN_AFFINITY]: {
+    hint: 'For you hides events that match a reader’s tastes less than this, from 0 to 1. A reader with no tastes set matches everything at 0.5. Above 0.5, For you is empty for them.',
+    applies: 'Applies in Explore within a minute.',
+  },
 };
+
+// Two decimals at least, and no float noise.
+export const RUNTIME_WEIGHT_DECIMALS = { min: 2, max: 9 } as const;
 
 // Longer than the shared toast delay: the message says when the change applies.
 export const RUNTIME_TOAST_CLEAR_DELAY_MS = 8000;
@@ -153,6 +186,11 @@ export const RUNTIME_CONFIG_COPY = {
   dropLabel: (label: string) => `Drop ${label}`,
   chainOff: (labels: string[]) =>
     `Off: ${labels.join(', ')}. To bring one back, discard your changes, reset to the default or restore an earlier version.`,
+  number: (value: string, unit?: string) => (unit ? `${value} ${unit}` : value),
+  weights: (values: string[]) => values.join(' · '),
+  weightsAddUp: 'Adds up to 1.00',
+  weightsOff: (sum: string) => `Adds up to ${sum}; needs 1.00`,
+  weightsMalformed: 'Each weight must be a number, such as 0.45',
   textPreview: (firstLine: string) => `${firstLine}…`,
   linesChanged: (added: number, removed: number) =>
     [added && `${lineCount(added)} added`, removed && `${added ? removed : lineCount(removed)} removed`]

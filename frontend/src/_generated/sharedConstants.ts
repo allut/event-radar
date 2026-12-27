@@ -8,6 +8,7 @@ export const PERSONA_PRIMARY_WEIGHT_THRESHOLD = 1.0;
 export const PERSONA_SECONDARY_WEIGHT = 0.4;
 export const PERSONA_TERTIARY_WEIGHT = 0.2;
 export const PERSONA_MAX_SELECTABLE = 3;
+export const RANKING_WEIGHT_SUM_TOLERANCE = 1e-09;
 export const DEFAULT_CURRENCY = 'EUR';
 
 export const LOCALES = [
@@ -133,10 +134,17 @@ export const RUNTIME_TYPE_SELECTORS = 'selectors';
 export const RUNTIME_TYPE_LONG_TEXT = 'long_text';
 export const RUNTIME_TYPE_PROVIDER_CHAIN = 'provider_chain';
 export const RUNTIME_TYPE_LLM_PROVIDER = 'llm_provider';
+export const RUNTIME_TYPE_NUMBER = 'number';
+export const RUNTIME_TYPE_SCORE_WEIGHTS = 'score_weights';
+export const RUNTIME_TYPE_CATEGORY_CAPS = 'category_caps';
 export const RUNTIME_KEY_OPERATOR_NAME = 'operator.name';
 export const RUNTIME_KEY_OPERATOR_REGISTRY_CODE = 'operator.registry_code';
 export const RUNTIME_KEY_OPERATOR_SEAT = 'operator.seat';
 export const RUNTIME_KEY_OPERATOR_VAT_NUMBER = 'operator.vat_number';
+export const RUNTIME_KEY_SCORE_WEIGHTS = 'ranking.score_weights';
+export const RUNTIME_KEY_RECENCY_DECAY_DAYS = 'ranking.recency_decay_days';
+export const RUNTIME_KEY_DAILY5_CATEGORY_CAPS = 'ranking.daily5_category_caps';
+export const RUNTIME_KEY_FORYOU_MIN_AFFINITY = 'ranking.foryou_min_affinity';
 export const OPERATOR_VAT_NUMBER_PATTERN = 'EE[0-9]{9}';
 export const PROMOTION_VAT_RATE_PERCENT = 24;
 

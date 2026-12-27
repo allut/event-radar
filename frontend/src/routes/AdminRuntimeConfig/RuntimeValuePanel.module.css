@@ -93,6 +93,56 @@ select.input.fieldInput { appearance: auto; }
   grid-column: 2;
 }
 
+.number {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.input.numberInput { width: var(--admin-number-input-width); }
+
+/* The score weights: a stacked bar of their shares over an input for each. */
+.weightsBar {
+  display: flex;
+  height: var(--space-3);
+  margin-bottom: var(--space-2);
+  background: var(--bg-raised);
+  border: var(--border-w-hair) solid var(--border-subtle);
+}
+.weightsBar span { transition: width var(--transition); }
+
+.weights {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.weight {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.weightKey {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-right: var(--space-1);
+}
+
+/* In form order. */
+.weight0 { background: var(--accent); }
+.weight1 { background: var(--accent-mid); }
+.weight2 { background: var(--accent-soft); }
+.weight3 { background: var(--accent-muted); }
+.weight4 { background: var(--accent-light); }
+
+.sum {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--danger);
+}
+.sum.ok { color: var(--success); }
+
 /* The LLM provider chain, numbered in the order a prompt tries it. */
 .chain {
   list-style: none;
