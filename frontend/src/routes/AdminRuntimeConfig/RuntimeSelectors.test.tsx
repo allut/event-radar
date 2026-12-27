@@ -1,24 +1,19 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import AdminApp from '../AdminApp';
-import { ApiError } from '../../api/client';
-import { ROUTES } from '../../constants/routes';
-import { setAdminSignedInHint } from '../../lib/adminAuth';
-import { renderWithProviders } from '../../test/utils';
-
-vi.mock('../../api/client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../api/client')>()),
-  adminApi: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}));
-
-import { adminApi } from '../../api/client';
-const mockGet = vi.mocked(adminApi.get);
-const mockPut = vi.mocked(adminApi.put);
+import {
+  ApiError,
+  AT_REPO_DEFAULT,
+  FIRST,
+  type HistoryEntry,
+  mockPut,
+  openRuntimeConfig,
+  openRuntimeRow,
+  overridden,
+  SECOND,
+  serveRuntimeConfig,
+} from '../../test/runtimeConfigPage';
 
 const KUMU_URL = '/admin/runtime-config/selectors.kumu';
-const FIRST = '2026-12-01T10:00:00.000001+00:00';
-const SECOND = '2026-12-02T10:00:00.000002+00:00';
 
 const DEFAULT = { title: 'h2.title', card: 'li.item', image: 'img.cover' };
 // The store returns an object's keys in its own order.
@@ -28,56 +23,34 @@ const stored = (changes: Partial<typeof DEFAULT> = {}) => {
 };
 
 const KUMU = {
+  ...AT_REPO_DEFAULT,
   key: 'selectors.kumu',
   area: 'selectors',
   label: 'Kumu',
-  kind: 'tunable',
   type: 'selectors',
   fields: [
     { name: 'title', label: 'Title', required: true, choices: [] },
     { name: 'card', label: 'Card', required: true, choices: [] },
     { name: 'image', label: 'Image', required: false, choices: [] },
   ],
-  state: 'repo_default',
   value: DEFAULT as unknown,
   default: DEFAULT as unknown,
-  override: null as unknown,
-  written_against: null as unknown,
-  updated_at: null as string | null,
 };
 type Row = typeof KUMU;
 
-const overridden = (override: unknown, rest: Partial<Row> = {}): Row =>
-  ({ ...KUMU, state: 'override', value: override, override, updated_at: FIRST, ...rest });
-
 /** What the mocked server holds; a test changes it before a refetch. */
 let row: Row;
-let history: { id: number; old: unknown; new: unknown; created_at: string }[];
+let history: HistoryEntry[];
 
 describe('Editing scrape selectors', () => {
   beforeEach(() => {
-    for (const mock of [mockGet, mockPut]) mock.mockReset();
-    setAdminSignedInHint();
     row = KUMU;
     history = [];
-    mockGet.mockImplementation(async (path: string) =>
-      path.endsWith('/history') ? { history } : { values: [row], orphaned: [] });
+    serveRuntimeConfig(() => ({ values: [row], history }));
   });
 
-  afterEach(() => localStorage.clear());
-
-  async function openPage() {
-    const user = userEvent.setup();
-    renderWithProviders(<AdminApp />, { route: ROUTES.adminRuntimeConfig });
-    await screen.findByRole('table', { name: 'Scrape selectors' });
-    return user;
-  }
-
-  async function openRow() {
-    const user = await openPage();
-    await user.click(screen.getByRole('button', { name: 'Edit Kumu' }));
-    return user;
-  }
+  const openPage = () => openRuntimeConfig('Scrape selectors');
+  const openRow = () => openRuntimeRow('Edit Kumu');
 
   const ledgerRow = () => screen.getByRole('row', { name: /selectors\.kumu/ });
   const field = (name: RegExp) => screen.getByRole('textbox', { name });
@@ -89,7 +62,7 @@ describe('Editing scrape selectors', () => {
   });
 
   it('lists only the selectors an override changes', async () => {
-    row = overridden(stored({ title: 'h3.new', image: '' }));
+    row = overridden(KUMU, stored({ title: 'h3.new', image: '' }));
     await openPage();
     const cell = within(ledgerRow()).getByText(/h3\.new/);
     expect(cell.textContent).toBe('Title: h3.new\nImage: (none)');
@@ -104,7 +77,7 @@ describe('Editing scrape selectors', () => {
     await user.clear(field(/^Title/));
     await user.type(field(/^Title/), ' h3.new ');
     await user.clear(field(/^Image/));
-    mockPut.mockImplementation(async () => { row = overridden(stored({ title: 'h3.new', image: '' })); });
+    mockPut.mockImplementation(async () => { row = overridden(KUMU, stored({ title: 'h3.new', image: '' })); });
     await user.click(save());
 
     expect(mockPut).toHaveBeenCalledExactlyOnceWith(KUMU_URL, {
@@ -147,7 +120,7 @@ describe('Editing scrape selectors', () => {
     await user.type(field(/^Title/), '.mine');
     const theirs = stored({ card: 'li.theirs' });
     mockPut.mockImplementationOnce(async () => {
-      row = overridden(theirs, { updated_at: SECOND });
+      row = overridden(KUMU, theirs, { updated_at: SECOND });
       throw new ApiError(409, 'Changed', undefined, undefined, { current: { value: theirs, updated_at: SECOND } });
     });
     await user.click(save());
@@ -165,7 +138,7 @@ describe('Editing scrape selectors', () => {
   });
 
   it('restores an earlier version and marks the one that applies', async () => {
-    row = overridden(stored({ title: 'h3.now' }));
+    row = overridden(KUMU, stored({ title: 'h3.now' }));
     history = [
       { id: 2, old: stored({ title: 'h3.old' }), new: stored({ title: 'h3.now' }), created_at: SECOND },
       { id: 1, old: null, new: stored({ title: 'h3.old' }), created_at: FIRST },
@@ -185,7 +158,7 @@ describe('Editing scrape selectors', () => {
 
   describe('a stale override', () => {
     const stale = (override: unknown): Row =>
-      overridden(override, { state: 'stale', written_against: stored({ title: 'h1.old' }) });
+      overridden(KUMU, override, { state: 'stale', written_against: stored({ title: 'h1.old' }) });
 
     it('compares only the selectors that differ', async () => {
       row = stale(stored({ title: 'h3.mine' }));

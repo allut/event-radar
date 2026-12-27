@@ -1,76 +1,49 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import AdminApp from '../AdminApp';
-import { ApiError } from '../../api/client';
-import { ROUTES } from '../../constants/routes';
-import { setAdminSignedInHint } from '../../lib/adminAuth';
-import { renderWithProviders } from '../../test/utils';
-
-vi.mock('../../api/client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../api/client')>()),
-  adminApi: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}));
-
-import { adminApi } from '../../api/client';
-const mockGet = vi.mocked(adminApi.get);
-const mockPut = vi.mocked(adminApi.put);
+import {
+  ApiError,
+  AT_REPO_DEFAULT,
+  FIRST,
+  type HistoryEntry,
+  mockPut,
+  openRuntimeConfig,
+  openRuntimeRow,
+  overridden,
+  SECOND,
+  serveRuntimeConfig,
+} from '../../test/runtimeConfigPage';
 
 const DEDUP_URL = '/admin/runtime-config/prompts.dedup';
-const FIRST = '2026-12-01T10:00:00.000001+00:00';
-const SECOND = '2026-12-02T10:00:00.000002+00:00';
 
 const lines = (...text: string[]) => text.join('\n');
 const DEFAULT = lines('Same event?', 'one', 'two', 'three', 'four', 'five', 'Be strict.');
 const MINE = DEFAULT.replace('Be strict.', 'Be lenient.');
 
 const DEDUP = {
+  ...AT_REPO_DEFAULT,
   key: 'prompts.dedup',
   area: 'prompts',
   label: 'Dedup prompt',
-  kind: 'tunable',
   type: 'long_text',
   fields: [],
-  state: 'repo_default',
   value: DEFAULT as unknown,
   default: DEFAULT as unknown,
-  override: null as unknown,
-  written_against: null as unknown,
-  updated_at: null as string | null,
 };
 type Row = typeof DEDUP;
 
-const overridden = (override: unknown, rest: Partial<Row> = {}): Row =>
-  ({ ...DEDUP, state: 'override', value: override, override, updated_at: FIRST, ...rest });
-
 /** What the mocked server holds; a test changes it before a refetch. */
 let row: Row;
-let history: { id: number; old: unknown; new: unknown; created_at: string }[];
+let history: HistoryEntry[];
 
 describe('Editing LLM prompts', () => {
   beforeEach(() => {
-    for (const mock of [mockGet, mockPut]) mock.mockReset();
-    setAdminSignedInHint();
     row = DEDUP;
     history = [];
-    mockGet.mockImplementation(async (path: string) =>
-      path.endsWith('/history') ? { history } : { values: [row], orphaned: [] });
+    serveRuntimeConfig(() => ({ values: [row], history }));
   });
 
-  afterEach(() => localStorage.clear());
-
-  async function openPage() {
-    const user = userEvent.setup();
-    renderWithProviders(<AdminApp />, { route: ROUTES.adminRuntimeConfig });
-    await screen.findByRole('table', { name: 'LLM prompts' });
-    return user;
-  }
-
-  async function openRow() {
-    const user = await openPage();
-    await user.click(screen.getByRole('button', { name: 'Edit Dedup prompt' }));
-    return user;
-  }
+  const openPage = () => openRuntimeConfig('LLM prompts');
+  const openRow = () => openRuntimeRow('Edit Dedup prompt');
 
   const ledgerRow = () => screen.getByRole('row', { name: /prompts\.dedup/ });
   const editor = () => screen.getByRole('textbox', { name: 'Dedup prompt' });
@@ -86,7 +59,7 @@ describe('Editing LLM prompts', () => {
   });
 
   it('says how many lines an override changes', async () => {
-    row = overridden(`${MINE}\nAnswer in JSON.`);
+    row = overridden(DEDUP, `${MINE}\nAnswer in JSON.`);
     await openPage();
     expect(within(ledgerRow()).getByText(/Same event\?…/).textContent).toBe('Same event?…\n2 lines added, 1 removed');
   });
@@ -97,7 +70,7 @@ describe('Editing LLM prompts', () => {
     expect(editor()).toHaveValue(DEFAULT);
     expect(save()).toBeDisabled();
     rewrite(MINE);
-    mockPut.mockImplementation(async () => { row = overridden(MINE); });
+    mockPut.mockImplementation(async () => { row = overridden(DEDUP, MINE); });
     await user.click(save());
     expect(mockPut).toHaveBeenCalledExactlyOnceWith(DEDUP_URL, { value: MINE, expected_updated_at: null });
     expect(await screen.findByRole('status')).toHaveTextContent(
@@ -133,7 +106,7 @@ describe('Editing LLM prompts', () => {
     ['an override', MINE.replace('two', '2'), '− 2', '+ two'],
     ['the repo default', null, '− Be strict.', '+ Be lenient.'],
   ])('compares the draft line by line with %s that someone else saved', async (_, theirs, removed, added) => {
-    row = overridden(DEFAULT.replace('one', '1'));
+    row = overridden(DEDUP, DEFAULT.replace('one', '1'));
     const user = await openRow();
     rewrite(MINE);
     mockPut.mockRejectedValue(
@@ -148,7 +121,7 @@ describe('Editing LLM prompts', () => {
   });
 
   it('sums up each version in the history', async () => {
-    row = overridden(MINE);
+    row = overridden(DEDUP, MINE);
     history = [
       { id: 3, old: DEFAULT, new: MINE, created_at: SECOND },
       { id: 2, old: null, new: `${DEFAULT}\nx\ny`, created_at: FIRST },
@@ -165,7 +138,7 @@ describe('Editing LLM prompts', () => {
   });
 
   it('shows what a deploy changed under a stale override', async () => {
-    row = overridden(MINE, { state: 'stale', written_against: DEFAULT.replace('Same', 'Identical') });
+    row = overridden(DEDUP, MINE, { state: 'stale', written_against: DEFAULT.replace('Same', 'Identical') });
     const user = await openRow();
     const stale = screen.getByRole('group', { name: 'Stale override' });
     const changed = diffLines(within(stale).getByRole('group', { name: 'What the new default changed' }));

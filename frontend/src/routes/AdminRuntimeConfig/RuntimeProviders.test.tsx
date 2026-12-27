@@ -1,38 +1,26 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import AdminApp from '../AdminApp';
-import { ApiError } from '../../api/client';
-import { ROUTES } from '../../constants/routes';
-import { setAdminSignedInHint } from '../../lib/adminAuth';
-import { renderWithProviders } from '../../test/utils';
-
-vi.mock('../../api/client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../api/client')>()),
-  adminApi: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}));
-
-import { adminApi } from '../../api/client';
-const mockGet = vi.mocked(adminApi.get);
-const mockPut = vi.mocked(adminApi.put);
+import type { UserEvent } from '@testing-library/user-event';
+import {
+  ApiError,
+  AT_REPO_DEFAULT,
+  FIRST,
+  type HistoryEntry,
+  mockPut,
+  openRuntimeConfig,
+  openRuntimeRow,
+  overridden,
+  SECOND,
+  serveRuntimeConfig,
+} from '../../test/runtimeConfigPage';
 
 const CHAIN_URL = '/admin/runtime-config/llm.provider_order';
 const GROQ_URL = '/admin/runtime-config/llm.provider.groq';
-const FIRST = '2026-12-01T10:00:00.000001+00:00';
-const SECOND = '2026-12-02T10:00:00.000002+00:00';
 
-const BASE = {
-  area: 'llm',
-  kind: 'tunable',
-  state: 'repo_default',
-  override: null as unknown,
-  written_against: null as unknown,
-  updated_at: null as string | null,
-  warning: null as string | null,
-};
 const ORDER = ['groq', 'cloudflare', 'third'];
 const CHAIN = {
-  ...BASE,
+  ...AT_REPO_DEFAULT,
+  area: 'llm',
   key: 'llm.provider_order',
   label: 'Provider chain',
   type: 'provider_chain',
@@ -48,7 +36,8 @@ type Row = typeof CHAIN;
 
 const SETTINGS = { model: 'openai/gpt-oss-120b', max_tokens: 900, reasoning_effort: 'low' as string | null };
 const GROQ: Row = {
-  ...BASE,
+  ...AT_REPO_DEFAULT,
+  area: 'llm',
   key: 'llm.provider.groq',
   label: 'Groq',
   type: 'llm_provider',
@@ -61,39 +50,21 @@ const GROQ: Row = {
   default: SETTINGS,
 };
 
-const overridden = (row: Row, override: unknown, rest: Partial<Row> = {}): Row =>
-  ({ ...row, state: 'override', value: override, override, updated_at: FIRST, ...rest });
-
 /** What the mocked server holds; a test changes it before a refetch. */
 let chain: Row;
 let groq: Row;
-let history: { id: number; old: unknown; new: unknown; created_at: string }[];
+let history: HistoryEntry[];
 
 describe('Editing the LLM providers', () => {
   beforeEach(() => {
-    for (const mock of [mockGet, mockPut]) mock.mockReset();
-    setAdminSignedInHint();
     chain = CHAIN;
     groq = GROQ;
     history = [];
-    mockGet.mockImplementation(async (path: string) =>
-      path.endsWith('/history') ? { history } : { values: [chain, groq], orphaned: [] });
+    serveRuntimeConfig(() => ({ values: [chain, groq], history }));
   });
 
-  afterEach(() => localStorage.clear());
-
-  async function openPage() {
-    const user = userEvent.setup();
-    renderWithProviders(<AdminApp />, { route: ROUTES.adminRuntimeConfig });
-    await screen.findByRole('table', { name: 'LLM providers' });
-    return user;
-  }
-
-  async function openRow(label: string) {
-    const user = await openPage();
-    await user.click(screen.getByRole('button', { name: `Edit ${label}` }));
-    return user;
-  }
+  const openPage = () => openRuntimeConfig('LLM providers');
+  const openRow = (label: string) => openRuntimeRow(`Edit ${label}`);
 
   const button = (name: string) => screen.getByRole('button', { name });
   const save = () => button('Save');
@@ -199,7 +170,7 @@ describe('Editing the LLM providers', () => {
     const maxTokens = () => screen.getByRole('textbox', { name: 'Max tokens' });
     const effort = () => screen.getByRole('combobox', { name: /^Reasoning effort/ });
 
-    async function retype(user: ReturnType<typeof userEvent.setup>, input: HTMLElement, text: string) {
+    async function retype(user: UserEvent, input: HTMLElement, text: string) {
       await user.clear(input);
       await user.type(input, text);
     }
