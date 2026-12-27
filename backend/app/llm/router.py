@@ -1,8 +1,9 @@
-"""LLM provider chain: Groq → Cloudflare Workers AI.
+"""The LLM provider chain, in the order an admin set (app/runtime_config/llm.py).
 
 Entry point: ``llm_json(task, prompt, db)``
 
-- Tries providers in priority order; skips any whose API key is empty.
+- Reads the chain and each provider's settings on every call.
+- Tries providers in chain order; skips any whose API key is empty.
 - Falls through on 429 (rate limit) and network/parse errors.
 - Caches successful responses by content_hash in ``llm_calls`` so identical
   prompts are never re-sent to the LLM.
@@ -33,11 +34,16 @@ from app.constants.llm import (
     LLM_FAILURE_TRUNCATED,
     LLM_FINISH_REASON_LENGTH,
     LLM_LOG_CONTENT_EXCERPT_CHARS,
-    LLM_MAX_TOKENS,
     LLM_PROVIDERS,
     LLM_REQUEST_TIMEOUT_SECONDS,
 )
 from app.constants.log_events import LOG_EVENT_LLM_DEGRADED
+from app.constants.runtime_config import (
+    RUNTIME_KEY_LLM_PROVIDER,
+    RUNTIME_KEY_PROVIDER_CHAIN,
+)
+from app.runtime_config.llm import ProviderSettings
+from app.runtime_config.store import runtime_value
 
 log = logging.getLogger(__name__)
 
@@ -141,7 +147,7 @@ async def prefetch_llm_cache(
     return cache
 
 
-def _provider_base_url(provider: dict[str, Any]) -> str:
+def _provider_base_url(provider: dict[str, str]) -> str:
     """Provider base URL — a literal, or a settings attr when it's deployment-specific
     (Cloudflare Workers AI embeds the account id in the path)."""
     attr = provider.get("base_url_attr")
@@ -150,23 +156,40 @@ def _provider_base_url(provider: dict[str, Any]) -> str:
     return str(provider["base_url"])
 
 
-def provider_request(
-    provider: dict[str, Any], prompt: str
-) -> tuple[str, dict[str, str], dict[str, Any]] | None:
-    """``(url, headers, json_body)`` of one chat call to ``provider``, or None
-    when its key or base URL is unset. ``scripts/llm_provider_probe.py`` sends
-    the same request, so a probe answer is what ``llm_json`` would get."""
+def _provider_connection(name: str) -> tuple[str, str] | None:
+    """``(base_url, api_key)`` of one provider, or None when either is unset."""
+    provider = LLM_PROVIDERS[name]
     api_key: str = getattr(settings, provider["key_attr"], "")
     base_url = _provider_base_url(provider)
-    if not api_key or not base_url:
+    return (base_url, api_key) if api_key and base_url else None
+
+
+def provider_settings(name: str) -> ProviderSettings:
+    """The model and limits that apply to one provider now."""
+    current: ProviderSettings = runtime_value(
+        RUNTIME_KEY_LLM_PROVIDER.format(name=name)
+    )
+    return current
+
+
+def provider_request(
+    name: str, tuned: ProviderSettings, prompt: str
+) -> tuple[str, dict[str, str], dict[str, Any]] | None:
+    """``(url, headers, json_body)`` of one chat call to the provider ``name``,
+    or None when its key or base URL is unset. ``scripts/llm_provider_probe.py``
+    sends the same request, so a probe answer is what ``llm_json`` would get."""
+    connection = _provider_connection(name)
+    if connection is None:
         return None
+    base_url, api_key = connection
     payload: dict[str, Any] = {
-        "model": provider["model"],
+        "model": tuned.model,
         "messages": [{"role": "user", "content": prompt}],
         "response_format": {"type": "json_object"},
-        "max_tokens": provider.get("max_tokens", LLM_MAX_TOKENS),
+        "max_tokens": tuned.max_tokens,
     }
-    payload.update(provider.get("params", {}))
+    if tuned.reasoning_effort is not None:
+        payload["reasoning_effort"] = tuned.reasoning_effort
     headers = {AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"}
     return f"{base_url}/chat/completions", headers, payload
 
@@ -179,17 +202,19 @@ def llm_http_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=LLM_REQUEST_TIMEOUT_SECONDS)
 
 
+def chain_available(chain: Iterable[str]) -> bool:
+    """True if at least one provider of ``chain`` has an API key configured."""
+    return any(_provider_connection(name) is not None for name in chain)
+
+
 def llm_available() -> bool:
-    """True if at least one provider in the chain has an API key configured.
+    """True if at least one provider in the current chain has an API key configured.
 
     Lets callers degrade to a non-LLM path (e.g. the dedup pass falling back to
     rule-only clustering) instead of issuing calls that would all fail when no
     key is set — local dev, or lapsed keys in production.
     """
-    return any(
-        getattr(settings, p["key_attr"], "") and _provider_base_url(p)
-        for p in LLM_PROVIDERS
-    )
+    return chain_available(runtime_value(RUNTIME_KEY_PROVIDER_CHAIN))
 
 
 async def llm_json(
@@ -265,8 +290,9 @@ async def llm_json(
         db.add(record)
         errors.append(msg)
 
-    for provider in LLM_PROVIDERS:
-        request = provider_request(provider, prompt)
+    for provider in runtime_value(RUNTIME_KEY_PROVIDER_CHAIN):
+        tuned = provider_settings(provider)
+        request = provider_request(provider, tuned, prompt)
         if request is None:
             continue
         url, headers, payload = request
@@ -275,13 +301,13 @@ async def llm_json(
             task=task,
             event_id=event_id,
             content_hash=content_hash,
-            provider=provider["name"],
-            model=provider["model"],
+            provider=provider,
+            model=tuned.model,
         )
 
         try:
             # Not routed through the shared retrying http_post: the provider
-            # fallback chain (LLM_PROVIDERS, tried in order below) IS the retry
+            # fallback chain (each provider tried in order) IS the retry
             # strategy for this call — tenacity backoff on each provider would
             # fight the chain by delaying the fallback to the next one instead
             # of failing fast into it.
@@ -294,13 +320,11 @@ async def llm_json(
                     resp = await client.post(url, headers=headers, json=payload)
 
             if resp.status_code == http.HTTPStatus.TOO_MANY_REQUESTS:
-                log.warning(
-                    "llm rate-limited: provider=%s task=%s", provider["name"], task
-                )
+                log.warning("llm rate-limited: provider=%s task=%s", provider, task)
                 _record_attempt_failure(
                     record,
                     LLM_FAILURE_RATE_LIMITED,
-                    f"{provider['name']}: 429 rate-limited",
+                    f"{provider}: 429 rate-limited",
                 )
                 continue
 
@@ -324,7 +348,7 @@ async def llm_json(
                 log.warning(
                     "llm response parse failed: provider=%s finish_reason=%s "
                     "error=%s len=%d head=%r tail=%r",
-                    provider["name"],
+                    provider,
                     finish_reason,
                     exc,
                     len(content),
@@ -336,16 +360,16 @@ async def llm_json(
                 _record_attempt_failure(
                     record,
                     LLM_FAILURE_PARSE_ERROR,
-                    f"{provider['name']}: JSON parse error — {exc}",
+                    f"{provider}: JSON parse error — {exc}",
                 )
                 continue
 
             record.response_json = result
             db.add(record)
-            model_label = f"{provider['name']}/{provider['model']}"
+            model_label = f"{provider}/{tuned.model}"
             log.debug(
                 "llm success: provider=%s task=%s tokens=%s+%s",
-                provider["name"],
+                provider,
                 task,
                 record.prompt_tokens,
                 record.completion_tokens,
@@ -355,41 +379,37 @@ async def llm_json(
         except _TruncatedResponse as exc:
             log.warning(
                 "llm response truncated: provider=%s task=%s completion_tokens=%s",
-                provider["name"],
+                provider,
                 task,
                 record.completion_tokens,
             )
             _record_attempt_failure(
-                record, LLM_FAILURE_TRUNCATED, f"{provider['name']}: truncated — {exc}"
+                record, LLM_FAILURE_TRUNCATED, f"{provider}: truncated — {exc}"
             )
         except httpx.HTTPStatusError as exc:
             log.warning(
                 "llm HTTP error: provider=%s status=%s",
-                provider["name"],
+                provider,
                 exc.response.status_code,
             )
             _record_attempt_failure(
                 record,
                 LLM_FAILURE_HTTP_ERROR,
-                f"{provider['name']}: HTTP {exc.response.status_code}",
+                f"{provider}: HTTP {exc.response.status_code}",
             )
         except httpx.HTTPError as exc:
-            log.warning(
-                "llm network error: provider=%s error=%s", provider["name"], exc
-            )
+            log.warning("llm network error: provider=%s error=%s", provider, exc)
             _record_attempt_failure(
                 record,
                 LLM_FAILURE_NETWORK_ERROR,
-                f"{provider['name']}: network error — {exc}",
+                f"{provider}: network error — {exc}",
             )
         except (KeyError, IndexError) as exc:
-            log.warning(
-                "llm response shape error: provider=%s error=%s", provider["name"], exc
-            )
+            log.warning("llm response shape error: provider=%s error=%s", provider, exc)
             _record_attempt_failure(
                 record,
                 LLM_FAILURE_BAD_SHAPE,
-                f"{provider['name']}: unexpected response shape — {exc}",
+                f"{provider}: unexpected response shape — {exc}",
             )
 
     raise LLMError(

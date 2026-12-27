@@ -70,6 +70,12 @@ export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: strin
     saved: 'A running job uses it from its next item.',
     removed: 'A running job uses the repo default from its next item.',
   },
+  llm: {
+    label: 'LLM providers',
+    note: 'A prompt goes to the first provider in the chain, then to the next one if it fails. A provider left out is off. A change applies from the next prompt, and cached answers are kept.',
+    saved: 'It applies from the next prompt; cached answers are kept.',
+    removed: 'The repo default applies from the next prompt; cached answers are kept.',
+  },
   selectors: {
     label: 'Scrape selectors',
     note: 'The CSS selectors that find each field on a source’s pages. When a site changes its markup, fix them here.',
@@ -110,6 +116,7 @@ export const RUNTIME_TOAST_CLEAR_DELAY_MS = 8000;
 export const RUNTIME_DIFF_LONGEST_RUN = 4;
 export const RUNTIME_DIFF_MARKS = { same: '  ', fold: '  ', removed: '− ', added: '+ ' } as const;
 
+const NONE = '(none)';
 const lineCount = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
 
 export const RUNTIME_CONFIG_COPY = {
@@ -135,7 +142,17 @@ export const RUNTIME_CONFIG_COPY = {
   reset: 'Reset to default',
   repoDefault: 'Repo default',
   selectorCount: (n: number) => `${n} ${n === 1 ? 'selector' : 'selectors'}`,
-  selectorLine: (label: string, selector: string) => `${label}: ${selector || '(none)'}`,
+  none: NONE,
+  fieldLine: (label: string, value: string) => `${label}: ${value || NONE}`,
+  chain: (labels: string[]) => labels.join(' → '),
+  moveUp: 'Up',
+  moveUpLabel: (label: string) => `Move ${label} up`,
+  moveDown: 'Down',
+  moveDownLabel: (label: string) => `Move ${label} down`,
+  drop: 'Drop',
+  dropLabel: (label: string) => `Drop ${label}`,
+  chainOff: (labels: string[]) =>
+    `Off: ${labels.join(', ')}. To bring one back, discard your changes, reset to the default or restore an earlier version.`,
   textPreview: (firstLine: string) => `${firstLine}…`,
   linesChanged: (added: number, removed: number) =>
     [added && `${lineCount(added)} added`, removed && `${added ? removed : lineCount(removed)} removed`]

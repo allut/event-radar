@@ -6,7 +6,9 @@ import {
   RUNTIME_STATE_STALE,
   RUNTIME_STATE_SUPPLIED,
   RUNTIME_TYPE_BOOLEAN,
+  RUNTIME_TYPE_LLM_PROVIDER,
   RUNTIME_TYPE_LONG_TEXT,
+  RUNTIME_TYPE_PROVIDER_CHAIN,
   RUNTIME_TYPE_SELECTORS,
 } from '../_generated/sharedConstants';
 import {
@@ -17,11 +19,13 @@ import {
 import { relativeTimeFromNow } from '../utils/intlFormat';
 import { lineDiff } from '../utils/lineDiff';
 
-/** One field of a value that is an object, in form order. */
+/** One field of a value that is an object, in form order, or one item a list may hold. */
 export interface RuntimeValueField {
   name: string;
   label: string;
   required: boolean;
+  /** The only texts it takes. Empty when it takes any. */
+  choices: string[];
 }
 
 export interface RuntimeValue {
@@ -30,7 +34,7 @@ export interface RuntimeValue {
   label: string;
   kind: string;
   type: string;
-  /** Empty unless the value is an object. */
+  /** Empty unless the value is an object or a list. */
   fields: RuntimeValueField[];
   state: Exclude<RuntimeState, typeof RUNTIME_STATE_ORPHANED>;
   value: unknown;
@@ -40,6 +44,8 @@ export interface RuntimeValue {
   /** The repo default a stale override was written against. */
   written_against: unknown;
   updated_at: string | null;
+  /** Why what applies can't work in this environment. Never blocks a save. */
+  warning: string | null;
 }
 
 export interface OrphanedOverride {
@@ -67,11 +73,11 @@ export interface StoredOverride {
   updated_at: string | null;
 }
 
-/** A source's scrape selectors by field name. */
-export type SelectorSet = Record<string, string>;
+/** What a form's inputs hold, by field name: always text, whatever type is saved. */
+export type FieldTexts = Record<string, string>;
 
-/** What an editor holds: a text, or one source's selectors. */
-export type EditorValue = string | SelectorSet;
+/** What an editor holds: a text, a form or an ordered list. */
+export type EditorValue = string | FieldTexts | string[];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -95,8 +101,14 @@ export const isPrivate = (row: RuntimeValue): boolean => row.kind === RUNTIME_KI
 /** A switch: saved by its toggle, so it has no text editor and no draft. */
 export const isSwitch = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_BOOLEAN;
 
-/** One source's scrape selectors: edited as a form with a field for each. */
-export const isSelectors = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_SELECTORS;
+const isSelectors = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_SELECTORS;
+
+/** One source's scrape selectors, or one LLM provider's settings: edited as a
+ * form with a field for each. */
+export const isForm = (row: RuntimeValue): boolean => isSelectors(row) || row.type === RUNTIME_TYPE_LLM_PROVIDER;
+
+/** The LLM provider chain: edited as an ordered list. */
+export const isChain = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_PROVIDER_CHAIN;
 
 /** An LLM prompt: edited in a textarea, and compared line by line. */
 export const isLongText = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_LONG_TEXT;
@@ -105,11 +117,23 @@ export const isLongText = (row: RuntimeValue): boolean => row.type === RUNTIME_T
  * `row.value`: an invalid override doesn't. */
 export const overrideOrDefault = (row: RuntimeValue, override: unknown): unknown => override ?? row.default;
 
-/** A selector set as a line for each field, or as JSON when a stored one no
- * longer has the row's fields. */
-function selectorLines(row: RuntimeValue, value: unknown, fields: RuntimeValueField[]): string {
-  if (!isObject(value) || row.fields.some(({ name }) => typeof value[name] !== 'string')) return formatRuntimeValue(value);
-  return fields.map(({ name, label }) => COPY.selectorLine(label, value[name] as string)).join('\n');
+/** An object as a line for each field, or as JSON when a stored one no longer has
+ * the row's fields. */
+function fieldLines(row: RuntimeValue, value: unknown, fields: RuntimeValueField[]): string {
+  if (!isObject(value) || row.fields.some(({ name }) => value[name] === undefined)) return formatRuntimeValue(value);
+  return fields.map(({ name, label }) => COPY.fieldLine(label, formatRuntimeValue(value[name] ?? ''))).join('\n');
+}
+
+/** What a field or a list item is called: its name when Event Radar no longer
+ * defines it. */
+export const fieldLabel = (fields: RuntimeValueField[], name: string): string =>
+  fields.find((field) => field.name === name)?.label ?? name;
+
+/** A whole value as text: a chain with its providers' labels, a form line by line. */
+export function describeValue(row: RuntimeValue, value: unknown): string {
+  if (isForm(row)) return fieldLines(row, value, row.fields);
+  if (!isChain(row) || !Array.isArray(value)) return formatRuntimeValue(value);
+  return COPY.chain(value.map((name) => fieldLabel(row.fields, String(name))));
 }
 
 /** The fields in which `values` aren't all the same. */
@@ -133,51 +157,77 @@ export function describeApplied(row: RuntimeValue): unknown {
     const [firstLine] = formatRuntimeValue(row.value).split('\n');
     return [COPY.textPreview(firstLine), linesChanged(row, row.value)].filter(Boolean).join('\n');
   }
-  if (!isSelectors(row)) return row.value;
+  if (!isSelectors(row)) return isForm(row) || isChain(row) ? describeValue(row, row.value) : row.value;
   const changed = differingFields(row, row.default, row.value);
-  return changed.length ? selectorLines(row, row.value, changed) : COPY.selectorCount(row.fields.length);
+  return changed.length ? fieldLines(row, row.value, changed) : COPY.selectorCount(row.fields.length);
 }
 
-/** A stored override as text, or what "no override" means for this row. Selectors
+/** A stored override as text, or what "no override" means for this row. Forms
  * show only what differs from the repo default, and a long text how much does. */
 export function describeOverride(row: RuntimeValue, override: unknown): string {
   if (override === null) return isPrivate(row) ? COPY.notSupplied : COPY.repoDefault;
   if (isLongText(row)) return linesChanged(row, override) || COPY.repoDefault;
-  if (!isSelectors(row)) return formatRuntimeValue(override);
+  if (!isForm(row)) return describeValue(row, override);
   const changed = differingFields(row, row.default, override);
-  return changed.length ? selectorLines(row, override, changed) : COPY.repoDefault;
+  return changed.length ? fieldLines(row, override, changed) : COPY.repoDefault;
 }
 
-/** The versions a stale override is reconciled from. Selectors show only the
+/** The versions a stale override is reconciled from. Forms show only the
  * fields in which these differ. */
 export function describeStale(row: RuntimeValue): { then: string; now: string; override: string } {
   const { written_against, default: now, override } = row;
-  const changed = isSelectors(row) ? differingFields(row, written_against, now, override) : null;
-  const describe = (value: unknown) => (changed ? selectorLines(row, value, changed) : formatRuntimeValue(value));
+  const changed = isForm(row) ? differingFields(row, written_against, now, override) : null;
+  const describe = (value: unknown) => (changed ? fieldLines(row, value, changed) : describeValue(row, value));
   return { then: describe(written_against), now: describe(now), override: describe(override) };
 }
 
+/** One field's input text: what is stored if the field can still hold it, else
+ * the repo default. */
+function fieldText({ required, choices }: RuntimeValueField, stored: unknown, repoDefault: unknown): string {
+  const usable = choices.length
+    ? choices.includes(stored as string) || (stored === null && !required)
+    : typeof stored === typeof repoDefault;
+  return formatRuntimeValue((usable ? stored : repoDefault) ?? '');
+}
+
 /** What the editor starts from: the stored value even when invalid, so it can be
- * fixed, else the repo default. A selector that an invalid value lacks starts from
- * its repo default. */
+ * fixed, else the repo default. A field that an invalid value lacks starts from its
+ * repo default, and a chain loses the providers Event Radar no longer defines. */
 export function editorValue(row: RuntimeValue, override: unknown): EditorValue {
   const value = overrideOrDefault(row, override);
-  if (isSelectors(row)) {
+  if (isForm(row)) {
     const stored = isObject(value) ? value : {};
-    const defaults = row.default as SelectorSet;
-    return Object.fromEntries(row.fields.map(({ name }) => {
-      const selector = stored[name];
-      return [name, typeof selector === 'string' ? selector : defaults[name]];
-    }));
+    const defaults = row.default as Record<string, unknown>;
+    return Object.fromEntries(row.fields.map((field) => [field.name, fieldText(field, stored[field.name], defaults[field.name])]));
+  }
+  if (isChain(row)) {
+    const stored = new Set(Array.isArray(value) ? value : []);
+    const known = [...stored].filter((name) => row.fields.some((field) => field.name === name));
+    return (known.length ? known : row.default) as string[];
   }
   return value === null ? '' : formatRuntimeValue(value);
 }
 
-/** Whether the form starts from something other than what is stored: it filled in
- * or left out a selector of an override from before a deploy changed the fields.
- * Saving it unchanged makes that override valid again. */
+/** What a save sends for an editor's value: texts without the spaces around them,
+ * and a form's texts in the types of its repo default. A number that isn't one goes
+ * as typed, for the server to refuse. */
+export function savedValue(row: RuntimeValue, value: EditorValue): unknown {
+  if (typeof value === 'string') return value.trim();
+  if (Array.isArray(value)) return value;
+  const defaults = row.default as Record<string, unknown>;
+  return Object.fromEntries(row.fields.map(({ name, choices }) => {
+    const text = value[name].trim();
+    if (choices.length) return [name, text || null];
+    return [name, typeof defaults[name] === 'number' && /^\d+$/.test(text) ? Number(text) : text];
+  }));
+}
+
+/** Whether the editor starts from something other than what is stored: it repaired
+ * an override from before a deploy changed the fields or the providers. Saving it
+ * unchanged makes that override valid again. */
 export const isRepaired = (row: RuntimeValue): boolean =>
-  isSelectors(row) && !sameValue(editorValue(row, row.override), overrideOrDefault(row, row.override));
+  (isForm(row) || isChain(row))
+  && !sameValue(savedValue(row, editorValue(row, row.override)), overrideOrDefault(row, row.override));
 
 /** What the row's state means, in a sentence. */
 export function stateLine(row: RuntimeValue): string {

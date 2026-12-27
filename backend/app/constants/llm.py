@@ -1,7 +1,5 @@
 """LLM router: providers, task names, token/batch limits, classify fallbacks, venue extraction, newsletter extraction."""
 
-from typing import Any
-
 # LLM
 LLM_MAX_PROMPT_CHARS = 1200  # cap on event text passed to classification prompt
 IMPORTANT_INFO_MAX_CHARS = 1200  # cap on Piletilevi "important info" text in the prompt
@@ -10,10 +8,6 @@ PRICE_CONTEXT_MAX_CHARS = 700  # cap on the price-lines digest passed to the pro
 # 30k-char organizer description (OWASP audit M-4).
 PRICE_CONTEXT_INPUT_MAX_CHARS = 20_000
 
-LLM_MAX_TOKENS = 400  # max completion tokens per LLM call
-# Completion cap for the reasoning providers. Prod classify p95 was 508 and max 598
-# at the old 600 cap (llm_calls_stats.py, #636), so long answers were truncating.
-LLM_REASONING_MAX_TOKENS = 900
 LLM_DEDUP_CONFIDENCE_THRESHOLD: float = (
     0.7  # minimum confidence to accept LLM same=true verdict
 )
@@ -120,29 +114,32 @@ LLM_TASK_NEWSLETTER = "newsletter_extract"
 NEWSLETTER_SUBJECT_MAX_LEN = 200
 NEWSLETTER_BODY_MAX_LEN = 1500
 
-LLM_PROVIDERS: list[dict[str, Any]] = [
-    {
-        "name": "groq",
+LLM_PROVIDER_GROQ = "groq"
+LLM_PROVIDER_CLOUDFLARE = "cloudflare"
+# Every LLM provider the repo knows, by name, and how to reach it. Which ones are
+# tried, in what order and with which model are runtime values:
+# app/runtime_config/llm.py.
+LLM_PROVIDERS: dict[str, dict[str, str]] = {
+    LLM_PROVIDER_GROQ: {
+        "label": "Groq",
         "base_url": "https://api.groq.com/openai/v1",
-        "model": "openai/gpt-oss-120b",
         "key_attr": "GROQ_API_KEY",
-        # gpt-oss-120b is a reasoning model: reasoning tokens precede the answer
-        # and count against max_tokens, so it gets a larger cap and lower effort.
-        "max_tokens": LLM_REASONING_MAX_TOKENS,
-        "params": {"reasoning_effort": "low"},
     },
-    {
-        "name": "cloudflare",
+    LLM_PROVIDER_CLOUDFLARE: {
+        "label": "Cloudflare Workers AI",
         # Base URL embeds the account id, so it comes from settings, not a literal here.
         "base_url_attr": "CLOUDFLARE_WORKERS_AI_BASE_URL",
-        "model": "@cf/openai/gpt-oss-120b",
         "key_attr": "CLOUDFLARE_WORKERS_AI_API_KEY",
-        # Same reasoning model as the Groq primary: reasoning tokens precede the
-        # answer and count against max_tokens, so it gets a larger cap and lower effort.
-        "max_tokens": LLM_REASONING_MAX_TOKENS,
-        "params": {"reasoning_effort": "low"},
     },
-]
+}
+# The most an admin may let one answer cost. Groq's free tier allows 8,000 tokens a
+# minute and counts max_tokens against it, so it would refuse any larger call.
+LLM_MAX_TOKENS_CEILING = 8000
+LLM_REASONING_EFFORTS: tuple[str, ...] = ("low", "medium", "high")
+LLM_PROVIDER_MAX_CHARS = 20
+LLM_MODEL_MAX_CHARS = 100
+# A "{provider}/{model}" label, as llm_json returns it.
+LLM_MODEL_LABEL_MAX_CHARS = LLM_PROVIDER_MAX_CHARS + 1 + LLM_MODEL_MAX_CHARS
 
 # An event whose suspect venue_name the LLM resolved to "no address" is not
 # re-offered to the venue-extract pass until this window passes

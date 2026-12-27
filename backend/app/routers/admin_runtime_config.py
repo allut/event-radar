@@ -36,7 +36,7 @@ from app.db import AsyncSessionLocal
 from app.models.audit import AdminAction
 from app.models.runtime_config import RuntimeOverride
 from app.rate_limit import limiter
-from app.routers.utils.runtime_config import commit_change
+from app.routers.utils.runtime_config import commit_change, runtime_warning
 from app.runtime_config.entry import RuntimeValue
 from app.runtime_config.registry import RUNTIME_VALUES
 from app.runtime_config.store import load_overrides, resolve
@@ -77,6 +77,7 @@ def _serialize(entry: RuntimeValue, row: RuntimeOverride | None) -> dict[str, An
         "override": row.value if row else None,
         "written_against": row.default_value if row and stale else None,
         "updated_at": row.updated_at.isoformat() if row else None,
+        "warning": runtime_warning(entry, resolved),
     }
 
 

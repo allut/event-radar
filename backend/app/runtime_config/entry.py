@@ -9,11 +9,14 @@ from typing import Any
 
 @dataclass(frozen=True)
 class RuntimeValueField:
-    """One field of a value that is an object, as the admin console's form shows it."""
+    """One field of a value that is an object, as the admin console's form shows it,
+    or one item that a list may hold. `choices` are the only texts a field takes;
+    empty when it takes any."""
 
     name: str
     label: str
     required: bool
+    choices: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -21,7 +24,8 @@ class RuntimeValue:
     """`validate` raises ValueError on a JSON value the app can't use, with a
     message that never quotes the value: it may be private. `parse` turns a
     valid JSON value into what callers read. `default` is in JSON form, and
-    stays None for a private value. `fields` describes an object, in form order."""
+    stays None for a private value. `fields` describes an object, in form order,
+    or what a list may hold."""
 
     key: str
     area: str

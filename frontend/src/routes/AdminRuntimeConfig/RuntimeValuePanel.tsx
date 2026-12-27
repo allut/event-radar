@@ -3,34 +3,30 @@ import { RUNTIME_STATE_STALE } from '../../_generated/sharedConstants';
 import { RUNTIME_CONFIG_COPY as COPY, RUNTIME_FIELDS } from '../../constants/runtimeConfig';
 import { storedOf, type RuntimeValueWrites, type RuntimeWrite } from '../../hooks/useRuntimeValueWrites';
 import {
+  describeValue,
   editorValue,
   formatRuntimeValue,
+  isForm,
   isLongText,
   isPrivate,
   isRepaired,
-  isSelectors,
   isSwitch,
   sameValue,
+  savedValue,
   stateLine,
-  type EditorValue,
+  type FieldTexts,
   type RuntimeValue,
-  type SelectorSet,
 } from '../../lib/runtimeConfig';
+import ChainEditor from './ChainEditor';
 import LineDiff from './LineDiff';
 import RuntimeValueHistory from './RuntimeValueHistory';
-import SelectorFields from './SelectorFields';
 import StaleOverride from './StaleOverride';
+import ValueFields from './ValueFields';
 import styles from './RuntimeValuePanel.module.css';
 
 interface RuntimeValuePanelProps {
   row: RuntimeValue;
   writes: RuntimeValueWrites;
-}
-
-/** What a save sends: the editor's value without the spaces around it. */
-function trimmed(value: EditorValue): EditorValue {
-  if (typeof value === 'string') return value.trim();
-  return Object.fromEntries(Object.entries(value).map(([name, selector]) => [name, selector.trim()]));
 }
 
 /** An open row: what its state means, the editor with its actions, its repo
@@ -39,6 +35,7 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   const { key, label, state, updated_at } = row;
   const field = RUNTIME_FIELDS[key];
   const editable = !isSwitch(row);
@@ -47,7 +44,7 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
   const { value: draft, base } = writes.draftOf(row);
   const dirty = writes.isDirty(key);
   const savable = dirty || isRepaired(row);
-  const value = trimmed(draft);
+  const value = savedValue(row, draft);
   const malformed = dirty && typeof value === 'string' && value && field?.format && !field.format.re.test(value) ? field.format.message : undefined;
   const error = malformed ?? writes.refusalOf(key);
 
@@ -63,7 +60,7 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
 
   function startAgain() {
     writes.setDraft(row, editorValue(row, null));
-    (textarea.current ?? input.current)?.focus();
+    (textarea.current ?? input.current ?? list.current)?.focus();
   }
 
   const textBox = {
@@ -102,13 +99,26 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
                   <input ref={input} type="text" className={styles.input} autoComplete="off" {...textBox} />
                 )}
               </>
+            ) : Array.isArray(draft) ? (
+              <>
+                <span className={styles.label}>{label}</span>
+                <ChainEditor
+                  label={label}
+                  noteId={`${id}-note`}
+                  providers={row.fields}
+                  chain={draft}
+                  readOnly={saving}
+                  listRef={list}
+                  onChange={(next) => writes.setDraft(row, next)}
+                />
+              </>
             ) : (
-              <SelectorFields
+              <ValueFields
                 label={label}
                 noteId={`${id}-note`}
                 fields={row.fields}
-                selectors={draft}
-                defaults={row.default as SelectorSet}
+                texts={draft}
+                defaults={editorValue(row, null) as FieldTexts}
                 readOnly={saving}
                 firstInput={input}
                 onChange={(next) => writes.setDraft(row, next)}
@@ -144,8 +154,8 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
         </div>
       </form>
       <div className={styles.side}>
-        {/* Each selector shows its own, where it differs. */}
-        {!isPrivate(row) && !isSelectors(row) && (
+        {/* Each field of a form shows its own, where it differs. */}
+        {!isPrivate(row) && !isForm(row) && (
           <RepoDefault row={row} draft={value} />
         )}
         <RuntimeValueHistory
@@ -159,8 +169,8 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
 }
 
 /** The repo default: for a long text, what the draft changes in it. */
-function RepoDefault({ row, draft }: { row: RuntimeValue; draft: EditorValue }) {
-  const repoDefault = formatRuntimeValue(row.default);
+function RepoDefault({ row, draft }: { row: RuntimeValue; draft: unknown }) {
+  const repoDefault = describeValue(row, row.default);
   if (!isLongText(row)) {
     return (
       <div>

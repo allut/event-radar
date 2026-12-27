@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import totp
 from app.auth.dependencies import get_current_admin
 from app.constants.auth import ADMIN_AUTH_MAX_FAILURES
+from app.llm import router
 from app.models.audit import AdminAction
 from app.models.runtime_config import RuntimeOverride
 from app.routers import admin_auth, admin_runtime_config
@@ -32,6 +33,8 @@ FIENTA = "sources.fienta.enabled"
 KUMU_SELECTORS = "selectors.kumu"
 VENUE_PROMPT = "prompts.venue_extract"
 DEDUP_PROMPT = "prompts.dedup"
+CHAIN = "llm.provider_order"
+GROQ = "llm.provider.groq"
 SECRET = pyotp.random_base32()
 
 
@@ -371,7 +374,12 @@ async def test_a_sources_selectors_are_one_value_with_a_field_for_each(console):
         next(f for f in row["fields"] if f["name"] == name)
         for name in ("title", "image")
     )
-    assert title == {"name": "title", "label": "Title", "required": True}
+    assert title == {
+        "name": "title",
+        "label": "Title",
+        "required": True,
+        "choices": [],
+    }
     assert image["required"] is False
 
 
@@ -511,6 +519,173 @@ async def test_a_prompt_wraps_only_what_its_default_wraps(console):
     assert resp.json()["detail"] == (
         "Dedup prompt must keep {title_b} directly inside <title_b>…</title_b>"
     )
+
+
+@pytest.fixture
+def api_keys(monkeypatch):
+    """Factory: set which LLM providers have an API key in this environment."""
+
+    def _set(*, groq: str = "", cloudflare: str = "") -> None:
+        monkeypatch.setattr(router.settings, "GROQ_API_KEY", groq)
+        monkeypatch.setattr(
+            router.settings, "CLOUDFLARE_WORKERS_AI_API_KEY", cloudflare
+        )
+        monkeypatch.setattr(
+            router.settings, "CLOUDFLARE_WORKERS_AI_BASE_URL", "https://cf.test/v1"
+        )
+
+    return _set
+
+
+async def test_the_llm_area_lists_the_chain_then_each_provider(console):
+    body = (await console.client.get("/admin/runtime-config")).json()
+    rows = [v for v in body["values"] if v["area"] == "llm"]
+    assert [(v["key"], v["label"], v["value"]) for v in rows] == [
+        (CHAIN, "Provider chain", ["groq", "cloudflare"]),
+        (
+            GROQ,
+            "Groq",
+            {
+                "model": "openai/gpt-oss-120b",
+                "max_tokens": 900,
+                "reasoning_effort": "low",
+            },
+        ),
+        (
+            "llm.provider.cloudflare",
+            "Cloudflare Workers AI",
+            {
+                "model": "@cf/openai/gpt-oss-120b",
+                "max_tokens": 900,
+                "reasoning_effort": "low",
+            },
+        ),
+    ]
+    # The chain's fields name each provider it may list.
+    assert [(f["name"], f["label"]) for f in rows[0]["fields"]] == [
+        ("groq", "Groq"),
+        ("cloudflare", "Cloudflare Workers AI"),
+    ]
+    model, max_tokens, effort = rows[1]["fields"]
+    assert (model["name"], model["required"], model["choices"]) == ("model", True, [])
+    assert (max_tokens["name"], max_tokens["required"]) == ("max_tokens", True)
+    assert (effort["name"], effort["required"], effort["choices"]) == (
+        "reasoning_effort",
+        False,
+        ["low", "medium", "high"],
+    )
+
+
+@pytest.mark.parametrize("chain", [["cloudflare", "groq"], ["cloudflare"]])
+async def test_a_chain_can_be_reordered_or_lose_a_provider(console, chain):
+    resp = await console.put(CHAIN, chain)
+    assert resp.status_code == http.HTTPStatus.OK
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", chain)
+    assert list(runtime_value(CHAIN)) == chain
+
+
+@pytest.mark.parametrize(
+    ("chain", "message"),
+    [
+        ([], "must list at least one provider"),
+        (["groq", "mistral"], "lists a provider Event Radar doesn’t define"),
+        (["groq", "groq"], "must list each provider once"),
+        (None, "must be a list of providers"),
+        ("groq", "must be a list of providers"),
+        ({"groq": 1}, "must be a list of providers"),
+        ([["groq"]], "must be a list of providers"),
+    ],
+)
+async def test_a_chain_the_router_cannot_follow_is_refused(db, console, chain, message):
+    resp = await console.put(CHAIN, chain)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Provider chain {message}"
+    assert await _audit(db) == []
+
+
+async def test_a_chain_with_no_api_key_warns_and_still_saves(console, api_keys):
+    api_keys(groq="gsk_test")
+    assert (await console.row(CHAIN))["warning"] is None
+
+    resp = await console.put(CHAIN, ["cloudflare"])
+    assert resp.status_code == http.HTTPStatus.OK
+    assert resp.json()["state"] == "override"
+    assert "API key" in resp.json()["warning"]
+    assert (await console.row(CHAIN))["warning"] == resp.json()["warning"]
+
+    # One listed provider that can answer is enough.
+    api_keys(cloudflare="cfut_test")
+    assert (await console.row(CHAIN))["warning"] is None
+
+
+async def test_only_the_chain_warns_about_api_keys(console, api_keys):
+    api_keys()
+    body = (await console.client.get("/admin/runtime-config")).json()
+    assert [v["key"] for v in body["values"] if v["warning"]] == [CHAIN]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"model": "openai/gpt-oss-20b"},
+        {"max_tokens": 1},
+        {"max_tokens": 8000},
+        {"reasoning_effort": "high"},
+        {"reasoning_effort": None},
+    ],
+)
+async def test_a_providers_settings_save_and_apply_at_once(console, change):
+    tuned = {**(await console.row(GROQ))["default"], **change}
+    resp = await console.put(GROQ, tuned)
+    assert resp.status_code == http.HTTPStatus.OK
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", tuned)
+    applied = runtime_value(GROQ)
+    assert {name: getattr(applied, name) for name in tuned} == tuned
+
+
+_TOKENS = "Max tokens must be a whole number from 1 to 8000"
+_FORM = "must hold exactly the settings of its form"
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"model": ""}, "Model must not be empty"),
+        ({"model": " x"}, "Model must not start or end with a space"),
+        ({"model": None}, "Model must be text"),
+        # The columns that record it hold no more.
+        ({"model": "m" * 101}, "Model must be at most 100 characters"),
+        ({"max_tokens": 0}, _TOKENS),
+        ({"max_tokens": 8001}, _TOKENS),
+        ({"max_tokens": 900.5}, _TOKENS),
+        ({"max_tokens": "900"}, _TOKENS),
+        ({"max_tokens": True}, _TOKENS),
+        ({"max_tokens": None}, _TOKENS),
+        (
+            {"reasoning_effort": "max"},
+            "Reasoning effort must be low, medium, high or left out",
+        ),
+        (
+            {"reasoning_effort": ""},
+            "Reasoning effort must be low, medium, high or left out",
+        ),
+        # No free-form params.
+        ({"stream": True}, _FORM),
+    ],
+)
+async def test_provider_settings_out_of_range_are_refused(db, console, change, message):
+    default = (await console.row(GROQ))["default"]
+    resp = await console.put(GROQ, {**default, **change})
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Groq {message}"
+    assert await _audit(db) == []
+
+
+@pytest.mark.parametrize("value", [None, "groq", [], {}, {"model": "m"}])
+async def test_provider_settings_of_the_wrong_shape_are_refused(console, value):
+    resp = await console.put(GROQ, value)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Groq {_FORM}"
 
 
 async def test_the_log_line_names_the_key_and_no_value(console, caplog):

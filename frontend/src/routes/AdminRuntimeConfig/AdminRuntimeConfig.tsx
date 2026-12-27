@@ -39,6 +39,7 @@ interface LedgerRow {
   label?: string;
   state: RuntimeState;
   value: unknown;
+  warning?: string | null;
   /** The last cell: what an admin can do with this row. */
   action?: ReactNode;
   /** The open row's editor, in a row of its own underneath. */
@@ -108,6 +109,7 @@ function Ledger({ id, heading, note, valueColumn, rows }: {
                 ) : (
                   <div className={styles.value}>{formatRuntimeValue(row.value)}</div>
                 )}
+                {row.warning && <p className={styles.warning}><span aria-hidden>⚠ </span>{row.warning}</p>}
               </td>
               <td className={styles.actionCell}>{row.action}</td>
             </tr>
@@ -157,6 +159,7 @@ export default function AdminRuntimeConfig() {
       label,
       state,
       value: describeApplied(row),
+      warning: row.warning,
       action: (
         <div className={styles.actions}>
           {isSwitch(row) && (

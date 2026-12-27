@@ -8,15 +8,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from app.constants.llm import LLM_PROVIDERS
-
 _SCRIPT = Path(__file__).parents[2] / "scripts" / "llm_provider_probe.py"
 _spec = importlib.util.spec_from_file_location("llm_provider_probe", _SCRIPT)
 assert _spec is not None and _spec.loader is not None
 probe_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(probe_mod)
 
-GROQ = next(p for p in LLM_PROVIDERS if p["name"] == "groq")
+GROQ = "groq"
 
 
 def _resp(

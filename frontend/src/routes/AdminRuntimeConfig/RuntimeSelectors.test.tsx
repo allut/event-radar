@@ -34,9 +34,9 @@ const KUMU = {
   kind: 'tunable',
   type: 'selectors',
   fields: [
-    { name: 'title', label: 'Title', required: true },
-    { name: 'card', label: 'Card', required: true },
-    { name: 'image', label: 'Image', required: false },
+    { name: 'title', label: 'Title', required: true, choices: [] },
+    { name: 'card', label: 'Card', required: true, choices: [] },
+    { name: 'image', label: 'Image', required: false, choices: [] },
   ],
   state: 'repo_default',
   value: DEFAULT as unknown,
