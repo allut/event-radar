@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The quick checks: the ones CI's lint job runs (except its website build) plus the
-# guard tests, on the areas that changed. No database and no full test suite.
+# guard tests, on the areas that changed. The owner-PII guard runs on any change. No
+# database and no full test suite.
 # --staged also scans for secrets. The backend and frontend checks run side by side, and
 # both finish even when one fails.
 # Usage: bash scripts/check.sh            # everything changed since HEAD
@@ -78,6 +79,16 @@ backend_checks() {
   fi
   if changed '^(backend/app/|frontend/src/)'; then
     guards+=(tests/test_file_length.py)
+  fi
+  if [ -n "$files" ]; then
+    guards+=(tests/test_no_owner_pii.py)
+    if $staged_only; then
+      # Every file counts, but a commit can only add to the ones it stages.
+      OWNER_PII_ROOT="$(git rev-parse --absolute-git-dir)/precommit-owner-pii"
+      export OWNER_PII_ROOT
+      rm -rf "$OWNER_PII_ROOT"
+      git diff --cached --name-only -z --diff-filter=ACMR | git checkout-index -z --stdin --prefix="$OWNER_PII_ROOT/"
+    fi
   fi
   if [ ${#guards[@]} -gt 0 ]; then
     step "backend guard tests"
