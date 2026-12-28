@@ -329,7 +329,7 @@ class TestBrowseScoredPath:
         event_no_match.classification.vibes = ["mainstream"]
 
         # Persona vector only rewards "music" — "sports" gets no weight at all,
-        # so its affinity falls below BROWSE_FORYOU_MIN_AFFINITY.
+        # so its affinity falls below the For-you threshold.
         persona_row = _persona_row(1.0, {"categories": {"music": 1.0}, "vibes": {}})
 
         mock_db.scalars.side_effect = [
@@ -1017,7 +1017,7 @@ class TestAnonymousExplore:
 
         # for_you=True still keeps the event — no feedback context exists to
         # hard-exclude it, and persona_affinity([], ...) == NEUTRAL_SCORE
-        # passes BROWSE_FORYOU_MIN_AFFINITY.
+        # passes the For-you threshold.
         ranked, _ = await _score_and_rank_candidates(
             mock_db, [], for_you=True, sort="relevance", current_user=None, now=now
         )

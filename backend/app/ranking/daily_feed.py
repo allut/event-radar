@@ -18,14 +18,16 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only, selectinload
 
+from app._generated.shared_constants import (
+    RUNTIME_KEY_DAILY5_CATEGORY_CAPS,
+    RUNTIME_KEY_SCORE_WEIGHTS,
+)
 from app.constants.core import TALLINN_TZ
 from app.constants.ranking import (
     FEEDBACK_HISTORY_LOOKBACK_DAYS,
     DAILY5_SERIES_COOLDOWN_DAYS,
-    DAILY_5_BACKFILL_MAX_PER_CATEGORY,
     DAILY_5_COUNT,
     DAILY_5_LOOKAHEAD_DAYS,
-    DAILY_5_MAX_PER_CATEGORY,
     FEED_BUILD_USER_BATCH_SIZE,
     SCORE_INSERT_CHUNK_SIZE,
     SIGNAL_DISLIKE,
@@ -53,6 +55,8 @@ from app.ranking.score import (
     score_event,
 )
 from app.ranking.selection import select_with_backfill
+from app.runtime_config.ranking import CategoryCaps, ScoreWeights
+from app.runtime_config.store import runtime_value
 
 
 @dataclass
@@ -63,6 +67,15 @@ class _SharedFeedContext:
     event_rows: list[Event]
     candidate_series_key: dict[int, tuple[str, str]]
     event_factors: dict[int, EventFactors]
+    # Read once, unlike other runtime values, so an admin's save reaches every user
+    # from the next build: the recency in event_factors and the scores in
+    # persona_only_scores are already fixed for this one.
+    weights: ScoreWeights = field(
+        default_factory=lambda: runtime_value(RUNTIME_KEY_SCORE_WEIGHTS)
+    )
+    caps: CategoryCaps = field(
+        default_factory=lambda: runtime_value(RUNTIME_KEY_DAILY5_CATEGORY_CAPS)
+    )
     # Run-scoped memos, so each 500-user page reuses what earlier pages already
     # resolved (Big-O audit #8): series keys of recently-shown events,
     # persona_id -> its canonical affinity vector (so the id()-keyed
@@ -368,6 +381,7 @@ def _score_user_candidates(
                             now,
                             precomputed=build_ctx.event_factors.get(event.id),
                             affinity_cache=build_ctx.affinity_cache,
+                            weights=build_ctx.shared.weights,
                         ),
                     )
                     for event in build_ctx.event_rows
@@ -396,6 +410,7 @@ def _score_user_candidates(
             now,
             precomputed=build_ctx.event_factors.get(event.id),
             affinity_cache=build_ctx.affinity_cache,
+            weights=build_ctx.shared.weights,
         )
         if s is None:
             continue
@@ -447,12 +462,13 @@ def _build_one_user_feed(
     fb_ctx = FeedbackContext.from_orm_rows(list(build_ctx.fb_by_user.get(user.id, [])))
     scored, cooled_scored = _score_user_candidates(user, build_ctx, fb_ctx, now)
 
+    caps = build_ctx.shared.caps
     top_events = select_with_backfill(
         scored,
         cooled_scored,
         n=DAILY_5_COUNT,
-        max_per_category=DAILY_5_MAX_PER_CATEGORY,
-        backfill_max_per_category=DAILY_5_BACKFILL_MAX_PER_CATEGORY,
+        max_per_category=caps.max_per_category,
+        backfill_max_per_category=caps.backfill_max_per_category,
     )
     return [e.id for e in top_events]
 

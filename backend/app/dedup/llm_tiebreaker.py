@@ -70,6 +70,7 @@ from app.dedup.rules import (
     union,
 )
 from app.llm.router import (
+    cached_answer_filter,
     content_hash,
     llm_available,
     llm_http_client,
@@ -113,20 +114,28 @@ def _event_fragment(
     return fragment
 
 
-def _build_prompt(
+def dedup_prompt_fields(
     a: Event, b: Event, fragment_cache: dict[int, _EventFragment] | None = None
-) -> str:
+) -> dict[str, str]:
+    """What the dedup template's placeholders take for the pair (a, b)."""
     cache = fragment_cache if fragment_cache is not None else {}
     title_a, date_a, venue_a = _event_fragment(a, cache)
     title_b, date_b, venue_b = _event_fragment(b, cache)
-    return prompt_template(LLM_TASK_DEDUP).format(
-        title_a=title_a,
-        date_a=date_a,
-        venue_a=venue_a,
-        title_b=title_b,
-        date_b=date_b,
-        venue_b=venue_b,
-    )
+    return {
+        "title_a": title_a,
+        "date_a": date_a,
+        "venue_a": venue_a,
+        "title_b": title_b,
+        "date_b": date_b,
+        "venue_b": venue_b,
+    }
+
+
+def _build_prompt(
+    a: Event, b: Event, fragment_cache: dict[int, _EventFragment] | None = None
+) -> str:
+    fields = dedup_prompt_fields(a, b, fragment_cache)
+    return prompt_template(LLM_TASK_DEDUP).format(**fields)
 
 
 def _dedup_pair_hash(
@@ -144,7 +153,7 @@ def _dedup_pair_hash(
     return content_hash(_build_prompt(a, b, fragment_cache))
 
 
-def _verdict_confirms(result: dict) -> bool:
+def verdict_confirms(result: dict) -> bool:
     """Return True if an LLM dedup response confirms a duplicate pair.
 
     Shared acceptance criteria for both cached and freshly-fetched responses:
@@ -190,7 +199,7 @@ async def _llm_confirms_pair(
         return None
     result, _ = response
     try:
-        confirmed = _verdict_confirms(result)
+        confirmed = verdict_confirms(result)
     except (TypeError, ValueError) as exc:
         log.warning(
             "llm dedup bad response for pair (%d, %d): %s — treating as distinct",
@@ -230,14 +239,14 @@ async def _prefetch_cached_decisions(
                 .where(
                     LlmCall.task == LLM_TASK_DEDUP,
                     LlmCall.content_hash.in_(chunk),
-                    LlmCall.response_json.is_not(None),
+                    cached_answer_filter(),
                 )
                 .order_by(LlmCall.created_at)
             )
         ).all()
         for row_hash, response_json in rows:
             try:
-                cached_decisions[row_hash] = _verdict_confirms(response_json)
+                cached_decisions[row_hash] = verdict_confirms(response_json)
             except (AttributeError, TypeError, ValueError):
                 cached_decisions.pop(row_hash, None)
     return cached_decisions

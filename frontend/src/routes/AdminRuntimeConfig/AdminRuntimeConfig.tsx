@@ -8,6 +8,7 @@ import { UI_STATE } from '../../constants/core';
 import {
   RUNTIME_AREAS,
   RUNTIME_CONFIG_COPY,
+  RUNTIME_FIELDS,
   RUNTIME_STATE_ORPHANED,
   RUNTIME_STATE_STAMPS,
   RUNTIME_TALLY,
@@ -39,6 +40,7 @@ interface LedgerRow {
   label?: string;
   state: RuntimeState;
   value: unknown;
+  warning?: string | null;
   /** The last cell: what an admin can do with this row. */
   action?: ReactNode;
   /** The open row's editor, in a row of its own underneath. */
@@ -52,7 +54,7 @@ function savedMessage({ kind, row, value }: RuntimeWrite): string {
   const verb = value === null
     ? (isPrivate(row) ? toast.clear : toast.reset)
     : isSwitch(row) ? (value ? toast.on : toast.off) : toast[kind];
-  return `${verb}: ${row.label}. ${(value === null ? area?.removed : area?.saved) ?? ''}`.trim();
+  return `${verb}: ${row.label}. ${RUNTIME_FIELDS[row.key]?.applies ?? (value === null ? area?.removed : area?.saved) ?? ''}`.trim();
 }
 
 const panelId = (key: string) => `runtime-value-${key}`;
@@ -108,6 +110,7 @@ function Ledger({ id, heading, note, valueColumn, rows }: {
                 ) : (
                   <div className={styles.value}>{formatRuntimeValue(row.value)}</div>
                 )}
+                {row.warning && <p className={styles.warning}><span aria-hidden>⚠ </span>{row.warning}</p>}
               </td>
               <td className={styles.actionCell}>{row.action}</td>
             </tr>
@@ -157,6 +160,7 @@ export default function AdminRuntimeConfig() {
       label,
       state,
       value: describeApplied(row),
+      warning: row.warning,
       action: (
         <div className={styles.actions}>
           {isSwitch(row) && (

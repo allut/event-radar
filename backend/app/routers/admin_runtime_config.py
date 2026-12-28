@@ -1,8 +1,8 @@
 """Admin runtime config: every runtime value with its state, saving and
-removing overrides, and each value's history."""
+removing overrides, trying a draft, and each value's history."""
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Any
@@ -22,21 +22,26 @@ from app.auth.dependencies import get_current_admin
 from app.constants.admin import RUNTIME_VALUE_ADMIN_ACTIONS
 from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
+    RATE_LIMIT_ADMIN_DRY_RUN,
     RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN_DRY_RUN,
     RATE_LIMIT_SCOPE_ADMIN_READ,
 )
 from app.constants.runtime_config import (
     ERROR_RUNTIME_VALUE_CHANGED,
     ERROR_RUNTIME_VALUE_INVALID,
+    ERROR_RUNTIME_VALUE_NO_DRY_RUN,
     ERROR_RUNTIME_VALUE_NO_OVERRIDE,
     ERROR_RUNTIME_VALUE_UNKNOWN,
     ERROR_RUNTIME_VALUE_WRITE_FAILED,
+    RUNTIME_AREA_PROMPTS,
 )
 from app.db import AsyncSessionLocal
+from app.llm.prompt_dry_run import dry_run_prompt
 from app.models.audit import AdminAction
 from app.models.runtime_config import RuntimeOverride
-from app.rate_limit import limiter
-from app.routers.utils.runtime_config import commit_change
+from app.rate_limit import admin_key, limiter
+from app.routers.utils.runtime_config import commit_change, runtime_warning
 from app.runtime_config.entry import RuntimeValue
 from app.runtime_config.registry import RUNTIME_VALUES
 from app.runtime_config.store import load_overrides, resolve
@@ -61,6 +66,35 @@ class _SaveBody(_RemoveBody):
     value: Any
 
 
+class _DryRunBody(BaseModel):
+    value: Any
+
+
+# How to try a draft of an area's values, for an area that can.
+_DRY_RUNS: dict[
+    str, Callable[[AsyncSession, RuntimeValue, Any], Awaitable[dict[str, Any]]]
+] = {RUNTIME_AREA_PROMPTS: dry_run_prompt}
+
+
+def _entry_or_404(key: str) -> RuntimeValue:
+    entry = RUNTIME_VALUES.get(key)
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_RUNTIME_VALUE_UNKNOWN
+        )
+    return entry
+
+
+def _check_or_422(entry: RuntimeValue, value: Any) -> None:
+    try:
+        entry.checked(value)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=ERROR_RUNTIME_VALUE_INVALID.format(label=entry.label, reason=exc),
+        ) from None
+
+
 def _serialize(entry: RuntimeValue, row: RuntimeOverride | None) -> dict[str, Any]:
     resolved = resolve(entry, row)
     stale = row is not None and resolved.state == RUNTIME_STATE_STALE
@@ -77,6 +111,7 @@ def _serialize(entry: RuntimeValue, row: RuntimeOverride | None) -> dict[str, An
         "override": row.value if row else None,
         "written_against": row.default_value if row and stale else None,
         "updated_at": row.updated_at.isoformat() if row else None,
+        "warning": runtime_warning(entry, resolved),
     }
 
 
@@ -141,18 +176,8 @@ async def admin_save_runtime_value(
     """Save an override, and return the value as the listing shows it. Saving a
     tunable's repo default removes its override instead, so the value follows
     later changes to the default."""
-    entry = RUNTIME_VALUES.get(key)
-    if entry is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_RUNTIME_VALUE_UNKNOWN
-        )
-    try:
-        entry.checked(body.value)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=ERROR_RUNTIME_VALUE_INVALID.format(label=entry.label, reason=exc),
-        ) from None
+    entry = _entry_or_404(key)
+    _check_or_422(entry, body.value)
     async with _write_session(key, entry.label) as db:
         row = await lock_override(db, key, body.expected_updated_at)
         if entry.kind == RUNTIME_KIND_PRIVATE:
@@ -188,6 +213,27 @@ async def admin_remove_runtime_value(
         if entry is not None and entry.kind == RUNTIME_KIND_PRIVATE:
             require_admin_step_up(request, body.totp_code)
         await commit_change(db, await remove_override(db, row))
+
+
+@router.post("/runtime-config/{key}/dry-run", dependencies=[Depends(get_current_admin)])
+@limiter.shared_limit(
+    RATE_LIMIT_ADMIN_DRY_RUN, scope=RATE_LIMIT_SCOPE_ADMIN_DRY_RUN, key_func=admin_key
+)
+async def admin_dry_run_runtime_value(
+    key: str, body: _DryRunBody, request: Request
+) -> dict[str, Any]:
+    """Try a draft on real input before saving it. The result's shape depends on the
+    area. Changes no value, so it leaves no audit row or history."""
+    entry = _entry_or_404(key)
+    dry_run = _DRY_RUNS.get(entry.area)
+    if dry_run is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_RUNTIME_VALUE_NO_DRY_RUN.format(label=entry.label),
+        )
+    _check_or_422(entry, body.value)
+    async with AsyncSessionLocal() as db:
+        return await dry_run(db, entry, body.value)
 
 
 @router.get("/runtime-config/{key}/history", dependencies=[Depends(get_current_admin)])

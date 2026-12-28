@@ -65,6 +65,11 @@ def parse_promotion_restriction(value: Any) -> str | None:
     return None
 
 
+def read_restriction(raw: dict[str, Any]) -> str | None:
+    """The restriction in an LLM answer, else None (unassessed)."""
+    return parse_promotion_restriction(raw.get("promotion_restriction"))
+
+
 def is_restricted(value: str | None) -> bool:
     return value is not None and value != PROMOTION_RESTRICTION_NONE
 
@@ -173,15 +178,21 @@ async def notify_newly_restricted(
     return [promotion.id for promotion, sent in zip(pending, results) if sent is True]
 
 
-def _assess_prompt(event: Event) -> str:
+def restriction_prompt_fields(event: Event) -> dict[str, str]:
+    """What the restriction template's placeholders take for `event`."""
     desc = (html_to_text(event.description_orig) or "").strip()[:LLM_MAX_PROMPT_CHARS]
-    return prompt_template(LLM_TASK_PROMOTION_RESTRICTION).format(
-        title=escape_prompt_delimiters(event.title_orig),
-        venue=escape_prompt_delimiters(
+    return {
+        "title": escape_prompt_delimiters(event.title_orig),
+        "venue": escape_prompt_delimiters(
             resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK
         ),
-        description=escape_prompt_delimiters(desc or LLM_CLASSIFY_DESC_FALLBACK),
-    )
+        "description": escape_prompt_delimiters(desc or LLM_CLASSIFY_DESC_FALLBACK),
+    }
+
+
+def _assess_prompt(event: Event) -> str:
+    fields = restriction_prompt_fields(event)
+    return prompt_template(LLM_TASK_PROMOTION_RESTRICTION).format(**fields)
 
 
 async def assess_events(db: AsyncSession, events: Sequence[Event]) -> int:
@@ -207,7 +218,7 @@ async def assess_events(db: AsyncSession, events: Sequence[Event]) -> int:
             )
         if response is None:
             return None
-        return parse_promotion_restriction(response[0].get("promotion_restriction"))
+        return read_restriction(response[0])
 
     async with llm_http_client() as http_client:
         results = await asyncio.gather(

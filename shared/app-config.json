@@ -16,6 +16,10 @@
   "locale_code_map": { "et": "et-EE", "ru": "ru-RU" },
   "default_locale_code": "en-GB",
   "timezone": "Europe/Tallinn",
+  "product_names": {
+    "Daily Five": { "et": "Päeva 5", "ru": "Пятёрка дня" },
+    "Daily 5": { "et": "Päeva 5", "ru": "Пятёрка дня" }
+  },
   "signals": ["like", "dislike", "bookmark", "view", "click_external"],
   "categories": [
     "music", "theater", "exhibitions", "workshops", "sports",
@@ -31,6 +35,7 @@
     "signed_in": [["affinity"], ["recency", "feedback"], ["quality"], ["locality"]],
     "signed_out": [["recency"], ["quality"], ["locality"]]
   },
+  "ranking_weight_sum_tolerance": 1e-9,
   "browse_page_size": 24,
   "pagination_max_offset": 5000,
   "scalars": {
@@ -134,13 +139,28 @@
     "RUNTIME_STATE_NOT_SUPPLIED": "not_supplied",
     "RUNTIME_STATE_SUPPLIED": "supplied",
     "RUNTIME_KIND_PRIVATE": "private",
+    "DRY_RUN_VERDICT_PASS": "pass",
+    "DRY_RUN_VERDICT_DIFFERS": "differs",
+    "DRY_RUN_VERDICT_FAIL": "fail",
+    "DRY_RUN_MAX_PER_MINUTE": 3,
+    "DRY_RUN_MAX_PER_HOUR": 20,
+    "LLM_DRY_RUN_SAMPLES": 5,
     "RUNTIME_TYPE_BOOLEAN": "boolean",
     "RUNTIME_TYPE_SELECTORS": "selectors",
     "RUNTIME_TYPE_LONG_TEXT": "long_text",
+    "RUNTIME_TYPE_PROVIDER_CHAIN": "provider_chain",
+    "RUNTIME_TYPE_LLM_PROVIDER": "llm_provider",
+    "RUNTIME_TYPE_NUMBER": "number",
+    "RUNTIME_TYPE_SCORE_WEIGHTS": "score_weights",
+    "RUNTIME_TYPE_CATEGORY_CAPS": "category_caps",
     "RUNTIME_KEY_OPERATOR_NAME": "operator.name",
     "RUNTIME_KEY_OPERATOR_REGISTRY_CODE": "operator.registry_code",
     "RUNTIME_KEY_OPERATOR_SEAT": "operator.seat",
     "RUNTIME_KEY_OPERATOR_VAT_NUMBER": "operator.vat_number",
+    "RUNTIME_KEY_SCORE_WEIGHTS": "ranking.score_weights",
+    "RUNTIME_KEY_RECENCY_DECAY_DAYS": "ranking.recency_decay_days",
+    "RUNTIME_KEY_DAILY5_CATEGORY_CAPS": "ranking.daily5_category_caps",
+    "RUNTIME_KEY_FORYOU_MIN_AFFINITY": "ranking.foryou_min_affinity",
     "OPERATOR_VAT_NUMBER_PATTERN": "EE[0-9]{9}"
   },
   "promotion_vat_rate_percent": "24.00",

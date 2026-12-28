@@ -1,6 +1,7 @@
 """Send one tiny call to each configured LLM provider and print what came back.
 
-Answers "is this key alive, and on what limits?" for every LLM_PROVIDERS entry:
+Answers "is this key alive, and on what limits?" for every LLM_PROVIDERS entry,
+in the chain or not, with the settings that apply now:
 the HTTP status, the response's rate-limit headers, an error body excerpt, and on
 success the finish_reason, content and how long the separate reasoning field is
 (reasoning in `content` instead is what broke Cloudflare's answers in #727).
@@ -17,7 +18,6 @@ import asyncio
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 # backend/ must be on sys.path so `from app.*` resolves regardless of CWD.
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -32,7 +32,7 @@ from app.constants.llm import (
     LLM_REQUEST_TIMEOUT_SECONDS,
 )
 from app.llm.prompts import LLM_PROBE_PROMPT
-from app.llm.router import provider_request
+from app.llm.router import provider_request, provider_settings
 from app.runtime_config.store import load_runtime_config
 
 
@@ -55,19 +55,16 @@ def _limit_headers(headers: httpx.Headers) -> dict[str, str]:
     }
 
 
-async def probe(
-    provider: dict[str, Any], client: httpx.AsyncClient
-) -> ProbeResult | None:
-    """One call to ``provider``; None when its key or base URL is unset.
+async def probe(name: str, client: httpx.AsyncClient) -> ProbeResult | None:
+    """One call to the provider ``name``; None when its key or base URL is unset.
 
     Sent once, outside http_post's retries: a retry would hide the first answer,
     which is the one the router's fallback chain acts on.
     """
-    request = provider_request(provider, LLM_PROBE_PROMPT)
+    request = provider_request(name, provider_settings(name), LLM_PROBE_PROMPT)
     if request is None:
         return None
     url, headers, payload = request
-    name = provider["name"]
     try:
         resp = await client.post(url, headers=headers, json=payload)
     except httpx.HTTPError as exc:
@@ -108,10 +105,10 @@ def format_result(result: ProbeResult) -> str:
 async def main() -> None:
     await load_runtime_config()
     async with httpx.AsyncClient(timeout=LLM_REQUEST_TIMEOUT_SECONDS) as client:
-        for provider in LLM_PROVIDERS:
-            result = await probe(provider, client)
+        for name in LLM_PROVIDERS:
+            result = await probe(name, client)
             if result is None:
-                print(f"{provider['name']}: skipped, no key or base URL")
+                print(f"{name}: skipped, no key or base URL")
             else:
                 print(format_result(result))
 

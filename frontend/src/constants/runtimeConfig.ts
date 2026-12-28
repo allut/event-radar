@@ -2,11 +2,21 @@
 // .js extensions required: Cloudflare Pages Functions import constants as unbundled ESM.
 
 import {
+  DRY_RUN_MAX_PER_HOUR,
+  DRY_RUN_MAX_PER_MINUTE,
+  DRY_RUN_VERDICT_DIFFERS,
+  DRY_RUN_VERDICT_FAIL,
+  DRY_RUN_VERDICT_PASS,
+  LLM_DRY_RUN_SAMPLES,
   OPERATOR_VAT_NUMBER_PATTERN,
+  RUNTIME_KEY_DAILY5_CATEGORY_CAPS,
+  RUNTIME_KEY_FORYOU_MIN_AFFINITY,
   RUNTIME_KEY_OPERATOR_NAME,
   RUNTIME_KEY_OPERATOR_REGISTRY_CODE,
   RUNTIME_KEY_OPERATOR_SEAT,
   RUNTIME_KEY_OPERATOR_VAT_NUMBER,
+  RUNTIME_KEY_RECENCY_DECAY_DAYS,
+  RUNTIME_KEY_SCORE_WEIGHTS,
   RUNTIME_STATE_INVALID,
   RUNTIME_STATE_NOT_SUPPLIED,
   RUNTIME_STATE_OVERRIDE,
@@ -50,8 +60,9 @@ export const RUNTIME_TALLY: readonly { state: RuntimeState; label: string }[] = 
 ];
 
 // One table per area. An area missing here falls back to its id, with no note.
-// `saved` and `removed` end the toast by saying when a change applies.
-export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: string; saved: string; removed: string }>> = {
+// `saved` and `removed` end the toast by saying when a change applies, where that
+// is the same for the whole area. Otherwise each field's `applies` does.
+export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: string; saved?: string; removed?: string }>> = {
   operator: {
     label: 'Operator details',
     note: 'Who runs Event Radar. Private: never in the repo, so each field stays empty until an admin supplies it.',
@@ -64,11 +75,21 @@ export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: strin
     saved: 'A running job follows it from its next source or event.',
     removed: 'A running job follows it from its next source or event.',
   },
+  ranking: {
+    label: 'Ranking',
+    note: 'How events are scored and picked for the Daily 5 and for Explore. The public ranking page names the signals in order, so the weights can’t change that order without a deploy.',
+  },
   prompts: {
     label: 'LLM prompts',
     note: 'What each task asks the LLM. Keep every {placeholder}, directly inside its <tag> where it has one, and write {{ and }} for braces the LLM should see. A changed prompt can’t reuse the answers to the old one.',
     saved: 'A running job uses it from its next item.',
     removed: 'A running job uses the repo default from its next item.',
+  },
+  llm: {
+    label: 'LLM providers',
+    note: 'A prompt goes to the first provider in the chain, then to the next one if it fails. A provider left out is off. A change applies from the next prompt, and cached answers are kept.',
+    saved: 'It applies from the next prompt; cached answers are kept.',
+    removed: 'The repo default applies from the next prompt; cached answers are kept.',
   },
   selectors: {
     label: 'Scrape selectors',
@@ -82,7 +103,11 @@ export const RUNTIME_AREAS: Readonly<Record<string, { label: string; note: strin
 // typo doesn't cost an authenticator code; the server checks every value again.
 export const RUNTIME_FIELDS: Readonly<Record<string, {
   hint?: string;
-  shownOn: string;
+  shownOn?: string;
+  /** When a change applies, where the area can't say it for every value. */
+  applies?: string;
+  /** What a number counts. */
+  unit?: string;
   format?: { re: RegExp; message: string };
 }>> = {
   [RUNTIME_KEY_OPERATOR_NAME]: {
@@ -101,7 +126,27 @@ export const RUNTIME_FIELDS: Readonly<Record<string, {
     shownOn: 'Organizer terms, site footer, notice emails and invoices',
     format: { re: new RegExp(`^(?:${OPERATOR_VAT_NUMBER_PATTERN})$`), message: 'Must be EE followed by 9 digits.' },
   },
+  [RUNTIME_KEY_SCORE_WEIGHTS]: {
+    hint: 'Every weight must be more than 0, and Recency and Feedback must be equal. Signed-out readers have no feedback, so its weight is shared out among Recency, Quality and Locality.',
+    applies: 'Applies from the next Daily 5 build, and in Explore within a minute.',
+  },
+  [RUNTIME_KEY_RECENCY_DECAY_DAYS]: {
+    hint: 'How far ahead an event stops scoring for being soon.',
+    applies: 'Applies from the next Daily 5 build, and in Explore within a minute.',
+    unit: 'days',
+  },
+  [RUNTIME_KEY_DAILY5_CATEGORY_CAPS]: {
+    hint: 'How many of the five may share a category. The backfill cap takes over when the first pick finds fewer than five.',
+    applies: 'Applies from the next Daily 5 build.',
+  },
+  [RUNTIME_KEY_FORYOU_MIN_AFFINITY]: {
+    hint: 'For you hides events that match a reader’s tastes less than this, from 0 to 1. A reader with no tastes set matches everything at 0.5. Above 0.5, For you is empty for them.',
+    applies: 'Applies in Explore within a minute.',
+  },
 };
+
+// Two decimals at least, and no float noise.
+export const RUNTIME_WEIGHT_DECIMALS = { min: 2, max: 9 } as const;
 
 // Longer than the shared toast delay: the message says when the change applies.
 export const RUNTIME_TOAST_CLEAR_DELAY_MS = 8000;
@@ -110,7 +155,41 @@ export const RUNTIME_TOAST_CLEAR_DELAY_MS = 8000;
 export const RUNTIME_DIFF_LONGEST_RUN = 4;
 export const RUNTIME_DIFF_MARKS = { same: '  ', fold: '  ', removed: '− ', added: '+ ' } as const;
 
+const NONE = '(none)';
 const lineCount = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+
+// A dry run's verdict on one input: its stamp, and its name in the tally, in order.
+export type DryRunVerdict =
+  | typeof DRY_RUN_VERDICT_PASS
+  | typeof DRY_RUN_VERDICT_DIFFERS
+  | typeof DRY_RUN_VERDICT_FAIL;
+export const DRY_RUN_VERDICTS: readonly { verdict: DryRunVerdict; stamp: string; tally: string }[] = [
+  { verdict: DRY_RUN_VERDICT_PASS, stamp: 'Pass', tally: 'pass' },
+  { verdict: DRY_RUN_VERDICT_DIFFERS, stamp: 'Differs', tally: 'differ' },
+  { verdict: DRY_RUN_VERDICT_FAIL, stamp: 'Fails', tally: 'fail' },
+];
+
+// The fields an LLM task's parser returns. One missing here shows its own name.
+export const LLM_ANSWER_FIELDS: Readonly<Record<string, string>> = {
+  categories: 'Categories',
+  vibes: 'Vibes',
+  why_go_bullets: 'Why go (untranslated)',
+  why_go_localized: 'Why go',
+  quality_score: 'Quality',
+  language_detected: 'Language',
+  price_min: 'Lowest price',
+  price_max: 'Highest price',
+  currency: 'Currency',
+  has_free_tier: 'Has a free tier',
+  explicit: 'Explicit',
+  non_event: 'Not an event',
+  in_target_city: 'In the Tallinn area',
+  promotion_restriction: 'Promotion restriction',
+  same: 'Same event',
+  venue_name: 'Venue name',
+  venue_address: 'Venue address',
+  events: 'Events',
+};
 
 export const RUNTIME_CONFIG_COPY = {
   eyebrow: 'Admin / Ops',
@@ -135,7 +214,22 @@ export const RUNTIME_CONFIG_COPY = {
   reset: 'Reset to default',
   repoDefault: 'Repo default',
   selectorCount: (n: number) => `${n} ${n === 1 ? 'selector' : 'selectors'}`,
-  selectorLine: (label: string, selector: string) => `${label}: ${selector || '(none)'}`,
+  none: NONE,
+  fieldLine: (label: string, value: string) => `${label}: ${value || NONE}`,
+  chain: (labels: string[]) => labels.join(' → '),
+  moveUp: 'Up',
+  moveUpLabel: (label: string) => `Move ${label} up`,
+  moveDown: 'Down',
+  moveDownLabel: (label: string) => `Move ${label} down`,
+  drop: 'Drop',
+  dropLabel: (label: string) => `Drop ${label}`,
+  chainOff: (labels: string[]) =>
+    `Off: ${labels.join(', ')}. To bring one back, discard your changes, reset to the default or restore an earlier version.`,
+  number: (value: string, unit?: string) => (unit ? `${value} ${unit}` : value),
+  weights: (values: string[]) => values.join(' · '),
+  weightsAddUp: 'Adds up to 1.00',
+  weightsOff: (sum: string) => `Adds up to ${sum}; needs 1.00`,
+  weightsMalformed: 'Each weight must be a number, such as 0.45',
   textPreview: (firstLine: string) => `${firstLine}…`,
   linesChanged: (added: number, removed: number) =>
     [added && `${lineCount(added)} added`, removed && `${added ? removed : lineCount(removed)} removed`]
@@ -198,6 +292,24 @@ export const RUNTIME_CONFIG_COPY = {
   keepTheirs: 'Keep theirs, drop mine',
   keepEditing: 'Keep editing',
   saveMine: 'Save mine over theirs',
+  tryDraft: 'Try draft',
+  tryingDraft: 'Trying…',
+  tryPrompt: `Run your draft on this prompt’s ${LLM_DRY_RUN_SAMPLES} newest inputs and compare it with the stored answers. Nothing is saved.`,
+  tryRunning: 'Asking the LLM providers. This can take a minute.',
+  tryLimited: `Too many tries: ${DRY_RUN_MAX_PER_MINUTE} a minute and ${DRY_RUN_MAX_PER_HOUR} an hour. You can still save.`,
+  tryFailed: 'The run didn’t finish. Try again, or save without it.',
+  tryOutdated: 'You’ve edited the draft since this run.',
+  tryNoSamples: 'Nothing to try it on yet. This prompt has no stored answer whose input is unchanged.',
+  tryChanged: (fields: string[]) => `Changed: ${fields.map((field) => field.charAt(0).toLowerCase() + field.slice(1)).join(', ')}`,
+  trySame: 'Same answer',
+  tryField: 'Field',
+  tryStored: 'Stored answer',
+  tryDrafted: 'Your draft',
+  tryNoAnswer: 'No usable answer',
+  show: 'Show',
+  hide: 'Hide',
+  yes: 'Yes',
+  no: 'No',
   orphanedHeading: 'Orphaned overrides',
   orphanedNote: 'Stored for values Event Radar no longer defines. Ignored, and kept until an admin deletes them.',
 } as const;

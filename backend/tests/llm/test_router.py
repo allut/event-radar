@@ -5,9 +5,14 @@ import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
-from app.constants.llm import LLM_REASONING_MAX_TOKENS
+from app.llm import router
+from app.llm.classifier import classify_event
 from app.llm.router import LLMError, _content_hash, content_hash, llm_json
+from app.models.events import Event, EventClassification
+from app.models.llm import LlmCall
 
 
 def _make_openai_response(content: dict, provider_name: str = "groq") -> MagicMock:
@@ -176,7 +181,7 @@ class TestLlmJsonProviderFallback:
         assert model_label.startswith("groq/")
         payload = mock_client.post.call_args.kwargs["json"]
         assert payload["reasoning_effort"] == "low"
-        assert payload["max_tokens"] == LLM_REASONING_MAX_TOKENS
+        assert payload["max_tokens"] == 900
 
     async def test_cloudflare_request_uses_reasoning_params(self, mock_db):
         mock_resp = _make_openai_response(
@@ -205,7 +210,7 @@ class TestLlmJsonProviderFallback:
         assert model_label.startswith("cloudflare/")
         payload = mock_client.post.call_args.kwargs["json"]
         assert payload["reasoning_effort"] == "low"
-        assert payload["max_tokens"] == LLM_REASONING_MAX_TOKENS
+        assert payload["max_tokens"] == 900
 
     async def test_null_content_falls_through_to_next_provider(self, mock_db):
         empty_content_resp = MagicMock()
@@ -369,3 +374,217 @@ class TestLlmJsonTolerantParsing:
             with pytest.raises(LLMError, match="JSON parse error"):
                 await _call_groq_only(mock_db, _raw_response("not json", "stop"))
         assert caplog.text.count("not json") == 1
+
+
+CHAIN = "llm.provider_order"
+GROQ = "llm.provider.groq"
+CLOUDFLARE = "llm.provider.cloudflare"
+GROQ_DEFAULT = {
+    "model": "openai/gpt-oss-120b",
+    "max_tokens": 900,
+    "reasoning_effort": "low",
+}
+
+
+class TestLlmJsonNonObjectAnswer:
+    """Every task reads its answer as an object. A list that parses is a failure:
+    cached as an answer, it was replayed to the parser on every later run."""
+
+    @pytest.fixture
+    def client(self, monkeypatch) -> MagicMock:
+        for name, value in {
+            "GROQ_API_KEY": "gsk_test",
+            "CLOUDFLARE_WORKERS_AI_API_KEY": "cfut_test",
+            "CLOUDFLARE_WORKERS_AI_BASE_URL": "https://cf.test/v1",
+        }.items():
+            monkeypatch.setattr(router.settings, name, value)
+        return MagicMock(post=AsyncMock())
+
+    @pytest.mark.parametrize("content", ['[{"a": 1}]', "[]", '"music"', "3", "null"])
+    async def test_is_recorded_as_a_bad_shape(self, db, client, content):
+        client.post.side_effect = [
+            _raw_response(content),
+            _make_openai_response({"a": 1}),
+        ]
+        await llm_json("classify", "p", db, http_client=client)
+        await db.flush()
+        failed = await db.scalar(select(LlmCall).where(LlmCall.provider == "groq"))
+        assert failed.response_json is None
+        assert failed.failure_reason == "bad_shape"
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            '[{"a": 2}]',
+            "null",
+            '```json\n[{"a": 2}]\n```',
+            'Here:\n[\n  {"a": 2}\n]',
+            '```json\n[{"a": 2}, {"a": 3}]\n```',
+        ],
+    )
+    async def test_falls_through_to_the_next_provider(self, db, client, content):
+        client.post.side_effect = [
+            _raw_response(content),
+            _make_openai_response({"a": 1}),
+        ]
+        result, label = await llm_json("classify", "p", db, http_client=client)
+        await db.flush()
+        assert result == {"a": 1}
+        assert label.startswith("cloudflare/")
+
+    @pytest.mark.parametrize("prefetch", [True, False])
+    async def test_a_list_already_cached_is_asked_again(self, db, client, prefetch):
+        db.add(
+            LlmCall(
+                task="classify",
+                content_hash=content_hash("p"),
+                provider="groq",
+                model="m",
+                response_json=[{"a": 1}],
+            )
+        )
+        await db.flush()
+        client.post.return_value = _make_openai_response({"a": 2})
+        cache = await router.prefetch_llm_cache(db, ["p"]) if prefetch else None
+        result, _ = await llm_json(
+            "classify", "p", db, http_client=client, prefetched_cache=cache
+        )
+        assert result == {"a": 2}
+
+
+class TestLlmJsonRuntimeConfig:
+    """The chain and each provider's settings are runtime values, read on every call."""
+
+    @pytest.fixture
+    def client(self, monkeypatch) -> MagicMock:
+        """Both providers have a key; each call succeeds unless a test says not."""
+        for name, value in {
+            "GROQ_API_KEY": "gsk_test",
+            "CLOUDFLARE_WORKERS_AI_API_KEY": "cfut_test",
+            "CLOUDFLARE_WORKERS_AI_BASE_URL": "https://cf.test/v1",
+        }.items():
+            monkeypatch.setattr(router.settings, name, value)
+        return MagicMock(post=AsyncMock(return_value=_make_openai_response({"a": 1})))
+
+    @staticmethod
+    def _hosts(client: MagicMock) -> list[str]:
+        return [call.args[0].split("/")[2] for call in client.post.call_args_list]
+
+    async def test_follows_the_chains_order(
+        self, mock_db, client, override_runtime_value
+    ):
+        mock_db.scalar.return_value = None
+        client.post.side_effect = [
+            MagicMock(status_code=http.HTTPStatus.TOO_MANY_REQUESTS),
+            _make_openai_response({"a": 1}),
+        ]
+        override_runtime_value(CHAIN, ["cloudflare", "groq"])
+        _, label = await llm_json("classify", "p", mock_db, http_client=client)
+        assert self._hosts(client) == ["cf.test", "api.groq.com"]
+        assert label == "groq/openai/gpt-oss-120b"
+
+    async def test_never_calls_a_dropped_provider(
+        self, mock_db, client, override_runtime_value
+    ):
+        mock_db.scalar.return_value = None
+        client.post.return_value = MagicMock(
+            status_code=http.HTTPStatus.TOO_MANY_REQUESTS
+        )
+        override_runtime_value(CHAIN, ["cloudflare"])
+        with pytest.raises(LLMError):
+            await llm_json("classify", "p", mock_db, http_client=client)
+        assert self._hosts(client) == ["cf.test"]
+
+    async def test_is_unavailable_when_only_a_dropped_provider_has_a_key(
+        self, client, monkeypatch, override_runtime_value
+    ):
+        monkeypatch.setattr(router.settings, "CLOUDFLARE_WORKERS_AI_API_KEY", "")
+        assert router.llm_available() is True
+        override_runtime_value(CHAIN, ["cloudflare"])
+        assert router.llm_available() is False
+
+    async def test_sends_the_providers_settings(
+        self, mock_db, client, override_runtime_value
+    ):
+        mock_db.scalar.return_value = None
+        override_runtime_value(
+            GROQ,
+            {"model": "new/model", "max_tokens": 1234, "reasoning_effort": "high"},
+        )
+        _, label = await llm_json("classify", "p", mock_db, http_client=client)
+        payload = client.post.call_args.kwargs["json"]
+        assert payload["model"] == "new/model"
+        assert payload["max_tokens"] == 1234
+        assert payload["reasoning_effort"] == "high"
+        assert label == "groq/new/model"
+        assert mock_db.add.call_args.args[0].model == "new/model"
+
+    async def test_no_reasoning_effort_leaves_it_out_of_the_payload(
+        self, mock_db, client, override_runtime_value
+    ):
+        mock_db.scalar.return_value = None
+        override_runtime_value(GROQ, {**GROQ_DEFAULT, "reasoning_effort": None})
+        await llm_json("classify", "p", mock_db, http_client=client)
+        assert "reasoning_effort" not in client.post.call_args.kwargs["json"]
+
+    async def test_a_change_applies_from_the_next_provider_tried(
+        self, mock_db, client, override_runtime_value
+    ):
+        """An admin fixes Cloudflare's model while a slow Groq call is failing."""
+        mock_db.scalar.return_value = None
+
+        async def _post(url: str, **_):
+            if "groq" in url:
+                override_runtime_value(CLOUDFLARE, {**GROQ_DEFAULT, "model": "@cf/new"})
+                return MagicMock(status_code=http.HTTPStatus.TOO_MANY_REQUESTS)
+            return _make_openai_response({"a": 1})
+
+        client.post.side_effect = _post
+        _, label = await llm_json("classify", "p", mock_db, http_client=client)
+        assert label == "cloudflare/@cf/new"
+
+
+@pytest.mark.parametrize("prefetch", [True, False])
+async def test_a_settings_change_keeps_cached_answers(
+    db, monkeypatch, override_runtime_value, prefetch
+):
+    monkeypatch.setattr(router.settings, "GROQ_API_KEY", "gsk_test")
+    client = MagicMock(post=AsyncMock(return_value=_make_openai_response({"a": 1})))
+    first = await llm_json("classify", "p", db, http_client=client)
+    await db.flush()
+
+    override_runtime_value(CHAIN, ["cloudflare", "groq"])
+    override_runtime_value(GROQ, {**GROQ_DEFAULT, "model": "new/model"})
+    cache = await router.prefetch_llm_cache(db, ["p"]) if prefetch else None
+    again = await llm_json(
+        "classify", "p", db, http_client=client, prefetched_cache=cache
+    )
+    assert again == first == ({"a": 1}, "groq/openai/gpt-oss-120b")
+    assert client.post.await_count == 1
+
+
+@pytest.mark.parametrize("provider", ["groq", "cloudflare"])
+async def test_the_longest_model_an_admin_can_save_is_recorded(
+    db, make, monkeypatch, override_runtime_value, provider
+):
+    """A label too long for its column would roll back the whole classify batch."""
+    monkeypatch.setattr(router.settings, "GROQ_API_KEY", "gsk_test")
+    monkeypatch.setattr(router.settings, "CLOUDFLARE_WORKERS_AI_API_KEY", "cfut_test")
+    monkeypatch.setattr(
+        router.settings, "CLOUDFLARE_WORKERS_AI_BASE_URL", "https://cf.test/v1"
+    )
+    longest = "m" * 100
+    override_runtime_value(CHAIN, [provider])
+    override_runtime_value(
+        f"llm.provider.{provider}", {**GROQ_DEFAULT, "model": longest}
+    )
+    await make.event(title_orig="Jazz Night", status="draft")
+    event = await db.scalar(select(Event).options(selectinload(Event.venue)))
+    client = MagicMock(post=AsyncMock(return_value=_make_openai_response({})))
+
+    await classify_event(event, db, http_client=client)
+    await db.flush()
+
+    assert await db.scalar(select(EventClassification.model_used)) == (
+        f"{provider}/{longest}"
+    )

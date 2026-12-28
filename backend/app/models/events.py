@@ -26,6 +26,7 @@ from app.constants.events import (
     EVENT_STATUS_DRAFT,
     EVENT_STATUS_PUBLISHED,
 )
+from app.constants.llm import LLM_MODEL_LABEL_MAX_CHARS
 from app.constants.reports import REPORT_STATUS_OPEN
 from app.db import Base
 
@@ -372,7 +373,9 @@ class EventClassification(Base):
     why_go_bullets: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
     why_go_localized: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     language_detected: Mapped[str | None] = mapped_column(String(5), nullable=True)
-    model_used: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    model_used: Mapped[str | None] = mapped_column(
+        String(LLM_MODEL_LABEL_MAX_CHARS), nullable=True
+    )
     classified_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

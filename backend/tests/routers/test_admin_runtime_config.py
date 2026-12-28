@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import totp
 from app.auth.dependencies import get_current_admin
 from app.constants.auth import ADMIN_AUTH_MAX_FAILURES
+from app.llm import router
 from app.models.audit import AdminAction
 from app.models.runtime_config import RuntimeOverride
 from app.routers import admin_auth, admin_runtime_config
@@ -32,6 +33,12 @@ FIENTA = "sources.fienta.enabled"
 KUMU_SELECTORS = "selectors.kumu"
 VENUE_PROMPT = "prompts.venue_extract"
 DEDUP_PROMPT = "prompts.dedup"
+CHAIN = "llm.provider_order"
+GROQ = "llm.provider.groq"
+WEIGHTS = "ranking.score_weights"
+DECAY = "ranking.recency_decay_days"
+CAPS = "ranking.daily5_category_caps"
+FORYOU = "ranking.foryou_min_affinity"
 SECRET = pyotp.random_base32()
 
 
@@ -371,7 +378,12 @@ async def test_a_sources_selectors_are_one_value_with_a_field_for_each(console):
         next(f for f in row["fields"] if f["name"] == name)
         for name in ("title", "image")
     )
-    assert title == {"name": "title", "label": "Title", "required": True}
+    assert title == {
+        "name": "title",
+        "label": "Title",
+        "required": True,
+        "choices": [],
+    }
     assert image["required"] is False
 
 
@@ -511,6 +523,346 @@ async def test_a_prompt_wraps_only_what_its_default_wraps(console):
     assert resp.json()["detail"] == (
         "Dedup prompt must keep {title_b} directly inside <title_b>…</title_b>"
     )
+
+
+@pytest.fixture
+def api_keys(monkeypatch):
+    """Factory: set which LLM providers have an API key in this environment."""
+
+    def _set(*, groq: str = "", cloudflare: str = "") -> None:
+        monkeypatch.setattr(router.settings, "GROQ_API_KEY", groq)
+        monkeypatch.setattr(
+            router.settings, "CLOUDFLARE_WORKERS_AI_API_KEY", cloudflare
+        )
+        monkeypatch.setattr(
+            router.settings, "CLOUDFLARE_WORKERS_AI_BASE_URL", "https://cf.test/v1"
+        )
+
+    return _set
+
+
+async def test_the_llm_area_lists_the_chain_then_each_provider(console):
+    body = (await console.client.get("/admin/runtime-config")).json()
+    rows = [v for v in body["values"] if v["area"] == "llm"]
+    assert [(v["key"], v["label"], v["value"]) for v in rows] == [
+        (CHAIN, "Provider chain", ["groq", "cloudflare"]),
+        (
+            GROQ,
+            "Groq",
+            {
+                "model": "openai/gpt-oss-120b",
+                "max_tokens": 900,
+                "reasoning_effort": "low",
+            },
+        ),
+        (
+            "llm.provider.cloudflare",
+            "Cloudflare Workers AI",
+            {
+                "model": "@cf/openai/gpt-oss-120b",
+                "max_tokens": 900,
+                "reasoning_effort": "low",
+            },
+        ),
+    ]
+    # The chain's fields name each provider it may list.
+    assert [(f["name"], f["label"]) for f in rows[0]["fields"]] == [
+        ("groq", "Groq"),
+        ("cloudflare", "Cloudflare Workers AI"),
+    ]
+    model, max_tokens, effort = rows[1]["fields"]
+    assert (model["name"], model["required"], model["choices"]) == ("model", True, [])
+    assert (max_tokens["name"], max_tokens["required"]) == ("max_tokens", True)
+    assert (effort["name"], effort["required"], effort["choices"]) == (
+        "reasoning_effort",
+        False,
+        ["low", "medium", "high"],
+    )
+
+
+@pytest.mark.parametrize("chain", [["cloudflare", "groq"], ["cloudflare"]])
+async def test_a_chain_can_be_reordered_or_lose_a_provider(console, chain):
+    resp = await console.put(CHAIN, chain)
+    assert resp.status_code == http.HTTPStatus.OK
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", chain)
+    assert list(runtime_value(CHAIN)) == chain
+
+
+@pytest.mark.parametrize(
+    ("chain", "message"),
+    [
+        ([], "must list at least one provider"),
+        (["groq", "mistral"], "lists a provider Event Radar doesn’t define"),
+        (["groq", "groq"], "must list each provider once"),
+        (None, "must be a list of providers"),
+        ("groq", "must be a list of providers"),
+        ({"groq": 1}, "must be a list of providers"),
+        ([["groq"]], "must be a list of providers"),
+    ],
+)
+async def test_a_chain_the_router_cannot_follow_is_refused(db, console, chain, message):
+    resp = await console.put(CHAIN, chain)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Provider chain {message}"
+    assert await _audit(db) == []
+
+
+async def test_a_chain_with_no_api_key_warns_and_still_saves(console, api_keys):
+    api_keys(groq="gsk_test")
+    assert (await console.row(CHAIN))["warning"] is None
+
+    resp = await console.put(CHAIN, ["cloudflare"])
+    assert resp.status_code == http.HTTPStatus.OK
+    assert resp.json()["state"] == "override"
+    assert "API key" in resp.json()["warning"]
+    assert (await console.row(CHAIN))["warning"] == resp.json()["warning"]
+
+    # One listed provider that can answer is enough.
+    api_keys(cloudflare="cfut_test")
+    assert (await console.row(CHAIN))["warning"] is None
+
+
+async def test_only_the_chain_warns_about_api_keys(console, api_keys):
+    api_keys()
+    body = (await console.client.get("/admin/runtime-config")).json()
+    assert [v["key"] for v in body["values"] if v["warning"]] == [CHAIN]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"model": "openai/gpt-oss-20b"},
+        {"max_tokens": 1},
+        {"max_tokens": 8000},
+        {"reasoning_effort": "high"},
+        {"reasoning_effort": None},
+    ],
+)
+async def test_a_providers_settings_save_and_apply_at_once(console, change):
+    tuned = {**(await console.row(GROQ))["default"], **change}
+    resp = await console.put(GROQ, tuned)
+    assert resp.status_code == http.HTTPStatus.OK
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", tuned)
+    applied = runtime_value(GROQ)
+    assert {name: getattr(applied, name) for name in tuned} == tuned
+
+
+_TOKENS = "Max tokens must be a whole number from 1 to 8000"
+_FORM = "must hold exactly the settings of its form"
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"model": ""}, "Model must not be empty"),
+        ({"model": " x"}, "Model must not start or end with a space"),
+        ({"model": None}, "Model must be text"),
+        # The columns that record it hold no more.
+        ({"model": "m" * 101}, "Model must be at most 100 characters"),
+        ({"max_tokens": 0}, _TOKENS),
+        ({"max_tokens": 8001}, _TOKENS),
+        ({"max_tokens": 900.5}, _TOKENS),
+        ({"max_tokens": "900"}, _TOKENS),
+        ({"max_tokens": True}, _TOKENS),
+        ({"max_tokens": None}, _TOKENS),
+        (
+            {"reasoning_effort": "max"},
+            "Reasoning effort must be low, medium, high or left out",
+        ),
+        (
+            {"reasoning_effort": ""},
+            "Reasoning effort must be low, medium, high or left out",
+        ),
+        # No free-form params.
+        ({"stream": True}, _FORM),
+    ],
+)
+async def test_provider_settings_out_of_range_are_refused(db, console, change, message):
+    default = (await console.row(GROQ))["default"]
+    resp = await console.put(GROQ, {**default, **change})
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Groq {message}"
+    assert await _audit(db) == []
+
+
+@pytest.mark.parametrize("value", [None, "groq", [], {}, {"model": "m"}])
+async def test_provider_settings_of_the_wrong_shape_are_refused(console, value):
+    resp = await console.put(GROQ, value)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Groq {_FORM}"
+
+
+async def test_the_ranking_area_lists_its_values_and_their_defaults(console):
+    body = (await console.client.get("/admin/runtime-config")).json()
+    rows = [v for v in body["values"] if v["area"] == "ranking"]
+    assert [(v["key"], v["label"], v["value"]) for v in rows] == [
+        (
+            WEIGHTS,
+            "Score weights",
+            {
+                "affinity": 0.45,
+                "recency": 0.20,
+                "feedback": 0.20,
+                "quality": 0.10,
+                "locality": 0.05,
+            },
+        ),
+        (DECAY, "Recency decay", 21),
+        (
+            CAPS,
+            "Daily 5 category caps",
+            {"max_per_category": 2, "backfill_max_per_category": 3},
+        ),
+        (FORYOU, "For-you threshold", 0.4),
+    ]
+    assert [f["name"] for f in rows[0]["fields"]] == [
+        "affinity",
+        "recency",
+        "feedback",
+        "quality",
+        "locality",
+    ]
+    assert [f["name"] for f in rows[2]["fields"]] == [
+        "max_per_category",
+        "backfill_max_per_category",
+    ]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"affinity": 0.35, "recency": 0.25, "feedback": 0.25},
+        # As floats these add up to a hair off 1.
+        {
+            "affinity": 0.69,
+            "recency": 0.12,
+            "feedback": 0.12,
+            "quality": 0.04,
+            "locality": 0.03,
+        },
+        {"affinity": 0.49, "locality": 0.01},
+    ],
+)
+async def test_weights_that_keep_the_disclosed_order_save_and_apply(console, change):
+    tuned = {**(await console.row(WEIGHTS))["default"], **change}
+    resp = await console.put(WEIGHTS, tuned)
+    assert resp.status_code == http.HTTPStatus.OK, resp.text
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", tuned)
+    applied = runtime_value(WEIGHTS)
+    assert {name: getattr(applied, name) for name in tuned} == tuned
+
+
+_ORDER = (
+    "must keep the order the public ranking page gives: Persona affinity, "
+    "then Recency and Feedback equally, then Quality, then Locality"
+)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"affinity": 0.46}, "must add up to 1"),
+        ({"affinity": 0.4501}, "must add up to 1"),
+        ({"affinity": -0.1}, "Persona affinity must be a number from 0 to 1"),
+        ({"affinity": 1.1}, "Persona affinity must be a number from 0 to 1"),
+        ({"quality": "0.1"}, "Quality must be a number from 0 to 1"),
+        ({"quality": None}, "Quality must be a number from 0 to 1"),
+        ({"quality": True}, "Quality must be a number from 0 to 1"),
+        # The signed-out weights divide by 1 - feedback.
+        (
+            {"affinity": 0, "recency": 0, "feedback": 1, "quality": 0, "locality": 0},
+            "Feedback must be less than 1",
+        ),
+        # Recency and feedback "count equally" on the page.
+        ({"recency": 0.21, "feedback": 0.19}, _ORDER),
+        ({"affinity": 0.15, "recency": 0.35, "feedback": 0.35}, _ORDER),
+        ({"quality": 0.05, "locality": 0.10}, _ORDER),
+        # The page says every signal counts for something.
+        ({"affinity": 0.5, "locality": 0}, "Locality must be more than 0"),
+        # A tie is not an order.
+        ({"quality": 0.075, "locality": 0.075}, _ORDER),
+        ({"novelty": 0}, "must hold exactly the settings of its form"),
+    ],
+)
+async def test_weights_the_page_would_misstate_are_refused(
+    db, console, change, message
+):
+    default = (await console.row(WEIGHTS))["default"]
+    resp = await console.put(WEIGHTS, {**default, **change})
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == f"Score weights {message}"
+    assert await _audit(db) == []
+
+
+@pytest.mark.parametrize("key", [WEIGHTS, CAPS])
+@pytest.mark.parametrize("value", [None, 1, "x", [], {}])
+async def test_a_ranking_form_of_the_wrong_shape_is_refused(console, key, value):
+    resp = await console.put(key, value)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert "must hold exactly the settings of its form" in resp.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        (DECAY, 1),
+        (DECAY, 90),
+        (FORYOU, 0),
+        (FORYOU, 1),
+        (FORYOU, 0.55),
+        (CAPS, {"max_per_category": 1, "backfill_max_per_category": 1}),
+        (CAPS, {"max_per_category": 5, "backfill_max_per_category": 5}),
+    ],
+)
+async def test_ranking_values_save_up_to_their_bounds(console, key, value):
+    resp = await console.put(key, value)
+    assert resp.status_code == http.HTTPStatus.OK, resp.text
+    assert (resp.json()["state"], resp.json()["value"]) == ("override", value)
+
+
+_DAYS = "Recency decay must be a whole number from 1 to 90"
+_SHARE = "For-you threshold must be a number from 0 to 1"
+_CAP = "must be a whole number from 1 to 5"
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "detail"),
+    [
+        (DECAY, 0, _DAYS),
+        (DECAY, 91, _DAYS),
+        (DECAY, 21.5, _DAYS),
+        (DECAY, "21", _DAYS),
+        (DECAY, True, _DAYS),
+        (DECAY, None, _DAYS),
+        (FORYOU, -0.01, _SHARE),
+        (FORYOU, 1.01, _SHARE),
+        (FORYOU, "0.4", _SHARE),
+        (FORYOU, False, _SHARE),
+        (
+            CAPS,
+            {"max_per_category": 0, "backfill_max_per_category": 3},
+            f"Daily 5 category caps Max per category {_CAP}",
+        ),
+        (
+            CAPS,
+            {"max_per_category": 2, "backfill_max_per_category": 6},
+            f"Daily 5 category caps Backfill max per category {_CAP}",
+        ),
+        (
+            CAPS,
+            {"max_per_category": 3, "backfill_max_per_category": 2},
+            "Daily 5 category caps Backfill max per category must be at least "
+            "Max per category",
+        ),
+    ],
+)
+async def test_ranking_values_out_of_bounds_are_refused(
+    db, console, key, value, detail
+):
+    resp = await console.put(key, value)
+    assert resp.status_code == http.HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resp.json()["detail"] == detail
+    assert await _audit(db) == []
 
 
 async def test_the_log_line_names_the_key_and_no_value(console, caplog):

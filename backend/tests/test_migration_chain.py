@@ -46,7 +46,7 @@ LAST_UNCHECKED_REVISION = 72
 
 # Destructive revisions that are safe, each with the release whose code had already
 # stopped using what it drops or renames.
-SAFE_DESTRUCTIVE_REVISIONS: dict[str, str] = {}
+SAFE_DESTRUCTIVE_REVISIONS: dict[str, str] = {"0075": "0.1.42"}
 
 DESTRUCTIVE_CALLS = {"drop_column", "drop_table", "rename_table"}
 DESTRUCTIVE_SQL = re.compile(

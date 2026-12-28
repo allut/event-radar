@@ -13,8 +13,7 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 
 from app._generated.shared_constants import (
     PROMOTION_NOT_SHOWING_BOT,
@@ -33,7 +32,6 @@ from app._generated.shared_constants import (
 from app.auth.dependencies import get_optional_user
 from app.config import settings
 from app.constants.promotions import PROMOTION_STATUS_UNPAID
-from app.db import get_db
 from app.events.queries import facet_conditions
 from app.constants.ranking import SIGNAL_BOOKMARK, SIGNAL_DISLIKE, SIGNAL_LIKE
 from app.models.events import EventClassification, EventReport
@@ -43,8 +41,13 @@ from app.models.users import User
 from app.promotions.fill import evaluate_gate, gate_closed_reason
 from app.rate_limit import limiter
 from app.routers import browse
-from tests.conftest import count_statements
-from tests.conftest import EVENT_END, EVENT_START, Factory
+from tests.conftest import (
+    EVENT_END,
+    EVENT_START,
+    Factory,
+    count_statements,
+    router_client,
+)
 from tests.promotions.conftest import NOW, at_tallinn, d
 
 TOKEN = "zqx603"
@@ -68,17 +71,9 @@ class Viewer:
 
 @pytest_asyncio.fixture
 async def client(db) -> AsyncIterator[AsyncClient]:
-    app = FastAPI()
-    app.include_router(browse.router)
-
-    async def _db() -> AsyncIterator[Any]:
-        yield db
-
-    app.dependency_overrides[get_db] = _db
-    app.dependency_overrides[get_optional_user] = lambda: Viewer.user
     Viewer.user = None
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
+    async with router_client(
+        db, browse.router, overrides={get_optional_user: lambda: Viewer.user}
     ) as c:
         yield c
 

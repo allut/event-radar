@@ -7,39 +7,39 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.llm.newsletter_extractor import _is_valid_event, extract_events_from_email
+from app.llm.newsletter_extractor import is_valid_event, extract_events_from_email
 
 
 # ---------------------------------------------------------------------------
-# _is_valid_event — pure function, no mocking needed
+# is_valid_event — pure function, no mocking needed
 # ---------------------------------------------------------------------------
 
 
 class TestIsValidEvent:
     def test_dict_with_title_is_valid(self):
-        assert _is_valid_event({"title": "Jazz Night"}) is True
+        assert is_valid_event({"title": "Jazz Night"}) is True
 
     def test_dict_with_empty_title_is_invalid(self):
-        assert _is_valid_event({"title": ""}) is False
+        assert is_valid_event({"title": ""}) is False
 
     def test_dict_without_title_is_invalid(self):
-        assert _is_valid_event({"venue_name": "Telliskivi"}) is False
+        assert is_valid_event({"venue_name": "Telliskivi"}) is False
 
     def test_non_dict_string_is_invalid(self):
-        assert _is_valid_event("not a dict") is False
+        assert is_valid_event("not a dict") is False
 
     def test_non_dict_none_is_invalid(self):
-        assert _is_valid_event(None) is False
+        assert is_valid_event(None) is False
 
     def test_non_dict_list_is_invalid(self):
-        assert _is_valid_event([{"title": "Jazz"}]) is False
+        assert is_valid_event([{"title": "Jazz"}]) is False
 
     def test_dict_with_none_title_is_invalid(self):
-        assert _is_valid_event({"title": None}) is False
+        assert is_valid_event({"title": None}) is False
 
     def test_dict_with_extra_fields_and_title_is_valid(self):
         assert (
-            _is_valid_event({
+            is_valid_event({
                 "title": "Concert",
                 "starts_at": None,
                 "venue_name": None,

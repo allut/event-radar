@@ -1,12 +1,10 @@
 """
 Personalized event scoring.
 
-Formula (all components normalized to [0, 1]):
-  score = 0.45 * persona_affinity
-        + 0.20 * recency_boost
-        + 0.20 * feedback_signal (mapped from [-1,1] to [0,1])
-        + 0.10 * quality_score
-        + 0.05 * locality_bonus
+A score is the weighted sum of persona_affinity, recency_boost, feedback_signal
+(mapped from [-1, 1]), quality_score and locality_bonus, each in [0, 1]. The weights
+and the recency decay are runtime values: see
+app/runtime_config/ranking.py for their repo defaults.
 """
 
 from __future__ import annotations
@@ -15,8 +13,13 @@ from dataclasses import dataclass, field
 from collections.abc import Sequence
 from datetime import datetime
 from functools import cached_property
+from typing import cast
 
 
+from app._generated.shared_constants import (
+    RUNTIME_KEY_RECENCY_DECAY_DAYS,
+    RUNTIME_KEY_SCORE_WEIGHTS,
+)
 from app.constants.core import SECONDS_PER_DAY, TALLINN_TZ
 from app.constants.events import (
     TALLINN_CENTER_LAT,
@@ -28,16 +31,7 @@ from app.constants.ranking import (
     FEEDBACK_DECAY_BASE,
     FEEDBACK_INDIRECT_WEIGHT,
     NEUTRAL_SCORE,
-    RECENCY_DECAY_DAYS,
     SCORE_HARD_EXCLUDE,
-    SCORE_WEIGHT_AFFINITY,
-    SCORE_WEIGHT_ANON_LOCALITY,
-    SCORE_WEIGHT_ANON_QUALITY,
-    SCORE_WEIGHT_ANON_RECENCY,
-    SCORE_WEIGHT_FEEDBACK,
-    SCORE_WEIGHT_LOCALITY,
-    SCORE_WEIGHT_QUALITY,
-    SCORE_WEIGHT_RECENCY,
     SIGNAL_DISLIKE,
     SIGNAL_LIKE,
     TIME_DAYTIME_START,
@@ -56,6 +50,8 @@ from app.models.events import Event, EventClassification
 from app.models.feeds import UserEventFeedback
 from app.models.users import Persona, UserPersona
 from app.events.venue import resolve_venue_coords
+from app.runtime_config.ranking import ScoreWeights
+from app.runtime_config.store import runtime_value
 
 # ---------------------------------------------------------------------------
 # Feedback context (precomputed for one user, reused across event scoring)
@@ -317,11 +313,12 @@ def persona_affinity(
 
 
 def recency_boost(starts_at: datetime, now: datetime) -> float:
-    """Linear decay 1.0 at starts_at == now to 0.0 at +21 days. 0.0 for past events."""
+    """Linear decay from 1.0 at starts_at == now to 0.0 once the runtime value's
+    number of days has passed. 0.0 for past events."""
     delta_days = (starts_at - now).total_seconds() / SECONDS_PER_DAY
     if delta_days < 0:
         return 0.0
-    return max(0.0, 1.0 - delta_days / RECENCY_DECAY_DAYS)
+    return max(0.0, 1.0 - delta_days / runtime_value(RUNTIME_KEY_RECENCY_DECAY_DAYS))
 
 
 def _direct_feedback_signal(
@@ -465,6 +462,7 @@ def score_event(
     now: datetime,
     precomputed: EventFactors | None = None,
     affinity_cache: AffinityCache | None = None,
+    weights: ScoreWeights | None = None,
 ) -> float | None:
     """
     Compute personalized score for one event. Returns None if hard-excluded.
@@ -475,6 +473,9 @@ def score_event(
     recomputing these per-event-only values on every call. Callers scoring a
     single user's events ad hoc (e.g. browse.py) omit it and get the values
     computed inline, as before.
+
+    ``weights`` are the ones a Daily 5 build started with; without them, the
+    runtime value that applies now.
     """
     cl: EventClassification | None = event.classification
     categories: Sequence[str]
@@ -506,36 +507,37 @@ def score_event(
     )
     fb_normalized = (fb + 1.0) / 2.0  # map [-1, 1] → [0, 1]
 
+    if weights is None:
+        weights = cast(ScoreWeights, runtime_value(RUNTIME_KEY_SCORE_WEIGHTS))
     return (
-        SCORE_WEIGHT_AFFINITY * affinity
-        + SCORE_WEIGHT_RECENCY * recency
-        + SCORE_WEIGHT_FEEDBACK * fb_normalized
-        + SCORE_WEIGHT_QUALITY * quality
-        + SCORE_WEIGHT_LOCALITY * locality
+        weights.affinity * affinity
+        + weights.recency * recency
+        + weights.feedback * fb_normalized
+        + weights.quality * quality
+        + weights.locality * locality
     )
 
 
 def anonymous_score_event(event: Event, now: datetime) -> float:
     """Persona-free score for anonymous /explore callers (#234).
 
-    score = SCORE_WEIGHT_AFFINITY * NEUTRAL_SCORE + SCORE_WEIGHT_ANON_RECENCY * recency
-          + SCORE_WEIGHT_ANON_QUALITY * quality + SCORE_WEIGHT_ANON_LOCALITY * locality
-
-    feedback_signal is dropped entirely (see the SCORE_WEIGHT_ANON_* constants'
-    docstring) — never hard-excludes, unlike score_event(). persona_affinity is
-    the constant NEUTRAL_SCORE, matching what persona_affinity([], ...) already
-    returns for a request with no persona.
+    feedback_signal is dropped entirely, and its weight shared out by
+    ScoreWeights.signed_out — never hard-excludes, unlike score_event().
+    persona_affinity is the constant NEUTRAL_SCORE, matching what
+    persona_affinity([], ...) already returns for a request with no persona.
     """
     cl: EventClassification | None = event.classification
     quality = cl.quality_score if cl and cl.quality_score is not None else NEUTRAL_SCORE
     recency = recency_boost(event.starts_at, now)
     lat, lng = resolve_venue_coords(event)
     locality = locality_bonus(lat, lng)
+    weights: ScoreWeights = runtime_value(RUNTIME_KEY_SCORE_WEIGHTS)
+    signed_out = weights.signed_out
     return (
-        SCORE_WEIGHT_AFFINITY * NEUTRAL_SCORE
-        + SCORE_WEIGHT_ANON_RECENCY * recency
-        + SCORE_WEIGHT_ANON_QUALITY * quality
-        + SCORE_WEIGHT_ANON_LOCALITY * locality
+        weights.affinity * NEUTRAL_SCORE
+        + signed_out.recency * recency
+        + signed_out.quality * quality
+        + signed_out.locality * locality
     )
 
 

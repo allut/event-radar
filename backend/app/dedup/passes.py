@@ -9,9 +9,21 @@ import logging
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 
-from sqlalchemy import Integer, cast, column, func, or_, select, update, values
+from sqlalchemy import (
+    ColumnElement,
+    Integer,
+    and_,
+    cast,
+    column,
+    func,
+    or_,
+    select,
+    update,
+    values,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, load_only, selectinload
+from sqlalchemy.orm.util import AliasedClass
 
 from app.claims.dormancy import (
     apply_claim_dormancy,
@@ -48,6 +60,20 @@ def dedup_window_cutoff() -> datetime:
     )
 
 
+def pair_prefilter(
+    a: type[Event] | AliasedClass[Event], b: type[Event] | AliasedClass[Event]
+) -> ColumnElement[bool]:
+    """Two events that may be the same one: the lower id first, within the time
+    window, with a loose title overlap or an identical start."""
+    window = timedelta(seconds=TIME_WINDOW_HOURS * SECONDS_PER_HOUR)
+    return and_(
+        a.id < b.id,
+        b.starts_at >= a.starts_at - window,
+        b.starts_at <= a.starts_at + window,
+        or_(a.title_orig.op("%")(b.title_orig), a.starts_at == b.starts_at),
+    )
+
+
 async def candidate_pair_ids_in_window(
     db: AsyncSession, cutoff: datetime
 ) -> list[tuple[int, int]]:
@@ -76,7 +102,6 @@ async def candidate_pair_ids_in_window(
     """
     a = aliased(Event)
     b = aliased(Event)
-    window = timedelta(seconds=TIME_WINDOW_HOURS * SECONDS_PER_HOUR)
     # Same upper bound as load_dedup_candidate_events: pairs past it would be
     # fetched here and then discarded for lack of loaded events.
     lookahead_cutoff = datetime.now(tz=TALLINN_TZ) + timedelta(
@@ -85,12 +110,7 @@ async def candidate_pair_ids_in_window(
     pair_rows = (
         await db.execute(
             select(a.id, b.id)
-            .join(
-                b,
-                (a.id < b.id)
-                & (b.starts_at >= a.starts_at - window)
-                & (b.starts_at <= a.starts_at + window),
-            )
+            .join(b, pair_prefilter(a, b))
             .where(
                 a.status != EVENT_STATUS_CANCELLED,
                 b.status != EVENT_STATUS_CANCELLED,
@@ -98,10 +118,6 @@ async def candidate_pair_ids_in_window(
                 b.starts_at >= cutoff,
                 a.starts_at <= lookahead_cutoff,
                 b.starts_at <= lookahead_cutoff,
-                or_(
-                    a.title_orig.op("%")(b.title_orig),
-                    a.starts_at == b.starts_at,
-                ),
             )
             # Newest-first: when the cap truncates, the dropped tail is the
             # oldest pairs (already seen by earlier passes), never the

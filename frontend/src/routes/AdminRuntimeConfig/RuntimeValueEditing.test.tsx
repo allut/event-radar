@@ -1,25 +1,19 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import AdminApp from '../AdminApp';
-import { ApiError } from '../../api/client';
-import { ROUTES } from '../../constants/routes';
-import { setAdminSignedInHint } from '../../lib/adminAuth';
-import { renderWithProviders } from '../../test/utils';
-
-vi.mock('../../api/client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../api/client')>()),
-  adminApi: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}));
-
-import { adminApi } from '../../api/client';
-const mockGet = vi.mocked(adminApi.get);
-const mockPut = vi.mocked(adminApi.put);
-const mockDelete = vi.mocked(adminApi.delete);
+import type { UserEvent } from '@testing-library/user-event';
+import {
+  ApiError,
+  FIRST,
+  type HistoryEntry,
+  mockDelete,
+  mockPut,
+  openRuntimeConfig,
+  openRuntimeRow,
+  SECOND,
+  serveRuntimeConfig,
+} from '../../test/runtimeConfigPage';
 
 const NAME_URL = '/admin/runtime-config/operator.name';
-const FIRST = '2026-12-01T10:00:00.000001+00:00';
-const SECOND = '2026-12-02T10:00:00.000002+00:00';
 
 interface Stored { value: string | null; updated_at: string | null }
 
@@ -41,7 +35,7 @@ function valueRow(key: string, label: string, { value, updated_at }: Stored) {
 
 /** What the mocked server holds; a test changes it before a refetch. */
 let stored: Stored;
-let history: { id: number; old: string | null; new: string | null; created_at: string }[];
+let history: HistoryEntry[];
 let orphaned: { key: string; override: unknown; updated_at: string }[];
 
 const supplied = (value: string, updated_at = FIRST): Stored => ({ value, updated_at });
@@ -49,34 +43,26 @@ const NOT_SUPPLIED: Stored = { value: null, updated_at: null };
 
 describe('Editing Operator details', () => {
   beforeEach(() => {
-    for (const mock of [mockGet, mockPut, mockDelete]) mock.mockReset();
-    setAdminSignedInHint();
     stored = NOT_SUPPLIED;
     history = [];
     orphaned = [];
-    mockGet.mockImplementation(async (path: string) => {
-      if (path.endsWith('/history')) return { history };
-      return {
-        values: [
-          valueRow('operator.name', 'Registered name', stored),
-          valueRow('operator.registry_code', 'Registry code', NOT_SUPPLIED),
-        ],
-        orphaned,
-      };
-    });
+    serveRuntimeConfig(() => ({
+      values: [
+        valueRow('operator.name', 'Registered name', stored),
+        valueRow('operator.registry_code', 'Registry code', NOT_SUPPLIED),
+      ],
+      orphaned,
+      history,
+    }));
   });
-
-  afterEach(() => localStorage.clear());
 
   /** Opens the page with one value's row expanded. */
   async function openRow(label = 'Registered name') {
-    const user = userEvent.setup();
-    renderWithProviders(<AdminApp />, { route: ROUTES.adminRuntimeConfig });
-    await user.click(await screen.findByRole('button', { name: `Edit ${label}` }));
+    const user = await openRuntimeRow(`Edit ${label}`);
     return { user, field: screen.getByRole('textbox', { name: label }) };
   }
 
-  async function confirmWithCode(user: ReturnType<typeof userEvent.setup>, code = '123456') {
+  async function confirmWithCode(user: UserEvent, code = '123456') {
     const dialog = await screen.findByRole('dialog', { name: 'Confirm with your authenticator' });
     const input = within(dialog).getByRole('textbox', { name: 'Authenticator code' });
     expect(input).toHaveFocus();
@@ -337,8 +323,7 @@ describe('Editing Operator details', () => {
 
   it('deletes an orphaned override without a code', async () => {
     orphaned = [{ key: 'retired.thing', override: { a: 1 }, updated_at: FIRST }];
-    const user = userEvent.setup();
-    renderWithProviders(<AdminApp />, { route: ROUTES.adminRuntimeConfig });
+    const user = await openRuntimeConfig('Orphaned overrides');
     mockDelete.mockImplementation(async () => { orphaned = []; });
     await user.click(await screen.findByRole('button', { name: 'Delete retired.thing' }));
     expect(mockDelete).toHaveBeenCalledExactlyOnceWith('/admin/runtime-config/retired.thing', {
@@ -350,8 +335,7 @@ describe('Editing Operator details', () => {
 
   it('reports an orphaned override that could not be deleted', async () => {
     orphaned = [{ key: 'retired.thing', override: { a: 1 }, updated_at: FIRST }];
-    const user = userEvent.setup();
-    renderWithProviders(<AdminApp />, { route: ROUTES.adminRuntimeConfig });
+    const user = await openRuntimeConfig('Orphaned overrides');
     mockDelete.mockRejectedValue(new ApiError(404, 'There is no stored value to remove.'));
     await user.click(await screen.findByRole('button', { name: 'Delete retired.thing' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('There is no stored value to remove.');

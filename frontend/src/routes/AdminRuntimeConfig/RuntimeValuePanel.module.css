@@ -58,8 +58,8 @@
 .hint { composes: hint from '../../components/shared/AdminCommerce.module.css'; }
 .error { composes: error from '../../components/shared/AdminCommerce.module.css'; }
 
-/* One source's scrape selectors: a row for each, its repo default underneath once
-   it differs. */
+/* A form, such as a source's scrape selectors: a row for each field, its repo
+   default underneath once it differs. */
 .fields { display: grid; }
 
 .field {
@@ -80,15 +80,114 @@
   color: var(--text-muted);
 }
 
-.input.selector {
+.input.fieldInput {
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   padding-block: var(--space-1);
 }
+/* The shared input drops the browser's own look, and with it a select's arrow. */
+select.input.fieldInput { appearance: auto; }
 
 .fieldDefault {
   composes: hint from '../../components/shared/AdminCommerce.module.css';
   grid-column: 2;
+}
+
+.number {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.input.numberInput { width: var(--admin-number-input-width); }
+
+/* The score weights: a stacked bar of their shares over an input for each. */
+.weightsBar {
+  display: flex;
+  height: var(--space-3);
+  margin-bottom: var(--space-2);
+  background: var(--bg-raised);
+  border: var(--border-w-hair) solid var(--border-subtle);
+}
+.weightsBar span { transition: width var(--transition); }
+
+.weights {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.weight {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.weightKey {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-right: var(--space-1);
+}
+
+/* In form order. */
+.weight0 { background: var(--accent); }
+.weight1 { background: var(--accent-mid); }
+.weight2 { background: var(--accent-soft); }
+.weight3 { background: var(--accent-muted); }
+.weight4 { background: var(--accent-light); }
+
+.sum {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--danger);
+}
+.sum.ok { color: var(--success); }
+
+/* The LLM provider chain, numbered in the order a prompt tries it. */
+.chain {
+  list-style: none;
+  counter-reset: place;
+  margin: 0;
+  padding: 0;
+  border-top: var(--border-w-hair) solid var(--border-subtle);
+}
+/* It takes the focus only when no button in it can. */
+.chain:focus { outline: none; }
+
+.chainItem {
+  counter-increment: place;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-w-hair) solid var(--border-subtle);
+}
+.chainItem::before {
+  content: counter(place);
+  min-width: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+
+.chainName {
+  flex: 1;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.chainButtons {
+  display: flex;
+  gap: var(--space-1);
+}
+.chainButton {
+  composes: plainButton from '../../components/shared/AdminCommerce.module.css';
+  composes: smallButton from '../../components/shared/AdminCommerce.module.css';
+}
+
+.chainOff {
+  composes: hint from '../../components/shared/AdminCommerce.module.css';
+  padding-top: var(--space-2);
 }
 
 /* Same height with or without a hint, so an error doesn't move the buttons. */
@@ -112,7 +211,7 @@
   font-size: var(--fs-2xs);
   color: var(--text-soft);
   overflow-wrap: anywhere;
-  /* Selectors list a line for each field. */
+  /* Forms list a line for each field. */
   white-space: pre-line;
 }
 

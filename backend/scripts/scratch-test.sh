@@ -2,11 +2,14 @@
 # Run pytest against a throwaway Postgres database, never the dev one.
 # Usage (from anywhere): bash backend/scripts/scratch-test.sh [--no-db] [pytest args]
 #                        bash backend/scripts/scratch-test.sh --shards N [pytest options]
+#                        bash backend/scripts/scratch-test.sh --migrations
 # Test paths may be relative to backend/ (tests/...) or to the repo root (backend/tests/...).
 # --no-db skips creating and migrating the database, for tests that never touch one
 # (tests/test_move_to_shared.py). DATABASE_URL still names a scratch database, so conftest
 # keeps refusing the dev one, but that database does not exist.
 # --shards N runs the whole suite as N parallel pytest processes, each on its own database.
+# --migrations runs no tests: it takes the migration chain up, down to base and up again,
+# then runs `alembic check`, as CI's migrations job does.
 # A whole-suite run waits for any other one, backend or frontend: together they can use up the
 # memory of a small machine. frontend/src/test/heavyRunLock.ts takes the same lock.
 set -euo pipefail
@@ -79,13 +82,17 @@ if [[ "${1:-}" == "--shards" ]]; then
   exit
 fi
 
-names_a_test "$@" || take_heavy_run_lock
-
 NO_DB=false
-if [[ "${1:-}" == "--no-db" ]]; then
-  NO_DB=true
-  shift
-fi
+MIGRATIONS=false
+case "${1:-}" in
+  --no-db) NO_DB=true; shift ;;
+  --migrations)
+    if (($# > 1)); then echo "--migrations takes no other arguments" >&2; exit 2; fi
+    MIGRATIONS=true
+    ;;
+esac
+
+[[ "$MIGRATIONS" == true ]] || names_a_test "$@" || take_heavy_run_lock
 
 FULL_URL="${DATABASE_URL:-postgresql+asyncpg://eventradar:eventradar@localhost:5432/eventradar}"
 BASE_URL="${FULL_URL%%\?*}"
@@ -107,7 +114,14 @@ export SECRET_KEY="${SECRET_KEY:-scratch-test-secret-not-for-production-32chars}
 # Migration chatter buries the pytest summary; show it only when the upgrade fails.
 MIGRATE_LOG="$(mktemp)"
 trap 'rm -f "$MIGRATE_LOG"; cleanup' EXIT
-if [[ "$NO_DB" != true ]]; then
+if [[ "$MIGRATIONS" == true ]]; then
+  for step in "upgrade head" "downgrade base" "upgrade head" "check"; do
+    # Unquoted: a step is a command and its argument.
+    alembic $step >"$MIGRATE_LOG" 2>&1 || { cat "$MIGRATE_LOG"; echo "FAILED: alembic $step"; exit 1; }
+    echo "ok: alembic $step"
+  done
+  exit
+elif [[ "$NO_DB" != true ]]; then
   alembic upgrade head >"$MIGRATE_LOG" 2>&1 || { cat "$MIGRATE_LOG"; exit 1; }
 fi
 # Paths are relative to backend/; accept repo-root ones (backend/tests/...) too.

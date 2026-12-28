@@ -41,8 +41,25 @@ async def _get_or_create_newsletter_source(db: AsyncSession) -> Source:
     return source
 
 
-def _is_valid_event(item: Any) -> bool:
+def is_valid_event(item: Any) -> bool:
     return isinstance(item, dict) and bool(item.get("title"))
+
+
+def newsletter_prompt_fields(subject: str, text_body: str) -> dict[str, str]:
+    """What the newsletter template's placeholders take for one email."""
+    return {
+        "subject": escape_prompt_delimiters(subject[:NEWSLETTER_SUBJECT_MAX_LEN]),
+        "body": escape_prompt_delimiters(text_body[:NEWSLETTER_BODY_MAX_LEN]),
+    }
+
+
+def read_newsletter_events(raw: dict[str, Any]) -> list[Any]:
+    """The items in an LLM answer; the caller skips an invalid one. Raises
+    ValueError when the answer holds no list."""
+    events = raw.get("events", [])
+    if not isinstance(events, list):
+        raise ValueError("events is not a list")
+    return events
 
 
 async def extract_events_from_email(
@@ -57,8 +74,7 @@ async def extract_events_from_email(
     Returns the number of events extracted.
     """
     prompt = prompt_template(LLM_TASK_NEWSLETTER).format(
-        subject=escape_prompt_delimiters(subject[:NEWSLETTER_SUBJECT_MAX_LEN]),
-        body=escape_prompt_delimiters(text_body[:NEWSLETTER_BODY_MAX_LEN]),
+        **newsletter_prompt_fields(subject, text_body)
     )
 
     response = await llm_json_or_none(
@@ -72,9 +88,9 @@ async def extract_events_from_email(
         return 0
     raw, _model = response
 
-    # llm_json always returns a dict (json_object response_format); prompt asks for {"events": [...]}
-    events: list[Any] = raw.get("events", [])
-    if not isinstance(events, list):
+    try:
+        events = read_newsletter_events(raw)
+    except ValueError:
         log.warning("LLM returned non-list events for email %d", email_id)
         await _mark_processed(db, email_id)
         return 0
@@ -82,7 +98,7 @@ async def extract_events_from_email(
     source = await _get_or_create_newsletter_source(db)
     count = 0
     for idx, item in enumerate(events):
-        if not _is_valid_event(item):
+        if not is_valid_event(item):
             continue
         raw_event = RawEvent(
             source_id=source.id,

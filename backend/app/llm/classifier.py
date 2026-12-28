@@ -84,9 +84,8 @@ from app.models.events import Event, EventClassification
 from app.ingestion.patterns import alternation_pattern
 from app.events.venue import resolve_venue_address, resolve_venue_name
 from app.events.queries import (
-    canonical_event_filter,
+    awaiting_classification_filter,
     event_ended_filter,
-    event_not_ended_filter,
     no_live_dedup_sibling_clause,
 )
 
@@ -107,7 +106,10 @@ def _price_context(event: Event) -> str:
     return price_context_digest(event.description_orig, event.important_info)
 
 
-def _build_classify_prompt(event: Event, price_context: str | None = None) -> str:
+def classify_prompt_fields(
+    event: Event, price_context: str | None = None
+) -> dict[str, str]:
+    """What the classify template's placeholders take for `event`."""
     desc = (html_to_text(event.description_orig) or "").strip()
     if len(desc) > LLM_MAX_PROMPT_CHARS:
         desc = desc[:LLM_MAX_PROMPT_CHARS]
@@ -116,23 +118,28 @@ def _build_classify_prompt(event: Event, price_context: str | None = None) -> st
     important_info = (important_info or "").strip()[:IMPORTANT_INFO_MAX_CHARS]
     if price_context is None:
         price_context = _price_context(event)
-    return prompt_template(LLM_TASK_CLASSIFY).format(
-        title=escape_prompt_delimiters(event.title_orig),
-        venue=escape_prompt_delimiters(
+    return {
+        "title": escape_prompt_delimiters(event.title_orig),
+        "venue": escape_prompt_delimiters(
             resolve_venue_name(event) or LLM_CLASSIFY_VENUE_FALLBACK
         ),
-        venue_address=escape_prompt_delimiters(
+        "venue_address": escape_prompt_delimiters(
             resolve_venue_address(event) or LLM_CLASSIFY_VENUE_FALLBACK
         ),
-        description=escape_prompt_delimiters(desc or LLM_CLASSIFY_DESC_FALLBACK),
-        important_info=escape_prompt_delimiters(
+        "description": escape_prompt_delimiters(desc or LLM_CLASSIFY_DESC_FALLBACK),
+        "important_info": escape_prompt_delimiters(
             important_info or LLM_CLASSIFY_IMPORTANT_INFO_FALLBACK
         ),
-        price_hint=escape_prompt_delimiters(price_hint)
+        "price_hint": escape_prompt_delimiters(price_hint)
         or LLM_CLASSIFY_PRICE_HINT_FALLBACK,
-        price_context=escape_prompt_delimiters(price_context)
+        "price_context": escape_prompt_delimiters(price_context)
         or LLM_CLASSIFY_PRICE_CONTEXT_FALLBACK,
-    )
+    }
+
+
+def _build_classify_prompt(event: Event, price_context: str | None = None) -> str:
+    fields = classify_prompt_fields(event, price_context)
+    return prompt_template(LLM_TASK_CLASSIFY).format(**fields)
 
 
 _LLM_URL_OR_EMAIL = re.compile(LLM_OUTPUT_URL_OR_EMAIL_RE)
@@ -296,6 +303,16 @@ def _validate_llm_prices(
         parsed["has_free_tier"] = False
 
 
+def read_classification(
+    raw: dict[str, Any], event: Event, price_context: str | None = None
+) -> dict[str, Any]:
+    """The classification in an LLM answer about `event`. Raises on a shape the
+    parser can't read."""
+    parsed = _parse_classification(raw)
+    _validate_llm_prices(parsed, event, price_context=price_context)
+    return parsed
+
+
 def _persist_classification(
     db: AsyncSession,
     event: Event,
@@ -456,11 +473,10 @@ async def classify_event(
     raw, model_used = response
 
     try:
-        parsed = _parse_classification(raw)
+        parsed = read_classification(raw, event, price_context)
     except Exception as exc:  # malformed LLM output shape
         log.warning("classify parse failed for event_id=%d: %s", event.id, exc)
         return False
-    _validate_llm_prices(parsed, event, price_context=price_context)
     if (
         event.submitted_by_organizer_id is not None
         and parsed["quality_score"] is not None
@@ -557,11 +573,7 @@ async def classify_pending(
         await db.scalars(
             select(Event)
             .options(selectinload(Event.venue))
-            .where(
-                Event.status == EVENT_STATUS_DRAFT,
-                canonical_event_filter(),
-                event_not_ended_filter(now),
-            )
+            .where(awaiting_classification_filter(now))
             .order_by(Event.id)
             .limit(batch_size)
         )

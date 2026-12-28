@@ -25,12 +25,12 @@ from app._generated.shared_constants import (
     BROWSE_QUERY_MAX_LEN,
     DEFAULT_USER_LOCALE,
     PAGINATION_MAX_OFFSET,
+    RUNTIME_KEY_FORYOU_MIN_AFFINITY,
     VALID_CATEGORIES,
     VALID_VIBES,
 )
 from app.constants.ranking import (
     BROWSE_ANON_CACHE_SENTINEL,
-    BROWSE_FORYOU_MIN_AFFINITY,
     BROWSE_MAX_PAGE_SIZE,
     BROWSE_NEG_INF,
     BROWSE_RELEVANCE_CEILING,
@@ -73,6 +73,7 @@ from app.ranking.score import (
 )
 from app.rate_limit import limiter
 from app.auth.dependencies import get_optional_user
+from app.runtime_config.store import runtime_value
 from app.routers.utils.serializers import (
     load_user_reported_events,
     load_user_signals,
@@ -383,6 +384,7 @@ async def _score_and_rank_candidates(
     # Request-scoped memo shared by score_event() and the for-you affinity
     # filter below — the persona vectors outlive the loop, so id()-keying is safe.
     affinity_cache: AffinityCache = {}
+    min_affinity: float = runtime_value(RUNTIME_KEY_FORYOU_MIN_AFFINITY)
     survivors: list[tuple[float | None, Event]] = []
     for event in candidates:
         cl = event.classification
@@ -414,7 +416,7 @@ async def _score_and_rank_candidates(
             affinity = persona_affinity(
                 user_persona_weights, categories, vibes, cache=affinity_cache
             )
-            if affinity < BROWSE_FORYOU_MIN_AFFINITY:
+            if affinity < min_affinity:
                 continue
             survivors.append((s, event))
         else:

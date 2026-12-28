@@ -118,8 +118,14 @@
   font-size: var(--fs-2xs);
   color: var(--text-soft);
   overflow-wrap: anywhere;
-  /* Selectors list a line for each field. */
+  /* Forms list a line for each field. */
   white-space: pre-line;
+}
+
+.warning {
+  font-size: var(--fs-2xs);
+  color: var(--accent-ink);
+  margin-top: var(--space-1);
 }
 
 .value.placeholder {

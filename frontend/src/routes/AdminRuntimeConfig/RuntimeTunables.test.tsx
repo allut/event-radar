@@ -1,39 +1,29 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import AdminApp from '../AdminApp';
-import { ApiError } from '../../api/client';
-import { ROUTES } from '../../constants/routes';
-import { setAdminSignedInHint } from '../../lib/adminAuth';
-import { renderWithProviders } from '../../test/utils';
-
-vi.mock('../../api/client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../api/client')>()),
-  adminApi: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}));
-
-import { adminApi } from '../../api/client';
-const mockGet = vi.mocked(adminApi.get);
-const mockPut = vi.mocked(adminApi.put);
-const mockDelete = vi.mocked(adminApi.delete);
+import {
+  ApiError,
+  AT_REPO_DEFAULT,
+  FIRST,
+  type HistoryEntry,
+  mockDelete,
+  mockPut,
+  openRuntimeConfig,
+  openRuntimeRow,
+  SECOND,
+  serveRuntimeConfig,
+} from '../../test/runtimeConfigPage';
 
 const FIENTA_URL = '/admin/runtime-config/sources.fienta.enabled';
 const GREETING_URL = '/admin/runtime-config/testing.greeting';
-const FIRST = '2026-12-01T10:00:00.000001+00:00';
-const SECOND = '2026-12-02T10:00:00.000002+00:00';
 
 const FIENTA = {
+  ...AT_REPO_DEFAULT,
   key: 'sources.fienta.enabled',
   area: 'sources',
   label: 'Fienta',
-  kind: 'tunable',
   type: 'boolean',
-  state: 'repo_default',
   value: true as unknown,
   default: true as unknown,
-  override: null as unknown,
-  written_against: null as unknown,
-  updated_at: null as string | null,
 };
 type Row = typeof FIENTA;
 
@@ -59,32 +49,16 @@ const STALE_GREETING: Row = {
 
 /** What the mocked server holds; a test changes it before a refetch. */
 let values: Row[];
-let history: { id: number; old: unknown; new: unknown; created_at: string }[];
+let history: HistoryEntry[];
 
 describe('Editing tunable values', () => {
   beforeEach(() => {
-    for (const mock of [mockGet, mockPut, mockDelete]) mock.mockReset();
-    setAdminSignedInHint();
     values = [FIENTA, KUMU];
     history = [];
-    mockGet.mockImplementation(async (path: string) =>
-      path.endsWith('/history') ? { history } : { values, orphaned: [] });
+    serveRuntimeConfig(() => ({ values, history }));
   });
 
-  afterEach(() => localStorage.clear());
-
-  async function openPage() {
-    const user = userEvent.setup();
-    renderWithProviders(<AdminApp />, { route: ROUTES.adminRuntimeConfig });
-    await screen.findByRole('table', { name: /Sources|testing/ });
-    return user;
-  }
-
-  async function openRow(button: RegExp) {
-    const user = await openPage();
-    await user.click(screen.getByRole('button', { name: button }));
-    return user;
-  }
+  const openPage = () => openRuntimeConfig(/Sources|testing/);
 
   const rowOf = (name: RegExp) => screen.getByRole('row', { name });
   const toggle = (name = 'Fienta') => screen.getByRole('button', { name });
@@ -131,7 +105,7 @@ describe('Editing tunable values', () => {
 
   it('shows the repo default and offers Reset to default only over an override', async () => {
     values = [{ ...FIENTA, ...SWITCHED_OFF }, KUMU];
-    const user = await openRow(/Details.*Kumu/);
+    const user = await openRuntimeRow(/Details.*Kumu/);
     expect(screen.getByText('On by default. No admin has changed it.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset to default' })).not.toBeInTheDocument();
 
@@ -150,7 +124,7 @@ describe('Editing tunable values', () => {
       { id: 2, old: null, new: false, created_at: FIRST },
       { id: 1, old: false, new: null, created_at: FIRST },
     ];
-    await openRow(/Details.*Fienta/);
+    await openRuntimeRow(/Details.*Fienta/);
     const table = await screen.findByRole('table', { name: 'History' });
     const [, saved, reset] = within(table).getAllByRole('row');
     expect(within(saved).getByText('Off')).toBeInTheDocument();
@@ -186,7 +160,7 @@ describe('Editing tunable values', () => {
     beforeEach(() => { values = [STALE_GREETING]; });
 
     it('shows the old default, the new default and the override', async () => {
-      await openRow(/Edit Greeting/);
+      await openRuntimeRow(/Edit Greeting/);
       expect(screen.getByText(/^The repo default changed in a deploy after this override was written/)).toBeInTheDocument();
       const compared = screen.getByRole('group', { name: 'Stale override' });
       for (const [term, text] of [
@@ -199,7 +173,7 @@ describe('Editing tunable values', () => {
     });
 
     it('Keep mine saves the override against the new default', async () => {
-      const user = await openRow(/Edit Greeting/);
+      const user = await openRuntimeRow(/Edit Greeting/);
       mockPut.mockImplementation(async () => { values = [{ ...STALE_GREETING, state: 'override', updated_at: SECOND }]; });
       await user.click(screen.getByRole('button', { name: 'Keep mine' }));
       expect(mockPut).toHaveBeenCalledExactlyOnceWith(GREETING_URL, { value: 'Hei', expected_updated_at: FIRST });
@@ -208,7 +182,7 @@ describe('Editing tunable values', () => {
     });
 
     it('Use the new default resets it', async () => {
-      const user = await openRow(/Edit Greeting/);
+      const user = await openRuntimeRow(/Edit Greeting/);
       mockDelete.mockImplementation(async () => { values = [GREETING]; });
       await user.click(screen.getByRole('button', { name: 'Use the new default' }));
       expect(mockDelete).toHaveBeenCalledExactlyOnceWith(GREETING_URL, { expected_updated_at: FIRST });
@@ -217,7 +191,7 @@ describe('Editing tunable values', () => {
     });
 
     it('Start again opens the editor on the new default and saves the edit', async () => {
-      const user = await openRow(/Edit Greeting/);
+      const user = await openRuntimeRow(/Edit Greeting/);
       const field = screen.getByRole('textbox', { name: 'Greeting' });
       expect(field).toHaveValue('Hei');
       await user.click(screen.getByRole('button', { name: 'Start again from the new default' }));
@@ -232,7 +206,7 @@ describe('Editing tunable values', () => {
     it('offers only the new default when it is what the override already says', async () => {
       // Always so for a switch: its default flipped to the admin's choice.
       values = [{ ...FIENTA, ...SWITCHED_OFF, state: 'stale', default: false, written_against: true }];
-      await openRow(/Details.*Fienta/);
+      await openRuntimeRow(/Details.*Fienta/);
       expect(screen.getByRole('button', { name: 'Use the new default' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Keep mine' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Start again/ })).not.toBeInTheDocument();
@@ -241,7 +215,7 @@ describe('Editing tunable values', () => {
 
   it('holds the editor still while a save is on its way', async () => {
     values = [GREETING];
-    const user = await openRow(/Edit Greeting/);
+    const user = await openRuntimeRow(/Edit Greeting/);
     const field = screen.getByRole('textbox', { name: 'Greeting' });
     await user.type(field, '!');
     mockPut.mockReturnValue(new Promise(() => {}));
@@ -253,7 +227,7 @@ describe('Editing tunable values', () => {
 
   it('drops a refusal once another write lands', async () => {
     values = [{ ...GREETING, state: 'override', value: 'Hei', override: 'Hei', updated_at: FIRST }];
-    const user = await openRow(/Edit Greeting/);
+    const user = await openRuntimeRow(/Edit Greeting/);
     await user.type(screen.getByRole('textbox', { name: 'Greeting' }), '!');
     mockPut.mockRejectedValue(new ApiError(422, 'Greeting must be polite'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -266,7 +240,7 @@ describe('Editing tunable values', () => {
 
   it('starts a tunable text at its repo default', async () => {
     values = [GREETING];
-    await openRow(/Edit Greeting/);
+    await openRuntimeRow(/Edit Greeting/);
     expect(screen.getByRole('textbox', { name: 'Greeting' })).toHaveValue('Tere');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });

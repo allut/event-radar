@@ -19,7 +19,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import aliased, selectinload
 
 from app.constants.core import TALLINN_TZ
-from app.constants.events import EVENT_STATUS_CANCELLED, EVENT_STATUS_PUBLISHED
+from app.constants.events import (
+    EVENT_STATUS_CANCELLED,
+    EVENT_STATUS_DRAFT,
+    EVENT_STATUS_PUBLISHED,
+)
 from app.events.venue import resolve_venue_name
 from app.models.events import Event, EventClassification
 
@@ -96,6 +100,17 @@ def event_not_ended_filter(now: datetime, entity: Any = Event) -> ColumnElement[
     self-join clauses reuse this definition instead of re-deriving it.
     """
     return func.coalesce(entity.ends_at, entity.starts_at) >= now
+
+
+def awaiting_classification_filter(now: datetime) -> ColumnElement[bool]:
+    """Event is one the next ``classify_pending`` pass picks: a canonical draft
+    that has not ended. Shared with ``alert_unclassified_events``, so the two agree
+    on what is waiting."""
+    return and_(
+        Event.status == EVENT_STATUS_DRAFT,
+        canonical_event_filter(),
+        event_not_ended_filter(now),
+    )
 
 
 def event_ended_filter(now: datetime, entity: Any = Event) -> ColumnElement[bool]:

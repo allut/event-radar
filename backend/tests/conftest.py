@@ -1,6 +1,7 @@
 import itertools
 import logging
 import os
+import subprocess
 
 # Must be set before any app module import so pydantic-settings can validate Settings.
 os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production-32chars")
@@ -8,12 +9,15 @@ os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production-32chars")
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
 import pytest_asyncio
+from fastapi import APIRouter, FastAPI
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event as sa_event
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
@@ -37,6 +41,7 @@ from app.constants.ops import (
 )
 from app.constants.promotions import PROMOTION_STATUS_PAID
 from app.constants.runtime_config import RUNTIME_KIND_TUNABLE
+from app.db import get_db
 from app.models.ingestion import Source
 from app.models.claims import Claim, Publisher
 from app.models.events import Event, EventSource
@@ -479,6 +484,35 @@ async def db(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
         finally:
             await session.close()
             await outer.rollback()
+
+
+@asynccontextmanager
+async def router_client(
+    db: AsyncSession,
+    *routers: APIRouter,
+    overrides: dict[Callable[..., Any], Callable[..., Any]] | None = None,
+) -> AsyncIterator[AsyncClient]:
+    """A client for an app with only `routers`, which reads and writes through `db`.
+    `overrides` replaces other dependencies, such as the signed-in user."""
+    app = FastAPI()
+    for router in routers:
+        app.include_router(router)
+    app.dependency_overrides = {get_db: lambda: db, **(overrides or {})}
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        yield client
+
+
+def git_in(repo: Path, *args: str) -> None:
+    """Run git in a test's throwaway repo, without this machine's hooks or identity."""
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
+    subprocess.run(
+        ["git", "-c", "core.hooksPath=/dev/null", *identity, *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
 
 
 @contextmanager

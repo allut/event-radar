@@ -60,6 +60,27 @@ describe('stylesheet rules', () => {
     }
   });
 
+  // `calc(100vw - 2 * var(--space-5))` takes gutters off a real size, so it passes.
+  const onlyScalesSpacing = (value: string): boolean =>
+    /[*/]/.test(value) && /^[\s\d.()*/+-]*$/.test(value.replace(/var\(--space-[\w-]+\)|calc/g, ''));
+
+  it('tell a scaled spacing token from a gutter', () => {
+    expect(onlyScalesSpacing('calc(var(--space-9) * 1.5)')).toBe(true);
+    expect(onlyScalesSpacing('calc(100vw - 2 * var(--space-5))')).toBe(false);
+    expect(onlyScalesSpacing('var(--space-4)')).toBe(false);
+  });
+
+  it.each(sheets)('%s has no size scaled from a spacing token', (_path, css) => {
+    for (const { selectors, body } of rules(css)) {
+      for (const { prop, value } of declarations(body)) {
+        if (!/^((min|max)-)?(width|height|inline-size|block-size)$|^flex-basis$/.test(prop)) continue;
+        expect(onlyScalesSpacing(value), `${selectors.trim()} { ${prop}: ${value} }: name the size in index.css`).toBe(
+          false,
+        );
+      }
+    }
+  });
+
   const breakpoints = [...indexCss.matchAll(/--bp-[\w-]+:\s*(\d+)px/g)].map(m => Number(m[1]));
 
   it('define breakpoint doc tokens', () => {

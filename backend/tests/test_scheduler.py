@@ -32,6 +32,7 @@ _KNOWN_JOB_IDS = {
     "build_daily_feeds",
     "send_daily_digests",
     "expire_stale_claims",
+    "alert_unclassified_events",
     "flush_promotion_counters",
     "sweep_promotions",
     "reload_runtime_config",
@@ -174,3 +175,12 @@ def test_six_hour_jobs_fire_at_fixed_tallinn_hours_in_order():
     # Staggered: no two start together, and they start in pipeline order.
     assert first_fires == sorted(first_fires)
     assert len(set(first_fires)) == len(first_fires)
+
+
+def test_unclassified_alert_fires_once_a_day_after_an_llm_pass_has_drained():
+    cron_jobs = _cron_jobs()
+    [alert] = _fires_on_day(cron_jobs["alert_unclassified_events"], _ORDINARY_DAY)
+    passes = _fires_on_day(cron_jobs["classify_pending"], _ORDINARY_DAY)
+    # The longest drain on record took under 2 hours (docs/backend-ops.md).
+    last_pass = max(p for p in passes if p < alert)
+    assert alert - last_pass >= timedelta(hours=2)

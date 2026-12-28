@@ -195,7 +195,7 @@ const doc: FaqDoc = {
             {
               kind: 'p',
               content: [
-                "Ainult siis, kui ise soovid. Reklaam e-kirjas on vaikimisi väljas. Saad selle Seadetes e-kirja seade all sisse lülitada valikuga „Näita mu Daily Five'i kirjas reklaami”. Siis võib kiri sinu valikute all kanda kuni ühe tasulise ürituse, märgitud „Reklaam”. Teemas seda ei mainita.",
+                'Ainult siis, kui ise soovid. Reklaam e-kirjas on vaikimisi väljas. Saad selle Seadetes e-kirja seade all sisse lülitada valikuga „Näita mu Päeva 5 e-kirjas reklaami”. Siis võib kiri sinu valikute all kanda kuni ühe tasulise ürituse, märgitud „Reklaam”. Teemas seda ei mainita.',
               ],
             },
             {

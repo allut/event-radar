@@ -19,7 +19,6 @@ from app.constants.promotions import (
     PROMOTION_STAT_WEB_OPENS,
     PROMOTION_STATUS_UNPAID,
 )
-from app.db import get_db
 from app.models.feeds import UserEventFeedback
 from app.models.promotions import PromotionDailyStat
 from app.models.users import User
@@ -28,6 +27,7 @@ from app.rate_limit import limiter
 from app.routers import admin_promotions as admin_module
 from app.routers import events as events_router
 from app.routers import feedback as feedback_router
+from tests.conftest import router_client
 from tests.promotions.conftest import NOW, d
 from tests.promotions.test_explore_slot import classified, promote
 
@@ -99,19 +99,12 @@ async def test_failed_flush_keeps_the_counts(db, make):
 
 @pytest_asyncio.fixture
 async def client(db) -> AsyncIterator[AsyncClient]:
-    app = FastAPI()
-    app.include_router(events_router.router)
-    app.include_router(feedback_router.router)
-
-    async def _db() -> AsyncIterator[Any]:
-        yield db
-
     user = await _make_user(db)
-    app.dependency_overrides[get_db] = _db
-    app.dependency_overrides[get_optional_user] = lambda: None
-    app.dependency_overrides[get_current_user] = lambda: user
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
+    async with router_client(
+        db,
+        events_router.router,
+        feedback_router.router,
+        overrides={get_optional_user: lambda: None, get_current_user: lambda: user},
     ) as c:
         yield c
 

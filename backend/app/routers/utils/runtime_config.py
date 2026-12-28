@@ -1,5 +1,5 @@
-"""Runtime config writes: commit one with its audit row, shared by the admin
-router and the dev script."""
+"""Runtime config: commit a write with its audit row, shared by the admin router
+and the dev script, and warn about a value that can't work here."""
 
 import logging
 
@@ -7,12 +7,26 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app._generated.shared_constants import RUNTIME_KIND_PRIVATE
+from app.constants.runtime_config import (
+    RUNTIME_KEY_PROVIDER_CHAIN,
+    WARNING_PROVIDER_CHAIN_NO_KEY,
+)
+from app.llm.router import chain_available
 from app.routers.utils.admin import log_admin_action
+from app.runtime_config.entry import RuntimeValue
 from app.runtime_config.registry import RUNTIME_VALUES
-from app.runtime_config.store import reload_runtime_config
+from app.runtime_config.store import Resolved, reload_runtime_config
 from app.runtime_config.write import Change
 
 log = logging.getLogger(__name__)
+
+
+def runtime_warning(entry: RuntimeValue, resolved: Resolved) -> str | None:
+    """Why the value that applies can't work in this environment, or None. It is
+    advice: the validator accepted the value, and a save goes through."""
+    if entry.key == RUNTIME_KEY_PROVIDER_CHAIN and not chain_available(resolved.parsed):
+        return WARNING_PROVIDER_CHAIN_NO_KEY
+    return None
 
 
 async def commit_change(db: AsyncSession, change: Change) -> None:

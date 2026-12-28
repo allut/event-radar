@@ -19,6 +19,7 @@ REPO = Path(__file__).parent.parent
 SHARED = REPO / "shared"
 BACKEND_GEN = REPO / "backend" / "app" / "_generated"
 FRONTEND_GEN = REPO / "frontend" / "src" / "_generated"
+CONTENT = REPO / "frontend" / "src" / "content"
 # The app version; scripts/bump_version.py moves it with `npm version`.
 PACKAGE_JSON = REPO / "frontend" / "package.json"
 
@@ -40,6 +41,45 @@ def _version(package_json: Path = PACKAGE_JSON) -> str:
     if not isinstance(v, str) or not v.strip():
         raise ValueError(f"{package_json} has no version")
     return v.strip()
+
+
+def translated_texts(
+    locale_data: dict[str, dict], content: Path
+) -> dict[str, dict[str, str]]:
+    """Every translated text per locale, by where it stands: the i18n strings by key
+    and the FAQ and legal pages (``*.{locale}.ts`` under ``content``) by line."""
+    texts: dict[str, dict[str, str]] = {}
+    for locale, sections in locale_data.items():
+        found = {
+            f"{locale}.json {section}.{key}": text
+            for section, strings in sections.items()
+            for key, text in strings.items()
+        }
+        for page in sorted(content.rglob(f"*.{locale}.ts")):
+            name = page.relative_to(content).as_posix()
+            lines = page.read_text(encoding="utf-8").splitlines()
+            found |= {f"{name}:{n}": line for n, line in enumerate(lines, 1)}
+        texts[locale] = found
+    return texts
+
+
+def refuse_english_product_names(
+    texts: dict[str, dict[str, str]], product_names: dict[str, dict[str, str]]
+) -> None:
+    """Raise when a translation uses a product's English name instead of its own.
+
+    ``product_names`` maps each English name to its localized one per locale; a
+    locale it doesn't list keeps the English name.
+    """
+    found = [
+        f"{place}: '{english}' is '{localized[locale]}' here"
+        for locale, by_place in texts.items()
+        for place, text in by_place.items()
+        for english, localized in product_names.items()
+        if locale in localized and english.casefold() in text.casefold()
+    ]
+    if found:
+        raise ValueError("English product name in a translation:\n" + "\n".join(found))
 
 
 def _py_str(s: str) -> str:
@@ -278,6 +318,7 @@ def write_backend_shared_constants(cfg: dict, version: str) -> str:
         f"PERSONA_SECONDARY_WEIGHT: float = {cfg['persona_secondary_weight']}",
         f"PERSONA_TERTIARY_WEIGHT: float = {cfg['persona_tertiary_weight']}",
         f"PERSONA_MAX_SELECTABLE: int = {cfg['persona_max_selectable']}",
+        f"RANKING_WEIGHT_SUM_TOLERANCE: float = {cfg['ranking_weight_sum_tolerance']}",
         f"DEFAULT_USER_LOCALE: str = {_py_str(cfg['default_locale'])}",
         f"DEFAULT_CURRENCY: str = {_py_str(cfg['default_currency'])}",
         f"DEFAULT_USER_CITY: str = {_py_str(cfg['default_city'])}",
@@ -360,6 +401,7 @@ def write_frontend_shared_constants(cfg: dict, version: str) -> str:
         f"export const PERSONA_SECONDARY_WEIGHT = {cfg['persona_secondary_weight']};",
         f"export const PERSONA_TERTIARY_WEIGHT = {cfg['persona_tertiary_weight']};",
         f"export const PERSONA_MAX_SELECTABLE = {cfg['persona_max_selectable']};",
+        f"export const RANKING_WEIGHT_SUM_TOLERANCE = {cfg['ranking_weight_sum_tolerance']};",
         f"export const DEFAULT_CURRENCY = {_ts_str(cfg['default_currency'])};",
         "",
         _ts_locales(cfg),
@@ -477,6 +519,9 @@ def main() -> None:
     non_default_locales = tuple(c for c in locales if c != default_locale)
 
     locale_data = {loc: _load(f"i18n/{loc}.json") for loc in locales}
+    refuse_english_product_names(
+        translated_texts(locale_data, CONTENT), cfg["product_names"]
+    )
     calendar = _load("calendar.json")
     personas = _load("personas.json")
 

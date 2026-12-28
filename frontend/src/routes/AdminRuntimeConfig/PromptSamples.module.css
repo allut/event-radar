@@ -1,0 +1,122 @@
+/* A prompt dry run's result (#701): one row for each stored input, opening to the
+   stored answer beside the draft's. */
+
+.tally {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+.tally b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.hint { composes: hint from '../../components/shared/AdminCommerce.module.css'; }
+.outdatedNote {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  color: var(--accent-ink);
+}
+
+.samples {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--border-w-hair) solid var(--border-subtle);
+}
+.samples > li { border-bottom: var(--border-w-hair) solid var(--border-subtle); }
+.outdated { opacity: var(--opacity-disabled); }
+
+.summary {
+  display: grid;
+  grid-template-columns: var(--admin-verdict-width) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  list-style: none;
+  cursor: pointer;
+}
+.summary::-webkit-details-marker { display: none; }
+.summary:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.stamp { composes: stamp from './AdminRuntimeConfig.module.css'; }
+.samples .pass {
+  color: var(--success);
+  border-color: var(--success-border);
+}
+.samples .differs {
+  color: var(--accent-ink);
+  border-color: var(--accent-border);
+}
+.samples .fail {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-faint);
+}
+.samples .pass::before,
+.samples .fail::before { background: currentColor; }
+.samples .fail::before {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.label {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.note {
+  display: block;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.toggle {
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+.hide,
+details[open] .show { display: none; }
+details[open] .hide { display: inline; }
+
+/* Out-ranks the Ledger's own cell rules, which reach this nested table. */
+.comparison.comparison {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: var(--space-3);
+  background: var(--bg-raised);
+}
+.comparison.comparison th,
+.comparison.comparison td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 0;
+  border-top: var(--border-w-hair) solid var(--border-subtle);
+  font-size: var(--fs-2xs);
+  text-align: left;
+  vertical-align: top;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.comparison.comparison thead th {
+  border-top: 0;
+  font-weight: var(--fw-semibold);
+}
+.comparison.comparison th:first-child { width: 24%; }
+.comparison.comparison tbody th { font-weight: var(--fw-regular); }
+.comparison.comparison td {
+  font-family: var(--font-mono);
+  white-space: pre-line;
+}
+.comparison.comparison .changed th {
+  font-weight: var(--fw-semibold);
+  color: var(--accent-ink);
+}
+.comparison.comparison .changed td { color: var(--text); }
+.comparison.comparison .noAnswer { color: var(--danger); }

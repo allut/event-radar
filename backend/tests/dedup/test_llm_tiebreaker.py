@@ -175,25 +175,23 @@ class TestLlmConfirmsPair:
 
 
 # ---------------------------------------------------------------------------
-# _verdict_confirms
+# verdict_confirms
 # ---------------------------------------------------------------------------
 
 
 class TestVerdictConfirms:
     def test_confirms_when_same_and_confident(self):
-        assert tiebreaker._verdict_confirms({"same": True, "confidence": 0.9}) is True
+        assert tiebreaker.verdict_confirms({"same": True, "confidence": 0.9}) is True
 
     def test_rejects_when_not_same(self):
-        assert (
-            tiebreaker._verdict_confirms({"same": False, "confidence": 0.99}) is False
-        )
+        assert tiebreaker.verdict_confirms({"same": False, "confidence": 0.99}) is False
 
     def test_rejects_below_threshold(self):
-        assert tiebreaker._verdict_confirms({"same": True, "confidence": 0.5}) is False
+        assert tiebreaker.verdict_confirms({"same": True, "confidence": 0.5}) is False
 
     def test_raises_on_malformed_confidence(self):
         with pytest.raises(ValueError):
-            tiebreaker._verdict_confirms({"same": True, "confidence": "high"})
+            tiebreaker.verdict_confirms({"same": True, "confidence": "high"})
 
 
 # ---------------------------------------------------------------------------
@@ -951,8 +949,8 @@ class TestRunDedupPassLlm:
 
 
 def test_verdict_confirms_stringified_false_does_not_merge():
-    from app.dedup.llm_tiebreaker import _verdict_confirms
+    from app.dedup.llm_tiebreaker import verdict_confirms
 
-    assert _verdict_confirms({"same": "false", "confidence": 0.99}) is False
-    assert _verdict_confirms({"same": "true", "confidence": 0.99}) is True
-    assert _verdict_confirms({"same": "yes please", "confidence": 0.99}) is False
+    assert verdict_confirms({"same": "false", "confidence": 0.99}) is False
+    assert verdict_confirms({"same": "true", "confidence": 0.99}) is True
+    assert verdict_confirms({"same": "yes please", "confidence": 0.99}) is False
