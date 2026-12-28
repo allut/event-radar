@@ -12,14 +12,16 @@ atomic push. The pre-commit hook runs as usual.
 It fetches origin, then refuses to start off master, behind origin/master, with
 commits not on origin, with anything staged, with uncommitted changes under
 BUMP_PATHS, or when the tag already exists. It also refuses until CI's Tests run has
-passed on that commit, so a tag never lands on a broken one. --dry-run runs those
-checks, prints the old and new versions and changes no file. --no-push stops after
-the tag. The master -> release merge stays manual.
+passed on that commit, so a tag never lands on a broken one. It then names each
+migration not on origin/release that changes a column's type or drops a column or
+table, since those need care during the deploy. --dry-run stops there and changes no
+file. --no-push stops after the tag. The master -> release merge stays manual.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import shutil
@@ -44,9 +46,24 @@ BUMP_PATHS = (
     "frontend/src/_generated",
 )
 BRANCH = "master"
+RELEASE_BRANCH = "release"
 REMOTE = "origin"
 CI_WORKFLOW = "tests.yml"
 PARTS = ("patch", "minor", "major")
+MIGRATIONS = "backend/alembic/versions"
+TYPE_CHANGE_SQL = re.compile(
+    r"\bALTER\s+(?:COLUMN\s+)?\S+\s+(?:SET\s+DATA\s+)?TYPE\b", re.IGNORECASE
+)
+DROP_SQL = re.compile(r"\bDROP\s+(?:COLUMN|TABLE)\b", re.IGNORECASE)
+TYPE_CHANGE_WARNING = (
+    "changes a column's type: the backend answers 500 for a few minutes during the"
+    " deploy, which can fail the website build"
+)
+DROP_WARNING = (
+    "drops a column or table: before merging, check that production's /health reports"
+    " a version that no longer uses it. A rollback past that version needs the"
+    " migration downgraded first"
+)
 SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
@@ -108,7 +125,7 @@ def _check_tree(tag: str) -> None:
     dirty = _git("status", "--porcelain", "--", *BUMP_PATHS)
     if dirty:
         raise Refused(f"uncommitted changes the bump would pick up:\n{dirty}")
-    _git("fetch", "--quiet", "--tags", REMOTE, BRANCH)
+    _git("fetch", "--quiet", "--tags", REMOTE, BRANCH, RELEASE_BRANCH)
     behind = _git("rev-list", "--count", f"{BRANCH}..{REMOTE}/{BRANCH}")
     if behind != "0":
         raise Refused(
@@ -122,6 +139,43 @@ def _check_tree(tag: str) -> None:
             f"{BRANCH} has {ahead} commit(s) not on {REMOTE}/{BRANCH}; push them and wait for CI"
         )
     _check_ci()
+
+
+def _migration_warnings(source: str) -> list[str]:
+    """What a migration's upgrade() does that needs care during a deploy."""
+    warnings = set()
+    for func in ast.parse(source).body:
+        if not isinstance(func, ast.FunctionDef) or func.name != "upgrade":
+            continue
+        for node in ast.walk(func):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr in ("drop_column", "drop_table"):
+                    warnings.add(DROP_WARNING)
+                if node.func.attr == "alter_column" and any(
+                    keyword.arg == "type_" for keyword in node.keywords
+                ):
+                    warnings.add(TYPE_CHANGE_WARNING)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if DROP_SQL.search(node.value):
+                    warnings.add(DROP_WARNING)
+                if TYPE_CHANGE_SQL.search(node.value):
+                    warnings.add(TYPE_CHANGE_WARNING)
+    return sorted(warnings)
+
+
+def _print_risky_migrations() -> None:
+    """Name the unreleased migrations the release pull request should mention."""
+    unreleased = _git(
+        "diff",
+        "--name-only",
+        "--diff-filter=AM",
+        f"{REMOTE}/{RELEASE_BRANCH}...HEAD",
+        "--",
+        MIGRATIONS,
+    )
+    for path in unreleased.splitlines():
+        for warning in _migration_warnings((REPO / path).read_text(encoding="utf-8")):
+            print(f"mention in the release pull request: {Path(path).name} {warning}")
 
 
 def _run(*cmd: str, cwd: Path = REPO) -> None:
@@ -142,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="run the checks and print the versions; change no file",
+        help="run the checks, print the versions and risky migrations; change no file",
     )
     parser.add_argument(
         "--no-push",
@@ -156,11 +210,12 @@ def main(argv: list[str] | None = None) -> int:
         new = _next_version(old, args.part)
         tag = f"v{new}"
         _check_tree(tag)
+        print(f"{old} -> {new}")
+        _print_risky_migrations()
     except Refused as exc:
         print(f"refused, nothing written: {exc}", file=sys.stderr)
         return 1
 
-    print(f"{old} -> {new}")
     if args.dry_run:
         return 0
 
