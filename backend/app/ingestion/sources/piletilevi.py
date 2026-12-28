@@ -376,19 +376,14 @@ class PiletileviAdapter(HtmlListingAdapter):
     def listing_url_for_page(self, page: int) -> str | None:
         return f"{self.source.config['url']}{PILETILEVI_ALL_PATH}?page={page}"
 
-    def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
+    def read_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
         base_url = str(self.source.config["url"])
         selectors = piletilevi_selectors()
         cards: list[dict[str, Any]] = []
         for tag in soup.select(selectors.card):
             href = attr_str(tag, "href")
-            if not href:
-                continue
-
             title_tag = tag.select_one(selectors.title)
             title = title_tag.get_text(strip=True) if title_tag else ""
-            if not title:
-                continue
 
             date_tag = tag.select_one(selectors.date)
             date_str = date_tag.get_text(strip=True) if date_tag else ""
@@ -412,6 +407,11 @@ class PiletileviAdapter(HtmlListingAdapter):
                 "image_url": image_url,
                 "url": base_url + href,
             })
+        return cards
+
+    def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
+        cards = super().parse_cards(soup)
+        selectors = piletilevi_selectors()
         if selectors.venue and cards and not any(card["venue"] for card in cards):
             log.warning(
                 "%s listing page: none of %d cards has a venue, selector %s may be dead",

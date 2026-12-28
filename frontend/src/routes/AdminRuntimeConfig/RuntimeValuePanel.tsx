@@ -1,6 +1,6 @@
 import { useId, useRef, type ChangeEvent, type FormEvent } from 'react';
 import { RUNTIME_STATE_STALE } from '../../_generated/sharedConstants';
-import { RUNTIME_CONFIG_COPY as COPY, RUNTIME_FIELDS } from '../../constants/runtimeConfig';
+import { RUNTIME_CONFIG_COPY as COPY, RUNTIME_FIELDS, SELECTOR_LISTING_FIELD } from '../../constants/runtimeConfig';
 import { storedOf, type RuntimeValueWrites, type RuntimeWrite } from '../../hooks/useRuntimeValueWrites';
 import {
   describeValue,
@@ -11,6 +11,7 @@ import {
   isNumber,
   isPrivate,
   isRepaired,
+  isSelectors,
   isSwitch,
   isWeights,
   sameValue,
@@ -21,10 +22,12 @@ import {
   type PromptDryRun,
   type RuntimeValue,
 } from '../../lib/runtimeConfig';
+import type { SelectorDryRun } from '../../lib/selectorDryRun';
 import ChainEditor from './ChainEditor';
 import LineDiff from './LineDiff';
 import RuntimeValueHistory from './RuntimeValueHistory';
 import PromptSamples from './PromptSamples';
+import SelectorCards from './SelectorCards';
 import StaleOverride from './StaleOverride';
 import TryDraft from './TryDraft';
 import ValueFields from './ValueFields';
@@ -54,6 +57,8 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
   const savable = dirty || isRepaired(row);
   const value = savedValue(row, draft);
   const malformed = dirty && typeof value === 'string' && value && field?.format && !field.format.re.test(value) ? field.format.message : undefined;
+  // Fienta lists over an API: it has no card to select, only an event page.
+  const listed = isSelectors(row) && row.fields.some(({ name }) => name === SELECTOR_LISTING_FIELD);
   const sum = isWeights(row) ? weightsSum(draft as FieldTexts) : null;
   // Not a falsy check: 0 is a value.
   const ready = savable && value !== '' && !malformed && sum?.ok !== false;
@@ -181,8 +186,18 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
           )}
         </div>
         {isLongText(row) && (
-          <TryDraft<PromptDryRun> valueKey={key} value={value} hint={COPY.tryPrompt}>
+          <TryDraft<PromptDryRun> valueKey={key} value={value} hint={COPY.tryPrompt} running={COPY.tryRunning}>
             {(result, outdated) => <PromptSamples samples={result.samples} outdated={outdated} />}
+          </TryDraft>
+        )}
+        {isSelectors(row) && (
+          <TryDraft<SelectorDryRun>
+            valueKey={key}
+            value={value}
+            hint={listed ? COPY.trySelectors : COPY.tryEventSelectors}
+            running={COPY.trySiteRunning}
+          >
+            {(result, outdated) => <SelectorCards result={result} listed={listed} outdated={outdated} />}
           </TryDraft>
         )}
       </form>

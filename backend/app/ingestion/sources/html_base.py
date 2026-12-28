@@ -22,7 +22,6 @@ from app.constants.core import HTML_PARSER, TALLINN_TZ
 from app.constants.http import (
     HTTP_METHOD_GET,
     HTTP_METHOD_POST,
-    HTTP_TIMEOUT_SECONDS,
     HTTP_USER_AGENT,
 )
 from app.constants.ingestion import (
@@ -33,7 +32,7 @@ from app.constants.ingestion import (
 )
 from app.ingestion.adapter import NormalizedEvent, SourceAdapter
 from app.ingestion.html_utils import attr_str
-from app.ingestion.http_client import host_guard_hook, http_get, http_post
+from app.ingestion.http_client import http_get, http_post, source_client
 from app.ingestion.jsonld import extract_jsonld_event_text
 from app.ingestion.locale_urls import fetch_locale_variants
 from app.ingestion.sanitize import sanitize_html
@@ -130,7 +129,7 @@ class ListingRequest:
 class HtmlListingAdapter(SourceAdapter):
     """Shared skeleton for server-rendered HTML listing pages.
 
-    Subclasses provide ``parse_cards``/``parse_date`` (and optionally
+    Subclasses provide ``read_cards``/``parse_date`` (and optionally
     ``listing_url_for_page``, ``passes_filter``, ``parse_detail``) — this base
     owns the fetch loop, pagination, dedup, partial-tolerance error handling,
     and capped detail-page fetching.
@@ -154,13 +153,22 @@ class HtmlListingAdapter(SourceAdapter):
         url = self.listing_url_for_page(page)
         return ListingRequest(url=url) if url is not None else None
 
-    def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
-        """Parse one listing page into common card dicts.
+    def read_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
+        """Read every card on one listing page into a common card dict.
 
         Card dicts carry ``external_id``, ``title``, ``url``, and whatever
-        site-specific keys ``parse_date``/``parse_detail`` need.
+        site-specific keys ``parse_date``/``parse_detail`` need. A card with no
+        link or title stays in, with those keys empty.
         """
         raise NotImplementedError
+
+    def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
+        """The cards an ingest can use: those with a link and a title."""
+        return [
+            card
+            for card in self.read_cards(soup)
+            if card["external_id"] and card["title"]
+        ]
 
     def parse_date(self, card: dict[str, Any]) -> datetime | None:
         """Parse a tz-aware start datetime from a card dict, or None if unparseable."""
@@ -195,20 +203,28 @@ class HtmlListingAdapter(SourceAdapter):
         title, description = extract_jsonld_event_text(soup)
         return title, sanitize_html(description)
 
+    def open_client(self) -> httpx.AsyncClient:
+        """A client that can reach only this source's own and extra hosts."""
+        base_host = urlsplit(str(self.source.config["url"])).hostname
+        return source_client(
+            frozenset({base_host}) | self.extra_allowed_hosts,
+            headers={"User-Agent": HTTP_USER_AGENT},
+        )
+
+    async def fetch_listing(
+        self, client: httpx.AsyncClient, req: ListingRequest
+    ) -> httpx.Response:
+        if req.method == HTTP_METHOD_POST:
+            return await http_post(client, req.url, data=req.data)
+        return await http_get(client, req.url)
+
     async def fetch_raw(self, known_ids: set[str]) -> list[dict[str, Any]]:
         seen_ids: set[str] = set()
         cards: list[dict[str, Any]] = []
         listing_errors: list[Exception] = []
         pages_loaded = 0
 
-        base_host = urlsplit(str(self.source.config["url"])).hostname
-        allowed_hosts = frozenset({base_host}) | self.extra_allowed_hosts
-        async with httpx.AsyncClient(
-            timeout=HTTP_TIMEOUT_SECONDS,
-            follow_redirects=True,
-            headers={"User-Agent": HTTP_USER_AGENT},
-            event_hooks={"request": [host_guard_hook(allowed_hosts)]},
-        ) as client:
+        async with self.open_client() as client:
             page = 1
             while page <= self.max_pages:
                 req = self.listing_request(page)
@@ -216,10 +232,7 @@ class HtmlListingAdapter(SourceAdapter):
                     break
 
                 try:
-                    if req.method == HTTP_METHOD_POST:
-                        resp = await http_post(client, req.url, data=req.data)
-                    else:
-                        resp = await http_get(client, req.url)
+                    resp = await self.fetch_listing(client, req)
                 except (httpx.HTTPStatusError, httpx.RequestError, ValueError) as exc:
                     # ValueError: host_guard_hook's SSRF guard (a redirect
                     # hop off the allowed host) — a per-page failure, not a

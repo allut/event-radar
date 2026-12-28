@@ -1,0 +1,187 @@
+/* A dry run's result (#701, #703): a row for each stored input or listing card,
+   opening to the stored values beside the draft's. */
+
+.tally {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+.tally b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.hint { composes: hint from '../../components/shared/AdminCommerce.module.css'; }
+.outdatedNote {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  color: var(--accent-ink);
+}
+
+.samples {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--border-w-hair) solid var(--border-subtle);
+}
+.samples > li { border-bottom: var(--border-w-hair) solid var(--border-subtle); }
+.outdated { opacity: var(--opacity-disabled); }
+
+.summary {
+  display: grid;
+  grid-template-columns: var(--admin-verdict-width) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  list-style: none;
+  cursor: pointer;
+}
+.summary::-webkit-details-marker { display: none; }
+.summary:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.stamp { composes: stamp from './AdminRuntimeConfig.module.css'; }
+.verdict .pass,
+.samples .found,
+.samples .pass {
+  color: var(--success);
+  border-color: var(--success-border);
+}
+.samples .differs {
+  color: var(--accent-ink);
+  border-color: var(--accent-border);
+}
+.verdict .fail,
+.samples .fail {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-faint);
+}
+.verdict .pass::before,
+.verdict .fail::before,
+.samples .found::before,
+.samples .pass::before,
+.samples .fail::before { background: currentColor; }
+.samples .lost {
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+.samples .same {
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+.verdict .warning {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  border-style: dashed;
+}
+.verdict .warning::before { border-style: dashed; }
+.verdict .fail::before,
+.samples .fail::before {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+/* A selector dry run's one verdict, and why. */
+.verdict {
+  display: grid;
+  grid-template-columns: var(--admin-verdict-width) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+}
+.reason {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.reason + .reason {
+  margin-top: var(--space-0-5);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+
+/* Both tables of a result. Doubled to out-rank the Ledger's own cell rules, which
+   reach a nested table. */
+.table.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.table.table th,
+.table.table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 0;
+  border-top: var(--border-w-hair) solid var(--border-subtle);
+  font-size: var(--fs-2xs);
+  text-align: left;
+  vertical-align: top;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.table.table thead th {
+  border-top: 0;
+  font-weight: var(--fw-semibold);
+}
+.table.table th:first-child { width: 24%; }
+.table.table tbody th { font-weight: var(--fw-regular); }
+.table.table td { font-family: var(--font-mono); }
+
+/* How many cards each field was found on. */
+.coverage { composes: table; }
+.coverage.coverage th:first-child { padding-left: 0; }
+.coverage.coverage td { font-variant-numeric: tabular-nums; }
+.coverage.coverage .worse th,
+.coverage.coverage .better th { font-weight: var(--fw-semibold); }
+.coverage.coverage .worse th,
+.coverage.coverage .worse td:last-child { color: var(--danger); }
+.coverage.coverage .better th,
+.coverage.coverage .better td:last-child { color: var(--success); }
+
+/* The cards behind one line. */
+.samples.group {
+  border-top: 0;
+  padding-left: var(--space-3);
+  border-left: var(--border-w-hair) solid var(--border-subtle);
+}
+
+.label {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.note {
+  display: block;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.toggle {
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+.hide,
+details[open] > .summary .show { display: none; }
+details[open] > .summary .hide { display: inline; }
+
+.comparison {
+  composes: table;
+  margin-bottom: var(--space-3);
+  background: var(--bg-raised);
+}
+.comparison.comparison td { white-space: pre-line; }
+.comparison.comparison .changed th {
+  font-weight: var(--fw-semibold);
+  color: var(--accent-ink);
+}
+.comparison.comparison .changed td { color: var(--text); }
+.comparison.comparison .noAnswer,
+.comparison.comparison .lostValue { color: var(--danger); }
+.link {
+  color: inherit;
+  text-underline-offset: var(--underline-offset-tight);
+}

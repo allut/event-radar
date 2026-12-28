@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.constants.core import HTML_PARSER
-from app.constants.http import HTTP_TIMEOUT_SECONDS
 from app.constants.ingestion import (
     DETAIL_FETCH_CONCURRENCY,
     FIENTA_CITY_FILTER,
@@ -33,7 +32,7 @@ from app.ingestion.adapter import (
     parse_dt,
 )
 from app.ingestion.html_utils import select_first
-from app.ingestion.http_client import AsyncRateLimiter, host_guard_hook, http_get
+from app.ingestion.http_client import AsyncRateLimiter, http_get, source_client
 from app.ingestion.organizer_sync import sync_fienta_organizers
 from app.ingestion.jsonld import (
     extract_jsonld_event_text,
@@ -281,11 +280,7 @@ class FientaAdapter(SourceAdapter):
 
         errors: list[Exception] = []
         limiter = AsyncRateLimiter(FIENTA_MIN_REQUEST_INTERVAL_SECONDS)
-        async with httpx.AsyncClient(
-            timeout=HTTP_TIMEOUT_SECONDS,
-            follow_redirects=True,
-            event_hooks={"request": [host_guard_hook(base_host)]},
-        ) as client:
+        async with source_client(base_host) as client:
             for org_id in organizer_ids:
                 try:
                     all_events.extend(

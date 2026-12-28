@@ -122,14 +122,12 @@ class KumuAdapter(HtmlListingAdapter):
             return url
         return f"{url.rstrip('/')}/page/{page}/"
 
-    def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
+    def read_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
         selectors = kumu_selectors()
         cards: list[dict[str, Any]] = []
         for item in soup.select(selectors.card):
             link_tag = item.select_one(selectors.link)
             href = attr_str(link_tag, "href") if link_tag else ""
-            if not href:
-                continue
 
             title_tag = item.select_one(selectors.title)
             title = ""
@@ -138,8 +136,6 @@ class KumuAdapter(HtmlListingAdapter):
                 if hidden:
                     hidden.extract()
                 title = title_tag.get_text(" ", strip=True)
-            if not title:
-                continue
 
             date_tag = item.select_one(selectors.date)
             date_str = date_tag.get_text(strip=True) if date_tag else ""

@@ -7,6 +7,7 @@ import {
   DRY_RUN_VERDICT_DIFFERS,
   DRY_RUN_VERDICT_FAIL,
   DRY_RUN_VERDICT_PASS,
+  DRY_RUN_VERDICT_WARNING,
   LLM_DRY_RUN_SAMPLES,
   OPERATOR_VAT_NUMBER_PATTERN,
   RUNTIME_KEY_DAILY5_CATEGORY_CAPS,
@@ -23,6 +24,12 @@ import {
   RUNTIME_STATE_REPO_DEFAULT,
   RUNTIME_STATE_STALE,
   RUNTIME_STATE_SUPPLIED,
+  SELECTOR_FIELD_DATE,
+  SELECTOR_FIELD_DESCRIPTION,
+  SELECTOR_FIELD_IMAGE,
+  SELECTOR_FIELD_LINK,
+  SELECTOR_FIELD_TITLE,
+  SELECTOR_FIELD_VENUE,
 } from '../_generated/sharedConstants.js';
 import { PROMOTION_REGISTRY_CODE_RE } from './promotions.js';
 
@@ -156,6 +163,8 @@ export const RUNTIME_DIFF_LONGEST_RUN = 4;
 export const RUNTIME_DIFF_MARKS = { same: '  ', fold: '  ', removed: '− ', added: '+ ' } as const;
 
 const NONE = '(none)';
+const cardCount = (n: number) => `${n} ${n === 1 ? 'card' : 'cards'}`;
+const eitherOf = (names: string[]) => names.join(', ').replace(/, ([^,]*)$/, ' or $1');
 const lineCount = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
 
 // A dry run's verdict on one input: its stamp, and its name in the tally, in order.
@@ -168,6 +177,36 @@ export const DRY_RUN_VERDICTS: readonly { verdict: DryRunVerdict; stamp: string;
   { verdict: DRY_RUN_VERDICT_DIFFERS, stamp: 'Differs', tally: 'differ' },
   { verdict: DRY_RUN_VERDICT_FAIL, stamp: 'Fails', tally: 'fail' },
 ];
+
+// A selector dry run's one verdict on the draft.
+export const SELECTOR_VERDICT_STAMPS = {
+  [DRY_RUN_VERDICT_PASS]: 'Pass',
+  [DRY_RUN_VERDICT_WARNING]: 'Warning',
+  [DRY_RUN_VERDICT_FAIL]: 'Fails',
+} as const;
+// What became of one card, the ones to look at first on top.
+export const CARD_OUTCOMES = ['lost', 'differs', 'found', 'same'] as const;
+export type CardOutcome = (typeof CARD_OUTCOMES)[number];
+export const CARD_OUTCOME_STAMPS: Record<CardOutcome, string> = { lost: 'Lost', differs: 'Differs', found: 'New', same: 'Same' };
+// What the selectors find on a card. Only the first card's event page is tried, for its description.
+export const LISTING_CARD_FIELDS = [
+  SELECTOR_FIELD_TITLE, SELECTOR_FIELD_DATE, SELECTOR_FIELD_VENUE, SELECTOR_FIELD_IMAGE, SELECTOR_FIELD_LINK,
+] as const;
+export const SELECTOR_CARD_FIELDS: Record<string, string> = {
+  [SELECTOR_FIELD_TITLE]: 'Title',
+  [SELECTOR_FIELD_DATE]: 'Date',
+  [SELECTOR_FIELD_VENUE]: 'Venue',
+  [SELECTOR_FIELD_IMAGE]: 'Image',
+  [SELECTOR_FIELD_LINK]: 'Link',
+  [SELECTOR_FIELD_DESCRIPTION]: 'Description',
+};
+// Of those, the ones that hold a URL.
+export const SELECTOR_URL_FIELDS: readonly string[] = [SELECTOR_FIELD_IMAGE, SELECTOR_FIELD_LINK];
+// The selector only a source with a listing page has.
+export const SELECTOR_LISTING_FIELD = 'card';
+export const SELECTOR_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+  weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+};
 
 // The fields an LLM task's parser returns. One missing here shows its own name.
 export const LLM_ANSWER_FIELDS: Readonly<Record<string, string>> = {
@@ -306,6 +345,33 @@ export const RUNTIME_CONFIG_COPY = {
   tryStored: 'Stored answer',
   tryDrafted: 'Your draft',
   tryNoAnswer: 'No usable answer',
+  trySelectors: 'Run your draft on the live listing and its first event page, next to the stored selectors. Nothing is saved.',
+  tryEventSelectors: 'Run your draft on the page of a recent Fienta event, next to the stored selectors. Nothing is saved.',
+  trySiteRunning: 'Loading the site. This can take a minute.',
+  trySiteDown: (reason: string) => `${reason} Try again later, or save without it.`,
+  tryNoEvent: 'Nothing to try it on yet. Fienta has no upcoming event in Event Radar.',
+  tryStoredSelectors: 'Stored selectors',
+  tryFoundOn: 'Found on',
+  tryCards: 'Cards',
+  tryNoCard: 'Card not found',
+  tryNoTitle: '(no title)',
+  tryMoreCards: (n: number) => `${n} more ${n === 1 ? 'card' : 'cards'}`,
+  tryAllFound: (n: number) => `Every field is there on all ${cardCount(n)}.`,
+  tryNoCards: (stored: number) => `Your draft finds no cards. The stored selectors find ${stored}.`,
+  tryStoredFindNone: 'The stored selectors find no cards.',
+  tryEmptyFields: (fields: string[]) => `No card has a ${eitherOf(fields)}. An ingest would drop them all.`,
+  tryFewerCards: (n: number, fewer: number) => `Your draft finds ${cardCount(n)}, ${fewer} fewer than the stored selectors.`,
+  tryNewGaps: (n: number) => `${cardCount(n)} ${n === 1 ? 'misses' : 'miss'} a field that the stored selectors find.`,
+  tryNewCardGaps: (n: number) => `${cardCount(n)} that only your draft finds ${n === 1 ? 'misses' : 'miss'} a field.`,
+  trySharedGaps: (n: number) => `${cardCount(n)} ${n === 1 ? 'misses' : 'miss'} a field, as with the stored selectors.`,
+  tryNoDescription: 'The description wasn’t tried.',
+  tryDescriptionFound: 'Your draft finds the description.',
+  tryDescriptionLost: 'Your draft finds no description on this page.',
+  tryDescriptionNeither: 'Neither finds a description on this page.',
+  tryOnlyStored: (n: number) => `Only the stored selectors find ${n === 1 ? 'it' : 'them'}`,
+  tryOnlyDraft: (n: number) => `Only your draft finds ${n === 1 ? 'it' : 'them'}`,
+  tryMissing: (fields: string[]) => `No ${eitherOf(fields)}`,
+  trySameCard: 'Same in both',
   show: 'Show',
   hide: 'Hide',
   yes: 'Yes',

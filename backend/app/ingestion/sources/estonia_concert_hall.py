@@ -153,15 +153,13 @@ class EstoniaConcertHallAdapter(HtmlListingAdapter):
             },
         )
 
-    def parse_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
+    def read_cards(self, soup: BeautifulSoup) -> list[dict[str, Any]]:
         selectors = estonia_concert_hall_selectors()
         cards: list[dict[str, Any]] = []
         for row in soup.select(selectors.card):
             link_tag = row.select_one(selectors.title)
             href = attr_str(link_tag, "href") if link_tag else ""
             title = link_tag.get_text(strip=True) if link_tag else ""
-            if not href or not title:
-                continue
 
             date_tag = row.select_one(selectors.date)
             date_text = date_tag.get_text(" ", strip=True) if date_tag else ""

@@ -126,7 +126,7 @@ export const isPrivate = (row: RuntimeValue): boolean => row.kind === RUNTIME_KI
 /** A switch: saved by its toggle, so it has no text editor and no draft. */
 export const isSwitch = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_BOOLEAN;
 
-const isSelectors = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_SELECTORS;
+export const isSelectors = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_SELECTORS;
 
 const FORM_TYPES: readonly string[] = [RUNTIME_TYPE_SELECTORS, RUNTIME_TYPE_LLM_PROVIDER, RUNTIME_TYPE_CATEGORY_CAPS];
 

@@ -45,6 +45,7 @@ from app.constants.http import (
     HTTP_RETRY_WAIT_MAX,
     HTTP_RETRY_WAIT_MIN,
     HTTP_RETRY_WAIT_MULTIPLIER,
+    HTTP_TIMEOUT_SECONDS,
     URL_SCHEME_HTTPS,
 )
 from app.constants.organizer import CLOUDINARY_DELIVERY_PATH_TEMPLATE
@@ -213,6 +214,20 @@ def host_guard_hook(
             )
 
     return hook
+
+
+def source_client(
+    allowed_hosts: str | None | frozenset[str | None],
+    headers: dict[str, str] | None = None,
+) -> httpx.AsyncClient:
+    """The client a source's pages are fetched with: it follows redirects, and
+    host_guard_hook keeps every hop within `allowed_hosts`."""
+    return httpx.AsyncClient(
+        timeout=HTTP_TIMEOUT_SECONDS,
+        follow_redirects=True,
+        headers=headers,
+        event_hooks={"request": [host_guard_hook(allowed_hosts)]},
+    )
 
 
 @_http_retry

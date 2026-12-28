@@ -45,7 +45,6 @@ from app.constants.events import (
     EVENT_STATUS_CLASSIFIED,
     EVENT_STATUS_PUBLISHED,
 )
-from app.constants.http import HTTP_TIMEOUT_SECONDS
 from app.constants.ingestion import (
     GEOCODE_COORD_QUANT_DECIMALS,
     LOCALIZED_TEXT_FIENTA_LOCALES,
@@ -77,10 +76,10 @@ from app.ingestion.content_filters import (
     localized_text_values,
 )
 from app.ingestion.http_client import (
-    host_guard_hook,
     host_is_allowed,
     http_get,
     normalized_hostname,
+    source_client,
 )
 from app.ingestion.jsonld import (
     extract_jsonld_event_text,
@@ -582,11 +581,7 @@ async def refetch_event_details(db: AsyncSession) -> dict:
 
     # Follow Fienta's locale 302-redirects with a host-pinning SSRF guard
     # (see _allowed_refetch_hosts for why the allowlist is intersected).
-    async with httpx.AsyncClient(
-        timeout=HTTP_TIMEOUT_SECONDS,
-        follow_redirects=True,
-        event_hooks={"request": [host_guard_hook(_allowed_refetch_hosts(candidates))]},
-    ) as client:
+    async with source_client(_allowed_refetch_hosts(candidates)) as client:
         outcomes = await asyncio.gather(
             *(_refetch_host(client, host_events) for host_events in by_host.values()),
             return_exceptions=True,

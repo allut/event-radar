@@ -2,6 +2,12 @@
 operator and ranking keys, the RUNTIME_STATE_* values, the private kind and every
 other type are cross-stack: shared/app-config.json."""
 
+from app._generated.shared_constants import (
+    SELECTOR_FIELD_DATE,
+    SELECTOR_FIELD_LINK,
+    SELECTOR_FIELD_TITLE,
+)
+
 # A tunable has a repo default; a private value has none and reads None until supplied.
 RUNTIME_KIND_TUNABLE = "tunable"
 
@@ -41,3 +47,17 @@ WARNING_PROVIDER_CHAIN_NO_KEY = (
 )
 ERROR_RUNTIME_VALUE_WRITE_FAILED = "The change wasn’t saved; see server logs."
 ERROR_RUNTIME_VALUE_NO_DRY_RUN = "{label} can’t be tried before saving."
+# A selector dry run: the listing page didn't load, so there is nothing to parse.
+ERROR_SELECTOR_DRY_RUN_LISTING = "{label}’s listing page didn’t load ({reason})."
+# An event page didn't load: the first card's, or the only one there is for Fienta.
+ERROR_SELECTOR_DRY_RUN_DETAIL = "The event page didn’t load ({reason})."
+# How much of a description a selector dry run shows.
+SELECTOR_DRY_RUN_DESCRIPTION_CHARS = 280
+# How long it waits for one page, retries included. It fetches two within one request.
+SELECTOR_DRY_RUN_FETCH_SECONDS = 40.0
+# A source can't be scraped without these: a draft that finds one on no card fails.
+SELECTOR_REQUIRED_FIELDS = (
+    SELECTOR_FIELD_TITLE,
+    SELECTOR_FIELD_DATE,
+    SELECTOR_FIELD_LINK,
+)

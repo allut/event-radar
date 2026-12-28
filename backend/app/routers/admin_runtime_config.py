@@ -35,8 +35,10 @@ from app.constants.runtime_config import (
     ERROR_RUNTIME_VALUE_UNKNOWN,
     ERROR_RUNTIME_VALUE_WRITE_FAILED,
     RUNTIME_AREA_PROMPTS,
+    RUNTIME_AREA_SELECTORS,
 )
 from app.db import AsyncSessionLocal
+from app.ingestion.selector_dry_run import PageUnavailable, dry_run_selectors
 from app.llm.prompt_dry_run import dry_run_prompt
 from app.models.audit import AdminAction
 from app.models.runtime_config import RuntimeOverride
@@ -73,7 +75,10 @@ class _DryRunBody(BaseModel):
 # How to try a draft of an area's values, for an area that can.
 _DRY_RUNS: dict[
     str, Callable[[AsyncSession, RuntimeValue, Any], Awaitable[dict[str, Any]]]
-] = {RUNTIME_AREA_PROMPTS: dry_run_prompt}
+] = {
+    RUNTIME_AREA_PROMPTS: dry_run_prompt,
+    RUNTIME_AREA_SELECTORS: dry_run_selectors,
+}
 
 
 def _entry_or_404(key: str) -> RuntimeValue:
@@ -233,7 +238,12 @@ async def admin_dry_run_runtime_value(
         )
     _check_or_422(entry, body.value)
     async with AsyncSessionLocal() as db:
-        return await dry_run(db, entry, body.value)
+        try:
+            return await dry_run(db, entry, body.value)
+        except PageUnavailable as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
+            ) from None
 
 
 @router.get("/runtime-config/{key}/history", dependencies=[Depends(get_current_admin)])

@@ -5,7 +5,11 @@ short schedule, which covers the deploy overlap when two instances run.
 """
 
 import logging
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any
 
 from sqlalchemy import select
@@ -36,6 +40,10 @@ log = logging.getLogger(__name__)
 _applied: dict[str, Any] = {}
 # (event, key) problems the last reload found, so the next one logs only new ones.
 _logged: set[tuple[str, str]] = set()
+# Drafts being tried, parsed, by key: only the dry run that set them reads them.
+_drafts: ContextVar[Mapping[str, Any]] = ContextVar(
+    "runtime_config_drafts", default=MappingProxyType({})
+)
 
 
 @dataclass(frozen=True)
@@ -50,9 +58,24 @@ class Resolved:
 def runtime_value(key: str) -> Any:
     """The parsed value that applies now: the override, else the repo default
     (None for a private value). Works before the cache is loaded."""
+    drafts = _drafts.get()
+    if key in drafts:
+        return drafts[key]
     if key in _applied:
         return _applied[key]
     return RUNTIME_VALUES[key].parsed_default()
+
+
+@contextmanager
+def draft_applied(key: str, parsed: Any) -> Iterator[None]:
+    """Make `runtime_value(key)` return a parsed draft inside this block, for this
+    task and those it starts. A job running at the same time keeps the value that
+    applies."""
+    token = _drafts.set({**_drafts.get(), key: parsed})
+    try:
+        yield
+    finally:
+        _drafts.reset(token)
 
 
 def resolve(entry: RuntimeValue, row: RuntimeOverride | None) -> Resolved:
