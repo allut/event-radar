@@ -1,3 +1,4 @@
+import copy
 import http
 import json
 import logging
@@ -156,6 +157,22 @@ class HttpLogShipHandler(logging.Handler):
         super().close()
 
 
+class _ShipQueueHandler(logging.handlers.QueueHandler):
+    """Queues records for the shipping thread with their exception intact.
+
+    The stock prepare() makes a record picklable for another process: it folds the
+    traceback into msg and drops exc_info, so JsonLogFormatter could never emit `exc`.
+    This queue stays in the process, so only the message is rendered here, before the
+    caller can change its args.
+    """
+
+    def prepare(self, record: logging.LogRecord) -> logging.LogRecord:
+        prepared = copy.copy(record)
+        prepared.msg = record.getMessage()
+        prepared.args = None
+        return prepared
+
+
 class _AccessPathStripFilter(logging.Filter):
     """Strips the query string from every uvicorn.access record's path arg,
     in place, before ANY handler formats it.
@@ -303,7 +320,7 @@ def configure_logging() -> None:
 
     if not is_dev and settings.LOG_SHIP_URL:
         ship_queue: queue.Queue = queue.Queue(LOG_SHIP_QUEUE_MAXSIZE)
-        queue_handler = logging.handlers.QueueHandler(ship_queue)
+        queue_handler = _ShipQueueHandler(ship_queue)
         queue_handler.addFilter(_AccessPathSuppressFilter())
         queue_handler.addFilter(_JobRunSuppressFilter())
         root.addHandler(queue_handler)

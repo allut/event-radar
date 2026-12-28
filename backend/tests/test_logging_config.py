@@ -591,3 +591,27 @@ def test_apscheduler_executor_info_not_enabled_but_error_is(monkeypatch) -> None
     executor = logging.getLogger("apscheduler.executors.default")
     assert not executor.isEnabledFor(logging.INFO)
     assert executor.isEnabledFor(logging.ERROR)
+
+
+def test_a_shipped_exception_keeps_its_traceback_out_of_msg(monkeypatch) -> None:
+    """Through the queue, as in production. The stock QueueHandler folds the traceback
+    into msg and drops exc_info, so `exc` never reached Axiom (#678)."""
+    posts = _capture_posts(monkeypatch)
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    configure_logging()
+
+    hosts = ["concert.ee"]
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        logging.getLogger("app.test").exception(
+            "ingest failed for %s", hosts, extra={"source": "kumu"}
+        )
+    hosts.append("changed after the call")
+    shutdown_log_shipping()
+
+    [line] = [line for post in posts for line in post if line["logger"] == "app.test"]
+    assert line["msg"] == "ingest failed for ['concert.ee']"
+    assert line["source"] == "kumu"
+    assert line["exc"].startswith("Traceback")
+    assert line["exc"].endswith("ValueError: boom")
