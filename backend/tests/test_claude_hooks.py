@@ -79,6 +79,7 @@ def test_other_gh_commands_pass(command: str) -> None:
         "grep -n needle README.md backend/tests -r",
         "git status; grep -R needle frontend/src | head",
         "grep -r needle backend/*.py",
+        "grep -rn needle backend/app/constants/http.py backend/app/rout*",
     ],
 )
 def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
@@ -91,6 +92,7 @@ def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
         "grep -n needle README.md",
         "grep -n needle -r README.md scripts/check.sh",
         "grep -rn needle /tmp",
+        "grep -rn needle backend/app/constants/ops.py backend/app/constants/http*.py",
         "git grep -n needle -- backend",
     ],
 )

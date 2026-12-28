@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # PreToolUse(Bash): deny a recursive grep over the repo; `git grep` answers at once.
 # On a slow bind mount `grep -r` walks node_modules and other ignored trees and
-# can outlast the 2-minute Bash timeout. Named files and paths outside the repo pass.
+# can outlast the 2-minute Bash timeout. Named files, wildcards that match only files, and
+# paths outside the repo pass.
 # Deny, not rewrite: the global rtk hook also rewrites Bash input and parallel rewrites race.
 exec /usr/bin/env python3 -I -c '
-import json, os, shlex, sys
+import glob, json, os, shlex, sys
 
 data = json.load(sys.stdin)
 cmd = data.get("tool_input", {}).get("command") or ""
@@ -30,8 +31,12 @@ def segments(tokens):
     yield seg
 
 def walks_repo(path):
-    full = os.path.realpath(os.path.join(cwd, os.path.expanduser(path)))
-    return not os.path.isfile(full) and (full == repo or full.startswith(repo + os.sep))
+    joined = os.path.join(cwd, os.path.expanduser(path))
+    fulls = [os.path.realpath(p) for p in glob.glob(joined) or [joined]]
+    return any(
+        not os.path.isfile(full) and (full == repo or full.startswith(repo + os.sep))
+        for full in fulls
+    )
 
 for seg in segments(tokens):
     if not seg or os.path.basename(seg[0]) not in {"grep", "egrep", "fgrep"}:
