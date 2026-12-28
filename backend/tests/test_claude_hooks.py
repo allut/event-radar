@@ -96,3 +96,49 @@ def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
 )
 def test_other_greps_pass(command: str) -> None:
     assert not _denied("grep-recursive-git-grep.sh", command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bash scripts/check.sh | tail -6",
+        "bash scripts/check.sh 2>&1 | tail -6 && echo ok",
+        "bash backend/scripts/scratch-test.sh --shards 4 -q 2>&1 | tail -25",
+        "cd frontend; npm test 2>&1 | tail -30",
+        "(cd frontend && npm test) 2>&1 | tail -30",
+        "npm run test |& tee out.log",
+        "npm --prefix frontend run test:coverage | tail",
+        "(cd frontend && npm test) 2>/dev/null | tail",
+        "{ npm test; } | tail",
+        "bash -x scripts/check.sh | tail",
+        "timeout 600 scripts/check.sh | tail",
+        "CI=1 scripts/check.sh --staged | tail",
+        "bash backend/scripts/scratch-test.sh | tail",
+        "bash backend/scripts/scratch-test.sh --migrations | tail",
+        "bash backend/scripts/scratch-test.sh --shards 4 \\\n  -q | tail",
+        "echo pipefail; bash scripts/check.sh | tail",
+        "npm test | tail; set -o pipefail",
+    ],
+)
+def test_piping_a_check_without_pipefail_is_denied(command: str) -> None:
+    assert _denied("piped-check-pipefail.sh", command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bash scripts/check.sh",
+        "set -o pipefail; bash scripts/check.sh 2>&1 | tail -6 && echo ok",
+        "set -eo pipefail\nbash backend/scripts/scratch-test.sh --shards 4 | tail",
+        "bash scripts/check.sh || echo failed",
+        "bash scripts/check.sh 2>&1; git log | head",
+        "bash backend/scripts/scratch-test.sh tests/test_main.py -q | tail -4",
+        "cat scripts/check.sh | head",
+        "npm run lint -- test | tail",
+        "npm view test | tail",
+        "cat > notes.txt <<'EOF'\nnpm test | tail\nEOF",
+        'git commit -m "Run check.sh | tail"',
+    ],
+)
+def test_checks_that_keep_their_exit_code_pass(command: str) -> None:
+    assert not _denied("piped-check-pipefail.sh", command)
