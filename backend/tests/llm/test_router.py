@@ -12,6 +12,7 @@ from app.llm import router
 from app.llm.classifier import classify_event
 from app.llm.router import LLMError, _content_hash, content_hash, llm_json
 from app.models.events import Event, EventClassification
+from app.models.llm import LlmCall
 
 
 def _make_openai_response(content: dict, provider_name: str = "groq") -> MagicMock:
@@ -383,6 +384,72 @@ GROQ_DEFAULT = {
     "max_tokens": 900,
     "reasoning_effort": "low",
 }
+
+
+class TestLlmJsonNonObjectAnswer:
+    """Every task reads its answer as an object. A list that parses is a failure:
+    cached as an answer, it was replayed to the parser on every later run."""
+
+    @pytest.fixture
+    def client(self, monkeypatch) -> MagicMock:
+        for name, value in {
+            "GROQ_API_KEY": "gsk_test",
+            "CLOUDFLARE_WORKERS_AI_API_KEY": "cfut_test",
+            "CLOUDFLARE_WORKERS_AI_BASE_URL": "https://cf.test/v1",
+        }.items():
+            monkeypatch.setattr(router.settings, name, value)
+        return MagicMock(post=AsyncMock())
+
+    @pytest.mark.parametrize("content", ['[{"a": 1}]', "[]", '"music"', "3", "null"])
+    async def test_is_recorded_as_a_bad_shape(self, db, client, content):
+        client.post.side_effect = [
+            _raw_response(content),
+            _make_openai_response({"a": 1}),
+        ]
+        await llm_json("classify", "p", db, http_client=client)
+        await db.flush()
+        failed = await db.scalar(select(LlmCall).where(LlmCall.provider == "groq"))
+        assert failed.response_json is None
+        assert failed.failure_reason == "bad_shape"
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            '[{"a": 2}]',
+            "null",
+            '```json\n[{"a": 2}]\n```',
+            'Here:\n[\n  {"a": 2}\n]',
+            '```json\n[{"a": 2}, {"a": 3}]\n```',
+        ],
+    )
+    async def test_falls_through_to_the_next_provider(self, db, client, content):
+        client.post.side_effect = [
+            _raw_response(content),
+            _make_openai_response({"a": 1}),
+        ]
+        result, label = await llm_json("classify", "p", db, http_client=client)
+        await db.flush()
+        assert result == {"a": 1}
+        assert label.startswith("cloudflare/")
+
+    @pytest.mark.parametrize("prefetch", [True, False])
+    async def test_a_list_already_cached_is_asked_again(self, db, client, prefetch):
+        db.add(
+            LlmCall(
+                task="classify",
+                content_hash=content_hash("p"),
+                provider="groq",
+                model="m",
+                response_json=[{"a": 1}],
+            )
+        )
+        await db.flush()
+        client.post.return_value = _make_openai_response({"a": 2})
+        cache = await router.prefetch_llm_cache(db, ["p"]) if prefetch else None
+        result, _ = await llm_json(
+            "classify", "p", db, http_client=client, prefetched_cache=cache
+        )
+        assert result == {"a": 2}
 
 
 class TestLlmJsonRuntimeConfig:

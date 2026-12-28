@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from typing import Any
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -42,6 +42,7 @@ from app.constants.runtime_config import (
     RUNTIME_KEY_LLM_PROVIDER,
     RUNTIME_KEY_PROVIDER_CHAIN,
 )
+from app.models.llm import LlmCall
 from app.runtime_config.llm import ProviderSettings
 from app.runtime_config.store import runtime_value
 
@@ -78,20 +79,22 @@ def strict_bool(value: Any, default: bool) -> bool:
     return default
 
 
-def _parse_json_content(content: str) -> dict[str, Any]:
-    """``json.loads`` tolerant of a code fence or prose around the object.
+def _parse_json_content(content: str) -> Any:
+    """``json.loads`` tolerant of a code fence or prose around the object. The
+    caller checks that the answer is one.
 
     Tries the raw text first, then the outermost ``{...}`` span (which also
-    strips a surrounding fence). Raises ``json.JSONDecodeError`` if neither parses.
+    strips a surrounding fence) unless that is an item of a list. Raises ``json.JSONDecodeError`` if neither parses.
     """
     try:
-        return json.loads(content)  # type: ignore[no-any-return]
+        return json.loads(content)
     except json.JSONDecodeError as exc:
         start, end = content.find("{"), content.rfind("}")
-        if start == -1 or end <= start:
+        in_list = content[: max(start, 0)].rstrip().endswith("[")
+        if start == -1 or end <= start or in_list:
             raise
         try:
-            return json.loads(content[start : end + 1])  # type: ignore[no-any-return]
+            return json.loads(content[start : end + 1])
         except json.JSONDecodeError:
             raise exc from None
 
@@ -114,6 +117,12 @@ def content_hash(text: str) -> str:
     return _content_hash(text)
 
 
+def cached_answer_filter() -> ColumnElement[bool]:
+    """The ``llm_calls`` rows whose answer may be reused: only an object. A list
+    cached before ``llm_json`` refused one would fail its task on every run."""
+    return func.jsonb_typeof(LlmCall.response_json) == "object"
+
+
 async def prefetch_llm_cache(
     db: AsyncSession, prompts: Iterable[str]
 ) -> dict[str, tuple[dict[str, Any], str]]:
@@ -122,8 +131,6 @@ async def prefetch_llm_cache(
     fan-out caller hands ``llm_json``. Without it each concurrent ``llm_json``
     runs its own cache ``SELECT`` on the shared session, which an
     ``AsyncSession`` refuses. One query per ``SQL_IN_CHUNK_SIZE`` hashes."""
-    from app.models.llm import LlmCall
-
     hashes = list(dict.fromkeys(_content_hash(p) for p in prompts))
     cache: dict[str, tuple[dict[str, Any], str]] = {}
     for i in range(0, len(hashes), SQL_IN_CHUNK_SIZE):
@@ -137,7 +144,7 @@ async def prefetch_llm_cache(
                 )
                 .where(
                     LlmCall.content_hash.in_(hashes[i : i + SQL_IN_CHUNK_SIZE]),
-                    LlmCall.response_json.is_not(None),
+                    cached_answer_filter(),
                 )
                 .order_by(LlmCall.created_at)
             )
@@ -256,8 +263,6 @@ async def llm_json(
     Raises:
         LLMError: If every available provider fails.
     """
-    from app.models.llm import LlmCall
-
     content_hash = _content_hash(prompt)
 
     if prefetched_cache is not None:
@@ -273,7 +278,7 @@ async def llm_json(
             select(LlmCall)
             .where(
                 LlmCall.content_hash == content_hash,
-                LlmCall.response_json.is_not(None),
+                cached_answer_filter(),
             )
             .order_by(LlmCall.created_at.desc())
             .limit(1)
@@ -342,7 +347,7 @@ async def llm_json(
                     raise _TruncatedResponse("no content before max_tokens")
                 raise KeyError("content")
             try:
-                result: dict[str, Any] = _parse_json_content(content)
+                result = _parse_json_content(content)
             except json.JSONDecodeError as exc:
                 head, tail = _content_excerpt(content)
                 log.warning(
@@ -361,6 +366,20 @@ async def llm_json(
                     record,
                     LLM_FAILURE_PARSE_ERROR,
                     f"{provider}: JSON parse error — {exc}",
+                )
+                continue
+
+            if not isinstance(result, dict):
+                log.warning(
+                    "llm response is not a JSON object: provider=%s task=%s type=%s",
+                    provider,
+                    task,
+                    type(result).__name__,
+                )
+                _record_attempt_failure(
+                    record,
+                    LLM_FAILURE_BAD_SHAPE,
+                    f"{provider}: answered with a JSON {type(result).__name__}",
                 )
                 continue
 

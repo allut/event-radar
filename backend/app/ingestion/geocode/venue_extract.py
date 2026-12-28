@@ -24,6 +24,7 @@ from app.constants.llm import (
 from app.llm.prompts import escape_prompt_delimiters, prompt_template
 from app.llm.router import (
     LLMError,
+    cached_answer_filter,
     content_hash,
     llm_available,
     llm_http_client,
@@ -107,7 +108,7 @@ async def _prefetch_venue_extract_cache(
                 .where(
                     LlmCall.task == LLM_TASK_VENUE_EXTRACT,
                     LlmCall.content_hash.in_(chunk),
-                    LlmCall.response_json.is_not(None),
+                    cached_answer_filter(),
                 )
                 .order_by(LlmCall.created_at)
             )
@@ -235,11 +236,6 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
         if decision is None:
             decision = fresh_by_name.get(name)
         if decision is None:
-            continue
-
-        # Validate and apply.
-        if not isinstance(decision, dict):
-            log.warning("venue-extract: malformed response for %r — skipping", name)
             continue
 
         raw_address = decision.get("venue_address")

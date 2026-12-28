@@ -70,6 +70,7 @@ from app.dedup.rules import (
     union,
 )
 from app.llm.router import (
+    cached_answer_filter,
     content_hash,
     llm_available,
     llm_http_client,
@@ -230,7 +231,7 @@ async def _prefetch_cached_decisions(
                 .where(
                     LlmCall.task == LLM_TASK_DEDUP,
                     LlmCall.content_hash.in_(chunk),
-                    LlmCall.response_json.is_not(None),
+                    cached_answer_filter(),
                 )
                 .order_by(LlmCall.created_at)
             )
