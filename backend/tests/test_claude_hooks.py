@@ -1,18 +1,29 @@
 """The PreToolUse hooks in `.claude/hooks/` deny the commands they exist for."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-HOOKS = REPO / ".claude" / "hooks"
+SETTINGS = REPO / ".claude" / "settings.json"
+
+
+def _configured_command(hook: str) -> str:
+    """The command Claude Code runs for the hook. Running the script any other way
+    would hide a command that fails, such as one that needs the executable bit."""
+    groups = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
+    commands = [h["command"] for group in groups for h in group["hooks"]]
+    [command] = [c for c in commands if hook in c]
+    return str(command)
 
 
 def _denied(hook: str, command: str) -> bool:
     result = subprocess.run(
-        ["bash", str(HOOKS / hook)],
+        ["sh", "-c", _configured_command(hook)],
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(REPO)},
         input=json.dumps({
             "tool_name": "Bash",
             "tool_input": {"command": command},

@@ -9,11 +9,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/gh-issue-view-json.sh"
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/gh-issue-view-json.sh"
           },
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/grep-recursive-git-grep.sh"
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/grep-recursive-git-grep.sh"
           }
         ]
       }
