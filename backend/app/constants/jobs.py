@@ -14,6 +14,11 @@ ORGANIZER_SYNC_MINUTE = 0
 CLEANUP_HOUR = 2  # weekly on Sunday, after ORGANIZER_SYNC_HOUR:ORGANIZER_SYNC_MINUTE
 CLEANUP_MINUTE = 30
 INGEST_INTERVAL_HOURS = 1
+# A source alerts on INGEST_FAILURE_ALERT_STREAK failed runs in a row, then once per
+# INGEST_FAILURE_REMINDER_RUNS more until it succeeds (#746). Scheduled runs are
+# INGEST_INTERVAL_HOURS apart.
+INGEST_FAILURE_ALERT_STREAK = 3
+INGEST_FAILURE_REMINDER_RUNS = 24
 # The five 6-hour jobs run at fixed Tallinn hours, so a deploy can't move them
 # (an interval trigger counts from process start, #724). None is hour 3 (#633).
 # The first window's drains end before REFETCH_HOUR, and the next one opens

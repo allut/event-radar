@@ -62,6 +62,12 @@ def parse_dt(value: str) -> datetime | None:
         return None
 
 
+def error_text(exc: Exception) -> str:
+    """The exception's message, or its class name when it has none, as with
+    httpx.ConnectTimeout."""
+    return str(exc) or type(exc).__name__
+
+
 @dataclass
 class NormalizedEvent:
     external_id: str
@@ -484,7 +490,7 @@ class SourceAdapter(ABC):
             self.source.last_status = SOURCE_STATUS_OK
 
         except Exception as exc:
-            run.error = str(exc)[:INGESTION_ERROR_MAX_LEN]
+            run.error = error_text(exc)[:INGESTION_ERROR_MAX_LEN]
             self.source.last_status = SOURCE_STATUS_ERROR
             if run.id is None:
                 # fetch_raw failed before the persist phase flushed run — it

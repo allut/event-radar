@@ -1,15 +1,22 @@
 """Tests for app.ingestion.jobs: ingest_source, ingest_all_enabled, _run_db_job,
 the thin scheduler-job wrappers, and the pure backlog/aggregate helpers."""
 
+import logging
+from datetime import datetime, timedelta
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
+from app.constants.core import TALLINN_TZ
 from app.constants.llm import LLM_CLASSIFY_BATCH_SIZE
 from app.ingestion import jobs
+from app.ingestion.adapter import NormalizedEvent, SourceAdapter
+from app.models.ingestion import IngestionRun, Source
 from app import db as app_db
-from tests.conftest import deadlock_error
+from tests.conftest import Factory, deadlock_error
 from tests.conftest import session_factory as _session_factory
 
 
@@ -169,32 +176,203 @@ async def test_ingest_all_enabled_records_per_source_error(mock_db, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_a_failing_source_logs_an_alertable_event(mock_db, monkeypatch, caplog):
-    """The #674 outage (fixed in #675): one source failed every hourly run for
-    two days while the job reported ok. The failure must log a tagged event
-    the Axiom "Scheduled job failed" monitor matches. The literal is that
-    monitor's query value."""
-    src = _make_source(slug="piletilevi")
-    scalars_result = MagicMock()
-    scalars_result.all.return_value = [src]
-    mock_db.scalars.return_value = scalars_result
-    mock_db.scalar.return_value = src
-
-    adapter = MagicMock()
-    adapter.run = AsyncMock(side_effect=RuntimeError("boom"))
+async def test_ingest_all_enabled_names_an_exception_with_no_message(
+    mock_db, monkeypatch
+):
+    mock_db.scalars.return_value = MagicMock(
+        all=MagicMock(return_value=[_make_source(slug="fienta")])
+    )
     monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(mock_db))
+    monkeypatch.setattr(jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock()})
     monkeypatch.setattr(
-        jobs, "ADAPTER_REGISTRY", {"piletilevi": MagicMock(return_value=adapter)}
+        jobs, "ingest_source", AsyncMock(side_effect=httpx.ConnectTimeout(""))
     )
 
-    with caplog.at_level("ERROR", logger="app.ingestion.jobs"):
-        await jobs.ingest_all_enabled()
+    results = await jobs.ingest_all_enabled()
 
-    tagged = [
-        r for r in caplog.records if getattr(r, "event", None) == "ingest_source_failed"
-    ]
-    assert len(tagged) == 1
-    assert tagged[0].source == "piletilevi"
+    assert results == [{"slug": "fienta", "error": "ConnectTimeout"}]
+
+
+# ---------------------------------------------------------------------------
+# when a failing source alerts (#746), on real run rows
+# ---------------------------------------------------------------------------
+
+# The literals are values that the Axiom "Scheduled job failed" monitor and log
+# triage query. The monitor emails once per ALERT line.
+ALERT = "ingest_source_failed"
+QUIET = "ingest_run_failed"
+
+
+class _StubAdapter(SourceAdapter):
+    """A source whose next run raises `failure`, or finds nothing when it is None."""
+
+    failure: Exception | None = None
+
+    async def fetch_raw(self, known_ids: set[str]) -> list[dict[str, Any]]:
+        if self.failure is not None:
+            raise self.failure
+        return []
+
+    def normalize(self, raw: dict[str, Any]) -> NormalizedEvent | None:
+        return None
+
+
+class _Runs:
+    """Runs sources through `ingest_source()` and reads back the lines it tagged."""
+
+    def __init__(self, make: Factory, caplog: pytest.LogCaptureFixture) -> None:
+        self._make = make
+        self._db = make.db
+        self._caplog = caplog
+
+    async def source(self) -> Source:
+        source = await self._make.source()
+        # Committed, as in production: a rollback then expires it.
+        await self._db.commit()
+        jobs.ADAPTER_REGISTRY[source.slug] = _StubAdapter
+        return source
+
+    async def fail(self, source: Source) -> logging.LogRecord:
+        """One failed run of `source`: the tagged line it logged."""
+        _StubAdapter.failure = RuntimeError("boom")
+        self._caplog.clear()
+        slug = source.slug
+        with pytest.raises((RuntimeError, IntegrityError)) as raised:
+            await jobs.ingest_source(slug)
+        [line] = [
+            r for r in self._caplog.records if getattr(r, "event", None) is not None
+        ]
+        assert line.levelname == "ERROR"
+        assert line.source == slug  # type: ignore[attr-defined]
+        assert line.exc_info and line.exc_info[1] is raised.value
+        return line
+
+    async def events(self, source: Source, count: int) -> list[str]:
+        """The `event` tags of `count` failed runs in a row."""
+        return [(await self.fail(source)).event for _ in range(count)]  # type: ignore[attr-defined]
+
+    async def succeed(self, source: Source) -> None:
+        _StubAdapter.failure = None
+        await jobs.ingest_source(source.slug)
+
+
+@pytest.fixture
+def runs(db, make, monkeypatch, caplog) -> _Runs:
+    monkeypatch.setattr(jobs, "AsyncSessionLocal", _session_factory(db))
+    monkeypatch.setattr(jobs, "ADAPTER_REGISTRY", {})
+    monkeypatch.setattr(_StubAdapter, "failure", None)
+    caplog.set_level("ERROR", logger="app.ingestion.jobs")
+    return _Runs(make, caplog)
+
+
+@pytest.mark.asyncio
+async def test_a_source_alerts_on_its_third_failure_in_a_row_then_every_24th(
+    runs,
+):
+    """#674: a source failed every hourly run for two days while the job reported
+    ok, so an outage must alert. #746: it must not email every hour."""
+    events = await runs.events(await runs.source(), 51)
+
+    assert [n for n, event in enumerate(events, 1) if event == ALERT] == [3, 27, 51]
+    assert set(events) == {ALERT, QUIET}
+
+
+@pytest.mark.asyncio
+async def test_the_alert_says_how_many_runs_in_a_row_failed(runs):
+    source = await runs.source()
+    await runs.events(source, 2)
+
+    line = await runs.fail(source)
+
+    assert "runs failed in a row: 3" in line.getMessage()
+
+
+@pytest.mark.asyncio
+async def test_a_success_resets_the_streak(runs):
+    source = await runs.source()
+    await runs.events(source, 2)
+    await runs.succeed(source)
+
+    assert await runs.events(source, 3) == [QUIET, QUIET, ALERT]
+
+
+@pytest.mark.asyncio
+async def test_each_source_has_its_own_streak(runs):
+    broken, other = await runs.source(), await runs.source()
+    await runs.events(broken, 2)
+    await runs.succeed(other)
+
+    assert await runs.events(other, 1) == [QUIET]
+    assert await runs.events(broken, 1) == [ALERT]
+
+
+@pytest.mark.asyncio
+async def test_a_run_stored_with_an_empty_error_counts(runs, db):
+    """Up to 0.1.43 an exception with no message was stored as ''."""
+    source = await runs.source()
+    started_at = datetime.now(tz=TALLINN_TZ) - timedelta(hours=1)
+    db.add_all(
+        IngestionRun(source_id=source.id, started_at=started_at, error="")
+        for _ in range(2)
+    )
+    await db.flush()
+
+    assert await runs.events(source, 1) == [ALERT]
+
+
+@pytest.mark.asyncio
+async def test_a_failure_that_cannot_be_counted_alerts(runs, db, monkeypatch):
+    source = await runs.source()
+    real_execute = db.execute
+
+    async def execute(statement, *args, **kwargs):
+        if "ingestion_runs" in str(statement):
+            raise RuntimeError("count failed")
+        return await real_execute(statement, *args, **kwargs)
+
+    monkeypatch.setattr(db, "execute", execute)
+
+    assert await runs.events(source, 1) == [ALERT]
+
+
+@pytest.mark.asyncio
+async def test_a_failure_whose_row_cannot_be_committed_alerts(runs, db, monkeypatch):
+    source = await runs.source()
+    # run() commits once before it fetches; the second commit stores the failed run.
+    monkeypatch.setattr(
+        db, "commit", AsyncMock(side_effect=[None, RuntimeError("commit failed")])
+    )
+
+    assert await runs.events(source, 1) == [ALERT]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_write_alerts(runs, monkeypatch):
+    """A failed flush expires the Source row, so reading it again would raise in
+    place of the alert."""
+
+    async def failed_write(db, source_id):
+        db.add(IngestionRun(source_id=-1))
+        await db.flush()
+
+    source = await runs.source()
+    monkeypatch.setattr("app.ingestion.adapter.ingest_skip_ids", failed_write)
+
+    assert await runs.events(source, 1) == [ALERT]
+
+
+@pytest.mark.asyncio
+async def test_a_failure_that_stored_no_row_alerts(runs, monkeypatch):
+    """run() can fail on its first queries, before there is a row to store. Counting
+    the rows alone would repeat the last count forever and never alert."""
+    source = await runs.source()
+    await runs.events(source, 1)
+    monkeypatch.setattr(
+        "app.ingestion.adapter.ingest_skip_ids",
+        AsyncMock(side_effect=RuntimeError("query failed")),
+    )
+
+    assert await runs.events(source, 1) == [ALERT]
 
 
 @pytest.mark.asyncio

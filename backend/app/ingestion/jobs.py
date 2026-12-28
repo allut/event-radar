@@ -3,13 +3,17 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.constants.core import TALLINN_TZ
 from app.constants.dedup import AGGREGATE_LAST_VALUE_FIELDS
 from app.constants.ingestion import INGEST_SOURCE_CONCURRENCY
 from app.constants.jobs import (
+    INGEST_FAILURE_ALERT_STREAK,
+    INGEST_FAILURE_REMINDER_RUNS,
     JOB_ID_BACKFILL_PUBLISHER_IDS,
     JOB_ID_CLASSIFY_PENDING,
     JOB_ID_GEOCODE_PENDING,
@@ -24,18 +28,77 @@ from app.constants.llm import (
     LLM_CLASSIFY_BATCH_SIZE,
 )
 from app.constants.log_events import (
+    LOG_EVENT_INGEST_RUN_FAILED,
     LOG_EVENT_INGEST_SOURCE_FAILED,
     LOG_EVENT_LLM_DEGRADED,
 )
 from app.db import AsyncSessionLocal
 from app.dedup.llm_tiebreaker import run_dedup_pass_llm
+from app.ingestion.adapter import error_text
 from app.ingestion.registry import ADAPTER_REGISTRY
 from app.ingestion.source_switch import source_enabled
 from app.job_health import FailureTally, log_if_degraded
-from app.models.ingestion import Source
+from app.models.ingestion import IngestionRun, Source
 from app.db import is_deadlock, run_in_session
 
 log = logging.getLogger(__name__)
+
+
+async def _commit_failed_run(db: AsyncSession, slug: str) -> bool:
+    """Commit the failed run's row, per the adapter.run() contract. Data writes
+    inside run() use savepoints so they are already rolled back; only the run
+    record (and source.last_status) is preserved here.
+    """
+    try:
+        await db.commit()
+    except Exception:
+        log.exception("ingest source=%s: committing the run record failed", slug)
+        await db.rollback()
+        return False
+    return True
+
+
+async def _failed_run_streak(
+    db: AsyncSession, slug: str, source_id: int, attempt_started: datetime
+) -> int | None:
+    """How many of the source's runs in a row have failed, the one that started at
+    `attempt_started` included. None when that can't be told.
+    """
+    last_success = (
+        select(func.max(IngestionRun.id))
+        .where(IngestionRun.source_id == source_id, IngestionRun.error.is_(None))
+        .scalar_subquery()
+    )
+    try:
+        streak, newest_start = (
+            await db.execute(
+                select(func.count(), func.max(IngestionRun.started_at)).where(
+                    IngestionRun.source_id == source_id,
+                    # Not a truthiness test: old rows hold '' for an exception
+                    # with no message.
+                    IngestionRun.error.is_not(None),
+                    IngestionRun.id > func.coalesce(last_success, 0),
+                )
+            )
+        ).one()
+    except Exception:
+        log.exception("ingest source=%s: counting its failed runs failed", slug)
+        return None
+    # run() can fail on its first queries, before it has a row to store. The count
+    # would then stand still, and the source would never alert.
+    if newest_start is None or newest_start < attempt_started:
+        return None
+    return streak
+
+
+def _failure_alerts(streak: int | None) -> bool:
+    """Whether a source's failed run alerts. One that can't be counted does."""
+    if streak is None:
+        return True
+    past_first_alert = streak - INGEST_FAILURE_ALERT_STREAK
+    return (
+        past_first_alert >= 0 and past_first_alert % INGEST_FAILURE_REMINDER_RUNS == 0
+    )
 
 
 async def ingest_source(slug: str) -> dict:
@@ -55,6 +118,10 @@ async def ingest_source(slug: str) -> dict:
             raise ValueError(f"No adapter registered for slug: {slug!r}")
 
         adapter = adapter_cls(source)
+        # Read now: a failed write expires the Source row, and reading it again would
+        # raise in place of the alert.
+        source_id = source.id
+        attempt_started = datetime.now(tz=TALLINN_TZ)
         try:
             run = await adapter.run(db)
             await db.commit()
@@ -70,20 +137,19 @@ async def ingest_source(slug: str) -> dict:
                 "new_count": run.new_count,
             }
         except Exception:
-            # Per adapter.run() contract: commit to persist the IngestionRun error record.
-            # Data writes inside run() use savepoints so they are already rolled back;
-            # only the run record (and source.last_status) is preserved here.
-            try:
-                await db.commit()
-            except Exception:
-                log.exception(
-                    "ingest source=%s: committing the run record failed", slug
-                )
-                await db.rollback()
+            streak = None
+            if await _commit_failed_run(db, slug):
+                streak = await _failed_run_streak(db, slug, source_id, attempt_started)
             log.exception(
-                "ingest source=%s failed",
+                "ingest source=%s failed, runs failed in a row: %s",
                 slug,
-                extra={"event": LOG_EVENT_INGEST_SOURCE_FAILED, "source": slug},
+                "unknown" if streak is None else streak,
+                extra={
+                    "event": LOG_EVENT_INGEST_SOURCE_FAILED
+                    if _failure_alerts(streak)
+                    else LOG_EVENT_INGEST_RUN_FAILED,
+                    "source": slug,
+                },
             )
             raise
 
@@ -116,7 +182,7 @@ async def ingest_all_enabled(kind: str | None = None) -> list[dict]:
             try:
                 return await ingest_source(slug)
             except Exception as exc:
-                return {"slug": slug, "error": str(exc)}
+                return {"slug": slug, "error": error_text(exc)}
 
     return list(await asyncio.gather(*(_one(slug) for slug in slugs)))
 

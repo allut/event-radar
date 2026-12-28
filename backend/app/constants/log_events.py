@@ -40,10 +40,12 @@ LOG_EVENT_SCHEMA_DRIFT = (
 # (carries `ceiling`), so only the soonest events were ranked.
 LOG_EVENT_EXPLORE_CEILING_OVERFLOW = "explore_ceiling_overflow"
 
-# One source's ingest failed (carries `source`, the slug). Hourly ingest catches
-# it and still reports job_run ok, so the "Scheduled job failed" monitor matches
-# this event too (#675).
+# One source's ingest keeps failing (carries `source`, the slug). Hourly ingest
+# catches it and still reports job_run ok, so the "Scheduled job failed" monitor
+# matches this event too (#675). INGEST_FAILURE_ALERT_STREAK says when it is logged.
 LOG_EVENT_INGEST_SOURCE_FAILED = "ingest_source_failed"
+# Any other failed run of a source (carries `source`). No monitor matches it (#746).
+LOG_EVENT_INGEST_RUN_FAILED = "ingest_run_failed"
 
 # A scheduled job caught failures on at least half its items, or found events stuck
 # unclassified (app/llm/unclassified.py), and still reported job_run ok (carries

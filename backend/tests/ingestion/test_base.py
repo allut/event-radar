@@ -1118,6 +1118,19 @@ class TestSourceAdapterRun:
         assert added_runs[0].error == "crawl exploded"
         assert source.last_status == "error"
 
+    @pytest.mark.asyncio
+    async def test_an_exception_with_no_message_is_stored_as_its_class_name(
+        self, mock_db
+    ):
+        """str(httpx.ConnectTimeout("")) is empty, which told the admin nothing."""
+        mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
+        adapter = _FakeAdapter(MagicMock(id=1), fetch_exc=httpx.ConnectTimeout(""))
+
+        with pytest.raises(httpx.ConnectTimeout):
+            await adapter.run(mock_db)
+
+        assert mock_db.add.call_args.args[0].error == "ConnectTimeout"
+
 
 class _NormalizingFakeAdapter(SourceAdapter):
     """SourceAdapter whose normalize() returns a real NormalizedEvent, so run()'s
