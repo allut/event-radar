@@ -84,9 +84,8 @@ from app.models.events import Event, EventClassification
 from app.ingestion.patterns import alternation_pattern
 from app.events.venue import resolve_venue_address, resolve_venue_name
 from app.events.queries import (
-    canonical_event_filter,
+    awaiting_classification_filter,
     event_ended_filter,
-    event_not_ended_filter,
     no_live_dedup_sibling_clause,
 )
 
@@ -574,11 +573,7 @@ async def classify_pending(
         await db.scalars(
             select(Event)
             .options(selectinload(Event.venue))
-            .where(
-                Event.status == EVENT_STATUS_DRAFT,
-                canonical_event_filter(),
-                event_not_ended_filter(now),
-            )
+            .where(awaiting_classification_filter(now))
             .order_by(Event.id)
             .limit(batch_size)
         )

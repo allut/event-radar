@@ -45,9 +45,10 @@ LOG_EVENT_EXPLORE_CEILING_OVERFLOW = "explore_ceiling_overflow"
 # this event too (#675).
 LOG_EVENT_INGEST_SOURCE_FAILED = "ingest_source_failed"
 
-# A scheduled job caught failures on at least half its items and still reported job_run
-# ok (carries `job`, `failed`, `attempted`, and `host` for a per-site job). The
-# "Scheduled job failed" monitor matches it too (#733).
+# A scheduled job caught failures on at least half its items, or found events stuck
+# unclassified (app/llm/unclassified.py), and still reported job_run ok (carries
+# `job`, `failed`, `attempted`, and `host` for a per-site job). The "Scheduled job
+# failed" monitor matches it too (#733).
 LOG_EVENT_JOB_DEGRADED = "job_degraded"
 
 # Runtime config rows that need an admin (each carries `key`, never the value, and is

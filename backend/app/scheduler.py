@@ -9,6 +9,8 @@ from app.cleanup import cleanup_stale_data
 from app.config import settings
 from app.constants.core import APP_ENV_DEVELOPMENT, MS_PER_SECOND, TALLINN_TZ_NAME
 from app.constants.jobs import (
+    ALERT_UNCLASSIFIED_HOUR,
+    ALERT_UNCLASSIFIED_MINUTE,
     BACKFILL_PUBLISHER_IDS_MINUTE,
     CLASSIFY_PENDING_MINUTE,
     CLEANUP_HOUR,
@@ -22,6 +24,7 @@ from app.constants.jobs import (
     FEED_BUILD_MINUTE,
     GEOCODE_PENDING_MINUTE,
     INGEST_INTERVAL_HOURS,
+    JOB_ID_ALERT_UNCLASSIFIED_EVENTS,
     JOB_ID_BACKFILL_PUBLISHER_IDS,
     JOB_ID_BUILD_DAILY_FEEDS,
     JOB_ID_CLASSIFY_PENDING,
@@ -70,6 +73,7 @@ from app.ingestion.jobs import (
     refetch_event_details_job,
 )
 from app.ingestion.organizer_sync import sync_fienta_organizers
+from app.llm.unclassified import alert_unclassified_events
 from app.promotions.counters import flush as flush_promotion_counters
 from app.promotions.sweep import sweep_promotions
 from app.ranking.daily_feed import build_daily_feeds
@@ -161,6 +165,10 @@ _run_send_daily_digests = _scheduled(
 # fan-out must only see durably expired rows, mirrors build_daily_feeds above).
 _run_expire_stale_claims = _scheduled(
     JOB_ID_EXPIRE_STALE_CLAIMS, _in_session(expire_stale_claims, commit=False)
+)
+_run_alert_unclassified_events = _scheduled(
+    JOB_ID_ALERT_UNCLASSIFIED_EVENTS,
+    _in_session(alert_unclassified_events, commit=False),
 )
 # Promotion delivery counters (#606) flush as one bulk upsert.
 _run_flush_promotion_counters = _scheduled(
@@ -315,6 +323,16 @@ def _register_scheduled_jobs(scheduler: AsyncIOScheduler) -> None:
         hour=EXPIRE_STALE_CLAIMS_HOUR,
         minute=EXPIRE_STALE_CLAIMS_MINUTE,
         id=JOB_ID_EXPIRE_STALE_CLAIMS,
+        replace_existing=True,
+    )
+    # Daily at ALERT_UNCLASSIFIED_HOUR: one alert while any event is still a draft
+    # after UNCLASSIFIED_ALERT_AFTER_DAYS (#743).
+    scheduler.add_job(
+        _run_alert_unclassified_events,
+        trigger="cron",
+        hour=ALERT_UNCLASSIFIED_HOUR,
+        minute=ALERT_UNCLASSIFIED_MINUTE,
+        id=JOB_ID_ALERT_UNCLASSIFIED_EVENTS,
         replace_existing=True,
     )
 
