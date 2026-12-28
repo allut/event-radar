@@ -149,8 +149,8 @@ export const OPERATOR_DETAILS_FETCH_TIMEOUT_MS = 20_000;
 // filesystem/`fetch()`-only validation pass below, which has no Chromium
 // involvement and so isn't subject to RENDER_POOL_CONCURRENCY's constraint.
 export const PRERENDER_CONCURRENCY = 6;
-// Concurrency for the actual Playwright render pool (the `browser.newPage()`
-// pool in main(), below).
+// Concurrency for the actual Playwright render pool (renderWithRetry in
+// src/lib/prerenderQueue.ts).
 export const RENDER_POOL_CONCURRENCY = PRERENDER_CONCURRENCY;
 // GET /events/{id} is rate-limited server-side to RATE_LIMIT_EVENTS_DETAIL =
 // "120/minute" per IP (backend/app/constants/rate_limits.py) — every worker's build
@@ -181,10 +181,16 @@ export const CHANGE_MARKER_JSONLD_FIELD = 'dateModified';
 // stops handing out new routes; unreached routes keep serving whatever's
 // already live (copy-forward doubles as the "stale but real" fallback) or,
 // for a route that's never been rendered at all, the CSR shell that
-// `functions/[[path]].ts`'s SPA fallback serves instead. Overridable so the
+// `functions/[[path]].ts`'s SPA fallback serves instead. A route that failed and
+// that the cap leaves no second attempt fails the build. Overridable so the
 // stop-at-cap behavior is verifiable without a real 10-minute wait (e.g.
 // `PRERENDER_RENDER_BUDGET_MINUTES=0 npm run build`).
 export const DEFAULT_RENDER_BUDGET_MINUTES = 10;
+// Second attempt for routes that failed to render (issue #745): a release's
+// backend deploy overlaps this build, so the backend can briefly answer 500. Past PRERENDER_RETRY_MAX_ROUTES failures it looks like an outage a
+// second attempt won't fix, so the build fails without the wait.
+export const PRERENDER_RETRY_WAIT_MS = 60_000;
+export const PRERENDER_RETRY_MAX_ROUTES = 20;
 // Measured render throughput (~100 routes/min)
 // and the share of it predictRoundContinues trusts (issue #537). The margin
 // sits below 1 because a wrong "done" guess costs a continuing round — the

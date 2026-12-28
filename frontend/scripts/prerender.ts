@@ -56,7 +56,6 @@ import {
   EVENT_DETAIL_RATE_LIMIT_PER_MINUTE,
   NAV_TIMEOUT_MS,
   PRERENDER_CONCURRENCY,
-  RENDER_POOL_CONCURRENCY,
   PRERENDER_DIAGNOSTIC_MAX_EVENTS,
   RATE_GATE_SLACK_MS,
 } from '../src/constants/prerender';
@@ -86,7 +85,7 @@ import { githubRequest } from '../src/lib/githubRequest';
 import { API, API_BASE } from '../src/constants/api';
 import { createResponseMemo } from '../src/lib/prerenderResponseMemo';
 import { compareEventStaleness, parseSnapshotHtml, validateSnapshotStructure } from '../src/lib/seoValidation';
-import { createBudgetedCursor, prioritizeRenderQueue } from '../src/lib/prerenderQueue';
+import { createBudgetedCursor, prioritizeRenderQueue, renderWithRetry } from '../src/lib/prerenderQueue';
 import { deleteR2ObjectsByPrefix, getR2Object, putR2Object } from '../src/lib/r2ChainState';
 import {
   buildRoundMarker,
@@ -787,6 +786,38 @@ export function contentReadySelector(target: PrerenderTarget): string {
   return `${CANONICAL_LINK_SELECTOR}[href="${canonicalUrlFor(target.bare, target.locale)}"]`;
 }
 
+interface RenderPage {
+  page: Page;
+  recentEvents: () => string[];
+}
+
+async function openRenderPage(browser: Browser): Promise<RenderPage> {
+  const page = await browser.newPage({ timezoneId: TALLINN_TZ });
+  // Explore never requests a Sponsored slot while this flag is set (issue #603).
+  await page.addInitScript((flag) => {
+    (window as unknown as Record<string, unknown>)[flag] = true;
+  }, PRERENDER_RUNTIME_FLAG);
+  await servePublicCountsFromMemo(page);
+  return { page, recentEvents: attachPageDiagnostics(page) };
+}
+
+interface RenderFailure {
+  error: unknown;
+  diagnostics: string[];
+}
+
+function logRenderFailure(what: string, target: PrerenderTarget, { error, diagnostics }: RenderFailure): void {
+  const route = localizedPath(target.bare, target.locale);
+  console.error(`prerender: ${what} ${route} —`, error);
+  if (diagnostics.length > 0) {
+    console.error(`prerender: recent page activity for ${route}:\n  ${diagnostics.join('\n  ')}`);
+  } else {
+    console.error(
+      `prerender: no page console/network activity recorded for ${route} before it timed out.`,
+    );
+  }
+}
+
 async function snapshotTarget(
   page: Page,
   previewOrigin: string,
@@ -834,7 +865,7 @@ async function snapshotTarget(
   }
   if (isExplore && (await page.$(PRERENDER_ERROR_SELECTOR)) !== null) {
     // The query itself errored — fail loudly rather than silently shipping a
-    // noindex page (issue #236): routed through the same failures[]/throw
+    // noindex page (issue #236): routed through the same renderWithRetry
     // path every other render failure takes, below.
     throw new Error(`prerender: /explore query errored for ${localizedPath(target.bare, target.locale)}`);
   }
@@ -1440,66 +1471,53 @@ export async function main(): Promise<void> {
       }
 
       const resolvedPreviewOrigin = previewOrigin;
-      const failures: { target: PrerenderTarget; error: unknown; diagnostics: string[] }[] = [];
       // Hard 10-minute (overridable) cap on this pool only (issue #82) — see
       // RENDER_BUDGET_MS. Started once the preview server/browser are up, so
       // the budget covers actual render time, not startup.
       const deadline = Date.now() + RENDER_BUDGET_MS;
-      const cursor = createBudgetedCursor(renderQueue.length, deadline);
-      async function worker(): Promise<void> {
-        const page = await browser.newPage({ timezoneId: TALLINN_TZ });
-        // Explore never requests a Sponsored slot while this flag is set (issue #603).
-        await page.addInitScript((flag) => {
-          (window as unknown as Record<string, unknown>)[flag] = true;
-        }, PRERENDER_RUNTIME_FLAG);
-        await servePublicCountsFromMemo(page);
-        const recentEvents = attachPageDiagnostics(page);
-        try {
-          for (;;) {
-            const i = cursor.next();
-            if (i === null) break;
-            const target = renderQueue[i];
-            try {
-              const finalizedHtml = await snapshotTarget(page, resolvedPreviewOrigin, target);
-              newlyRendered++;
-              renderedHtmlByTarget.set(target, finalizedHtml);
-              chainStatePersister.record(target, finalizedHtml);
-            } catch (error) {
-              failures.push({ target, error, diagnostics: recentEvents() });
-            } finally {
-              // No longer needed as a fallback either way: a success wrote a
-              // fresh snapshot over any stale content; a failure aborts the
-              // whole build below, so nothing further will ever read this.
-              staleFallbackHtml.delete(target);
-            }
+      // A page is reused until a render on it fails, then closed, so a second
+      // attempt never gets a crashed one. browser.close() below closes the rest.
+      const idlePages: RenderPage[] = [];
+      const outcome = await renderWithRetry(
+        renderQueue,
+        async (target): Promise<RenderFailure | null> => {
+          const renderPage = idlePages.pop() ?? (await openRenderPage(browser));
+          try {
+            const finalizedHtml = await snapshotTarget(renderPage.page, resolvedPreviewOrigin, target);
+            newlyRendered++;
+            renderedHtmlByTarget.set(target, finalizedHtml);
+            chainStatePersister.record(target, finalizedHtml);
+            idlePages.push(renderPage);
+            return null;
+          } catch (error) {
+            const diagnostics = renderPage.recentEvents();
+            await renderPage.page.close().catch(() => {});
+            return { error, diagnostics };
+          } finally {
+            // No longer needed as a fallback either way: a success wrote a
+            // fresh snapshot over any stale content; a failure renders again
+            // or aborts the whole build below, so nothing further reads this.
+            staleFallbackHtml.delete(target);
           }
-        } finally {
-          await page.close();
-        }
-      }
-      await Promise.all(
-        Array.from({ length: Math.min(RENDER_POOL_CONCURRENCY, renderQueue.length) }, worker),
+        },
+        deadline,
       );
-      skippedTargets = cursor.remaining().map((i) => renderQueue[i]);
+      skippedTargets = outcome.unreached;
 
-      if (failures.length > 0) {
-        for (const { target, error, diagnostics } of failures) {
-          console.error(
-            `prerender: failed to render ${localizedPath(target.bare, target.locale)} —`,
-            error,
-          );
-          if (diagnostics.length > 0) {
-            console.error(
-              `prerender: recent page activity for ${localizedPath(target.bare, target.locale)}:\n  ${diagnostics.join('\n  ')}`,
-            );
-          } else {
-            console.error(
-              `prerender: no page console/network activity recorded for ${localizedPath(target.bare, target.locale)} before it timed out.`,
-            );
-          }
+      if (outcome.retried.length > 0) {
+        for (const { item, failure } of outcome.retried) {
+          logRenderFailure('first attempt failed to render', item, failure);
+        }
+        console.log(
+          `prerender: ${outcome.retried.length} route(s) failed their first attempt, ${outcome.retried.length - outcome.failed.length} of them rendered on the second`,
+        );
+      }
+      if (outcome.failed.length > 0) {
+        for (const { item, failure } of outcome.failed) {
+          logRenderFailure('failed to render', item, failure);
         }
         throw new Error(
-          `prerender: ${failures.length}/${renderQueue.length} route(s) failed to render — see errors above`,
+          `prerender: ${outcome.failed.length}/${renderQueue.length} route(s) failed to render — see errors above`,
         );
       }
 
