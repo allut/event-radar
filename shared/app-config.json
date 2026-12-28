@@ -16,6 +16,10 @@
   "locale_code_map": { "et": "et-EE", "ru": "ru-RU" },
   "default_locale_code": "en-GB",
   "timezone": "Europe/Tallinn",
+  "product_names": {
+    "Daily Five": { "et": "Päeva 5", "ru": "Пятёрка дня" },
+    "Daily 5": { "et": "Päeva 5", "ru": "Пятёрка дня" }
+  },
   "signals": ["like", "dislike", "bookmark", "view", "click_external"],
   "categories": [
     "music", "theater", "exhibitions", "workshops", "sports",

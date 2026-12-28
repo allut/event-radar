@@ -130,7 +130,7 @@ const doc: LegalDoc = {
               'Päeva 5: kuni üks eraldi kaart sinu viie valiku järel, mida ei nummerdata kuuendaks valikuks. See on olemas ainult siis, kui sul on täis viis valikut.',
             ],
             [
-              "Hommikune e-kiri: kuni üks, sinu valikute all, ja ainult siis, kui oled Seadetes sisse lülitanud valiku „Näita mu Daily Five'i kirjas reklaami”. See on väljas, kuni sa selle ise sisse lülitad.",
+              'Hommikune e-kiri: kuni üks, sinu valikute all, ja ainult siis, kui oled Seadetes sisse lülitanud valiku „Näita mu Päeva 5 e-kirjas reklaami”. See on väljas, kuni sa selle ise sisse lülitad.',
             ],
           ],
         },

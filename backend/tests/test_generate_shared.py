@@ -1,4 +1,5 @@
-"""scripts/generate_shared.py: what each `scalars` value type emits to both stacks."""
+"""scripts/generate_shared.py: what each `scalars` value type emits to both stacks,
+and what the generator refuses."""
 
 from __future__ import annotations
 
@@ -85,3 +86,26 @@ def test_missing_or_empty_version_is_refused_with_the_file_named(
     package_json.write_text(package, encoding="utf-8")
     with pytest.raises(ValueError, match=r"package\.json has no version"):
         gen._version(package_json)
+
+
+_PRODUCT_NAMES = {"Daily Five": {"et": "Päeva 5", "ru": "Пятёрка дня"}}
+
+
+@pytest.mark.parametrize("section", ["ui", "email"])
+def test_english_product_name_is_refused_with_the_key_and_localized_name(
+    section: str,
+) -> None:
+    strings = {"ui": {}, "email": {}} | {section: {"label": "Письмо daily five"}}
+
+    with pytest.raises(ValueError, match=rf"ru\.json {section}\.label: .*Пятёрка дня"):
+        gen.refuse_english_product_names({"ru": strings}, _PRODUCT_NAMES)
+
+
+def test_localized_product_name_passes_and_english_keeps_its_own() -> None:
+    gen.refuse_english_product_names(
+        {
+            "en": {"ui": {"label": "Your Daily Five"}, "email": {}},
+            "ru": {"ui": {"label": "Ваша Пятёрка дня"}, "email": {}},
+        },
+        _PRODUCT_NAMES,
+    )

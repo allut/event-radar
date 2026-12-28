@@ -42,6 +42,26 @@ def _version(package_json: Path = PACKAGE_JSON) -> str:
     return v.strip()
 
 
+def refuse_english_product_names(
+    locale_data: dict[str, dict], product_names: dict[str, dict[str, str]]
+) -> None:
+    """Raise when a translation uses a product's English name instead of its own.
+
+    ``product_names`` maps each English name to its localized one per locale; a
+    locale it doesn't list keeps the English name.
+    """
+    found = [
+        f"{locale}.json {section}.{key}: '{english}' is '{localized[locale]}' here"
+        for locale, sections in locale_data.items()
+        for section, strings in sections.items()
+        for key, text in strings.items()
+        for english, localized in product_names.items()
+        if locale in localized and english.casefold() in text.casefold()
+    ]
+    if found:
+        raise ValueError("English product name in a translation:\n" + "\n".join(found))
+
+
 def _py_str(s: str) -> str:
     """Repr a string as a Python double-quoted literal."""
     escaped = s.replace("\\", "\\\\").replace('"', '\\"')
@@ -479,6 +499,7 @@ def main() -> None:
     non_default_locales = tuple(c for c in locales if c != default_locale)
 
     locale_data = {loc: _load(f"i18n/{loc}.json") for loc in locales}
+    refuse_english_product_names(locale_data, cfg["product_names"])
     calendar = _load("calendar.json")
     personas = _load("personas.json")
 
