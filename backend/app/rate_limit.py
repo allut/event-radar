@@ -77,6 +77,13 @@ def _bucket_ip(raw: str) -> str:
     return str(ip)
 
 
+def admin_key(request: Request) -> str:
+    """Rate-limit key for a budget that belongs to the admin, whatever their IP.
+    There is one admin account, so every admin session shares it. Use it only on a
+    route behind get_current_admin, which turns away anyone else first."""
+    return "admin"
+
+
 limiter = Limiter(key_func=client_key)
 
 

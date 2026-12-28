@@ -146,3 +146,16 @@ LLM_MODEL_LABEL_MAX_CHARS = LLM_PROVIDER_MAX_CHARS + 1 + LLM_MODEL_MAX_CHARS
 # (events.venue_extract_attempted_at). Without it such rows requalify every run
 # and, once GEOCODE_MAX_PER_RUN of them exist, starve newer candidates.
 VENUE_EXTRACT_RETRY_INTERVAL_DAYS = 7
+
+# A prompt dry run (app/llm/prompt_dry_run.py): how many stored inputs it tries, and
+# how many of a task's newest answers and stored inputs it looks through for them.
+LLM_DRY_RUN_SAMPLES = 5
+LLM_DRY_RUN_SCAN_ROWS = 300
+LLM_DRY_RUN_SCAN_INPUTS = 200
+LLM_DRY_RUN_SCAN_PAIRS = 5000
+# A listing is stored again on every crawl, so this holds every listing still online.
+LLM_DRY_RUN_RAW_EVENT_DAYS = 1
+# The prompts an admin saved before, newest first, that may have produced an answer.
+LLM_DRY_RUN_PAST_PROMPTS = 10
+LLM_DRY_RUN_ERROR_REJECTED = "The answer can’t be read: {reason}"
+LLM_DRY_RUN_ERROR_UNEXPECTED = "The run failed; see server logs."

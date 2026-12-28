@@ -41,6 +41,10 @@ RATE_LIMIT_EVENTS_DETAIL = "120/minute"
 # (a per-route @limiter.limit would let an attacker cycling all admin routes
 # attempt far more than this per minute). Pair with a strong ADMIN_PASSWORD.
 RATE_LIMIT_ADMIN = "10/minute"
+# An admin's dry runs of a draft runtime value (keyed by admin_key): each one makes
+# several calls to an outside service, such as the LLM providers' free tiers.
+RATE_LIMIT_ADMIN_DRY_RUN = "3/minute;20/hour"
+RATE_LIMIT_SCOPE_ADMIN_DRY_RUN = "admin_dry_run"
 # Shared-limit scope for the admin queue list GETs and GET /admin/counts
 # (spec #551), which run at RATE_LIMIT_BROWSE instead: a numbered pager plus
 # refetch-after-action costs several reads per admin action, more than the

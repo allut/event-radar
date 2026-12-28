@@ -40,3 +40,4 @@ WARNING_PROVIDER_CHAIN_NO_KEY = (
     "so only cached answers are left."
 )
 ERROR_RUNTIME_VALUE_WRITE_FAILED = "The change wasn’t saved; see server logs."
+ERROR_RUNTIME_VALUE_NO_DRY_RUN = "{label} can’t be tried before saving."
