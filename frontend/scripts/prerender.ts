@@ -97,6 +97,7 @@ import {
   shouldCommitRoundMarker,
   type RoundMarker,
 } from '../src/lib/prerenderChain';
+import { takeHeavyRunLock } from '../src/test/heavyRunLock';
 import { PRERENDER_BACKEND_TARGET } from '../vite.config';
 import { isReleaseBuild } from './pagesBuild';
 
@@ -1655,10 +1656,26 @@ export async function main(): Promise<void> {
   logZeroProgressAbort(marker);
 }
 
+/** Runs the pass, holding the lock the full test suites share when it runs locally: two
+ * heavy runs together can use up the memory of a small machine. */
+export async function runPrerender(
+  env: Record<string, string | undefined> = process.env,
+  render: () => Promise<void> = main,
+  takeLock: () => Promise<() => Promise<void>> = takeHeavyRunLock,
+): Promise<void> {
+  if (env.CF_PAGES === '1') return render();
+  const releaseLock = await takeLock();
+  try {
+    await render();
+  } finally {
+    await releaseLock();
+  }
+}
+
 const isMainModule =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMainModule) {
-  main().catch((error) => {
+  runPrerender().catch((error) => {
     console.error(error);
     process.exit(1);
   });

@@ -24,6 +24,7 @@ import {
   isPreviewBuild,
   logZeroProgressAbort,
   main,
+  runPrerender,
   parseChainStateIndex,
   partitionByChainState,
   persistChainStateTarget,
@@ -542,6 +543,40 @@ describe('fetchLiveExploreCount (issue #236)', () => {
   it('returns undefined on a network failure rather than throwing', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
     await expect(fetchLiveExploreCount('en')).resolves.toBeUndefined();
+  });
+});
+
+describe('runPrerender', () => {
+  const setup = () => {
+    const order: string[] = [];
+    const takeLock = vi.fn(async () => {
+      order.push('lock');
+      return async () => {
+        order.push('release');
+      };
+    });
+    return { order, takeLock };
+  };
+
+  it('holds the heavy-run lock for the whole of a local run', async () => {
+    const { order, takeLock } = setup();
+    await runPrerender({}, async () => void order.push('render'), takeLock);
+    expect(order).toEqual(['lock', 'render', 'release']);
+  });
+
+  it('releases the lock when the render fails, and passes the error on', async () => {
+    const { order, takeLock } = setup();
+    const render = async () => {
+      throw new Error('3/15 route(s) failed to render');
+    };
+    await expect(runPrerender({}, render, takeLock)).rejects.toThrow('3/15 route(s) failed');
+    expect(order).toEqual(['lock', 'release']);
+  });
+
+  it('takes no lock on Cloudflare Pages', async () => {
+    const { order, takeLock } = setup();
+    await runPrerender({ CF_PAGES: '1' }, async () => void order.push('render'), takeLock);
+    expect(order).toEqual(['render']);
   });
 });
 

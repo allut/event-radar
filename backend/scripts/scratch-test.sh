@@ -10,8 +10,9 @@
 # --shards N runs the whole suite as N parallel pytest processes, each on its own database.
 # --migrations runs no tests: it takes the migration chain up, down to base and up again,
 # then runs `alembic check`, as CI's migrations job does.
-# A whole-suite run waits for any other one, backend or frontend: together they can use up the
-# memory of a small machine. frontend/src/test/heavyRunLock.ts takes the same lock.
+# A whole-suite run waits for any other one, backend or frontend, and for a local prerender:
+# together they can use up the memory of a small machine. frontend/src/test/heavyRunLock.ts
+# takes the same lock.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -24,7 +25,7 @@ take_heavy_run_lock() {
   command -v flock >/dev/null || return 0
   exec 9>>"$HEAVY_RUN_LOCK"
   flock -n 9 && return
-  echo "Waiting for another full test run to finish ($HEAVY_RUN_LOCK)" >&2
+  echo "Waiting for another full test run or prerender to finish ($HEAVY_RUN_LOCK)" >&2
   flock 9
 }
 

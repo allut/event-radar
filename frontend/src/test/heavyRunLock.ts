@@ -1,7 +1,7 @@
 /// <reference types="node" />
-// Vitest global setup: a full run waits for any other full test run, backend or frontend.
-// Together they can use up the memory of a small machine. backend/scripts/scratch-test.sh
-// takes the same lock. A run that names test files, or watches, skips it.
+// Vitest global setup: a full run waits for any other heavy run. Together they can use up
+// the memory of a small machine. backend/scripts/scratch-test.sh and a local
+// scripts/prerender.ts take the same lock. A run that names test files, or watches, skips it.
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,7 +22,7 @@ export async function takeHeavyRunLock(file: string = LOCK_FILE): Promise<() => 
   });
   const held = new Promise<void>((resolve) => holder.stdout.once('data', () => resolve()));
   const notice = setTimeout(
-    () => console.error(`Waiting for another full test run to finish (${file})`),
+    () => console.error(`Waiting for another full test run or prerender to finish (${file})`),
     1000,
   );
   await Promise.race([held, exited]);
