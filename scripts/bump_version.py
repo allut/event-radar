@@ -7,14 +7,14 @@ The version lives in frontend/package.json. The script runs `npm version` in
 frontend/, which rewrites package.json and both package-lock.json fields, then
 regenerates the _generated/ files, commits them as `Update app version to
 X.Y.Z`, tags the commit vX.Y.Z and pushes master and the tag to origin in one
-atomic push. Local commits not yet on origin go out with it. The pre-commit hook
-runs as usual.
+atomic push. The pre-commit hook runs as usual.
 
 It fetches origin, then refuses to start off master, behind origin/master, with
-anything staged, with uncommitted changes under BUMP_PATHS, or when the tag
-already exists. --dry-run runs those checks, prints the old and new versions and
-changes no file. --no-push stops after the tag. The master -> release merge stays
-manual.
+commits not on origin, with anything staged, with uncommitted changes under
+BUMP_PATHS, or when the tag already exists. It also refuses until CI's Tests run has
+passed on that commit, so a tag never lands on a broken one. --dry-run runs those
+checks, prints the old and new versions and changes no file. --no-push stops after
+the tag. The master -> release merge stays manual.
 """
 
 from __future__ import annotations
@@ -45,6 +45,7 @@ BUMP_PATHS = (
 )
 BRANCH = "master"
 REMOTE = "origin"
+CI_WORKFLOW = "tests.yml"
 PARTS = ("patch", "minor", "major")
 SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
@@ -78,8 +79,27 @@ def _next_version(version: str, part: str) -> str:
     return f"{major}.{minor}.{patch + 1}"
 
 
-def _check_tree(tag: str) -> int:
-    """Refuse an unsafe tree; return how many local commits the push carries."""
+def _check_ci() -> None:
+    """Refuse unless the latest Tests run on the pushed HEAD passed."""
+    sha = _git("rev-parse", "HEAD")
+    query = ["gh", "run", "list", "--workflow", CI_WORKFLOW, "--commit", sha]
+    query += ["--event", "push", "--limit", "1", "--json", "status,conclusion"]
+    try:
+        result = subprocess.run(query, cwd=REPO, capture_output=True, text=True)
+    except FileNotFoundError as exc:
+        raise Refused("gh isn't installed, so CI's result can't be read") from exc
+    if result.returncode != 0:
+        raise Refused(f"can't read CI's result: {result.stderr.strip()}")
+    runs = json.loads(result.stdout)
+    if not runs:
+        raise Refused(f"no Tests run on {sha[:8]} yet; wait for CI")
+    outcome = runs[0]["conclusion"] or runs[0]["status"]
+    if outcome != "success":
+        raise Refused(f"the Tests run on {sha[:8]} is {outcome}, not success")
+
+
+def _check_tree(tag: str) -> None:
+    """Refuse an unsafe tree or a commit CI hasn't passed."""
     branch = _git("rev-parse", "--abbrev-ref", "HEAD")
     if branch != BRANCH:
         raise Refused(f"on {branch}, not {BRANCH}")
@@ -96,7 +116,12 @@ def _check_tree(tag: str) -> int:
         )
     if _git("tag", "--list", tag):
         raise Refused(f"tag {tag} already exists")
-    return int(_git("rev-list", "--count", f"{REMOTE}/{BRANCH}..{BRANCH}"))
+    ahead = _git("rev-list", "--count", f"{REMOTE}/{BRANCH}..{BRANCH}")
+    if ahead != "0":
+        raise Refused(
+            f"{BRANCH} has {ahead} commit(s) not on {REMOTE}/{BRANCH}; push them and wait for CI"
+        )
+    _check_ci()
 
 
 def _run(*cmd: str, cwd: Path = REPO) -> None:
@@ -130,16 +155,12 @@ def main(argv: list[str] | None = None) -> int:
         old = _current_version()
         new = _next_version(old, args.part)
         tag = f"v{new}"
-        ahead = _check_tree(tag)
+        _check_tree(tag)
     except Refused as exc:
         print(f"refused, nothing written: {exc}", file=sys.stderr)
         return 1
 
     print(f"{old} -> {new}")
-    if ahead:
-        print(
-            f"{BRANCH} is {ahead} commit(s) ahead of {REMOTE}/{BRANCH}; they are pushed with the bump"
-        )
     if args.dry_run:
         return 0
 
@@ -170,9 +191,9 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError:
         print(
             f"error: push failed; {tag} is committed and tagged locally, nothing reached {REMOTE}.\n"
-            f"If {REMOTE}/{BRANCH} moved, re-tag after the rebase:\n"
-            f"  git tag -d {tag} && git pull --rebase && git tag {tag}\n"
-            f"Then: git push --atomic {REMOTE} {BRANCH} {tag}",
+            f"Try again: git push --atomic {REMOTE} {BRANCH} {tag}\n"
+            f"If {REMOTE}/{BRANCH} moved, drop the bump, wait for CI on the new commit and rerun:\n"
+            f"  git tag -d {tag} && git reset --keep HEAD~1 && git pull --ff-only",
             file=sys.stderr,
         )
         return 1

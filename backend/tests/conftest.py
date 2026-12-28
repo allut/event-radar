@@ -1,6 +1,7 @@
 import itertools
 import logging
 import os
+import subprocess
 
 # Must be set before any app module import so pydantic-settings can validate Settings.
 os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production-32chars")
@@ -8,6 +9,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-not-for-production-32chars")
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -500,6 +502,17 @@ async def router_client(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
         yield client
+
+
+def git_in(repo: Path, *args: str) -> None:
+    """Run git in a test's throwaway repo, without this machine's hooks or identity."""
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
+    subprocess.run(
+        ["git", "-c", "core.hooksPath=/dev/null", *identity, *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
 
 
 @contextmanager
