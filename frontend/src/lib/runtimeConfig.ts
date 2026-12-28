@@ -20,6 +20,7 @@ import {
   RUNTIME_CONFIG_COPY as COPY,
   RUNTIME_FIELDS,
   RUNTIME_WEIGHT_DECIMALS,
+  type DryRunVerdict,
   type RUNTIME_STATE_ORPHANED,
   type RuntimeState,
 } from '../constants/runtimeConfig';
@@ -53,6 +54,23 @@ export interface RuntimeValue {
   updated_at: string | null;
   /** Why what applies can't work in this environment. Never blocks a save. */
   warning: string | null;
+}
+
+/** One stored input of an LLM task, answered by the draft prompt. */
+export interface PromptSample {
+  id: number;
+  label: string;
+  verdict: DryRunVerdict;
+  /** What the task's parser made of each answer; null for a draft with no usable one. */
+  stored: Record<string, unknown>;
+  draft: Record<string, unknown> | null;
+  /** The fields that differ. */
+  changed: string[];
+  error: string | null;
+}
+
+export interface PromptDryRun {
+  samples: PromptSample[];
 }
 
 export interface OrphanedOverride {
@@ -293,4 +311,36 @@ export function stateLine(row: RuntimeValue): string {
         )
         : COPY.overrideLine(when);
   }
+}
+
+/** One object of an answer's list, a line per field. Sorted, since the database
+ * reorders a stored answer's fields and a fresh one keeps the LLM's order. */
+function describeItem(item: Record<string, unknown>): string {
+  const names = Object.keys(item).sort();
+  return ['title', ...names.filter((name) => name !== 'title')]
+    .filter((name) => name in item)
+    .map((name) => {
+      const value = item[name];
+      return COPY.fieldLine(name, value !== null && typeof value === 'object' ? JSON.stringify(value) : describeAnswer(value));
+    })
+    .join('\n');
+}
+
+/** One field of an LLM answer as text: a list on one line, a list of objects as a
+ * block each, and texts by language on a line each. */
+export function describeAnswer(value: unknown): string {
+  if (typeof value === 'boolean') return value ? COPY.yes : COPY.no;
+  if (value === null || value === undefined || value === '') return COPY.none;
+  if (Array.isArray(value)) {
+    if (value.length === 0) return COPY.none;
+    return value.every((item) => item !== null && typeof item === 'object')
+      ? value.map(describeItem).join('\n\n')
+      : value.join(', ');
+  }
+  if (typeof value === 'object') {
+    return Object.entries(value)
+      .map(([name, items]) => COPY.fieldLine(name, Array.isArray(items) ? items.join('; ') : String(items)))
+      .join('\n');
+  }
+  return String(value);
 }

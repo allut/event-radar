@@ -1,5 +1,10 @@
 """Every slowapi rate-limit string, kept side by side so they are tuned together."""
 
+from app._generated.shared_constants import (
+    DRY_RUN_MAX_PER_HOUR,
+    DRY_RUN_MAX_PER_MINUTE,
+)
+
 # Per-IP rate limits (slowapi / limits syntax: "<count>/<period>"). These guard
 # auth + webhook endpoints against enumeration, quota-exhaustion, and email-bombing
 # attacks that the per-email cooldown (request-link) doesn't cover — see app/rate_limit.py::limiter.
@@ -43,7 +48,9 @@ RATE_LIMIT_EVENTS_DETAIL = "120/minute"
 RATE_LIMIT_ADMIN = "10/minute"
 # An admin's dry runs of a draft runtime value (keyed by admin_key): each one makes
 # several calls to an outside service, such as the LLM providers' free tiers.
-RATE_LIMIT_ADMIN_DRY_RUN = "3/minute;20/hour"
+RATE_LIMIT_ADMIN_DRY_RUN = (
+    f"{DRY_RUN_MAX_PER_MINUTE}/minute;{DRY_RUN_MAX_PER_HOUR}/hour"
+)
 RATE_LIMIT_SCOPE_ADMIN_DRY_RUN = "admin_dry_run"
 # Shared-limit scope for the admin queue list GETs and GET /admin/counts
 # (spec #551), which run at RATE_LIMIT_BROWSE instead: a numbered pager plus

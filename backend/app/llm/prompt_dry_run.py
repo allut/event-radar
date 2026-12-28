@@ -24,6 +24,7 @@ from app._generated.shared_constants import (
     DRY_RUN_VERDICT_DIFFERS,
     DRY_RUN_VERDICT_FAIL,
     DRY_RUN_VERDICT_PASS,
+    LLM_DRY_RUN_SAMPLES,
 )
 from app.constants.admin import RUNTIME_VALUE_ADMIN_ACTIONS
 from app.constants.core import TALLINN_TZ
@@ -33,7 +34,6 @@ from app.constants.llm import (
     LLM_DRY_RUN_ERROR_UNEXPECTED,
     LLM_DRY_RUN_PAST_PROMPTS,
     LLM_DRY_RUN_RAW_EVENT_DAYS,
-    LLM_DRY_RUN_SAMPLES,
     LLM_DRY_RUN_SCAN_INPUTS,
     LLM_DRY_RUN_SCAN_PAIRS,
     LLM_DRY_RUN_SCAN_ROWS,
@@ -99,6 +99,7 @@ class _Input:
 
 @dataclass
 class _Sample:
+    call_id: int
     source: _Input
     stored: dict[str, Any]
 
@@ -321,7 +322,7 @@ async def _load_samples(
             stored = source.read(call.response_json or {})
         except Exception:  # an answer the task itself couldn't use
             continue
-        samples.append(_Sample(source, stored))
+        samples.append(_Sample(call.id, source, stored))
         if len(samples) == LLM_DRY_RUN_SAMPLES:
             break
     return samples
@@ -337,6 +338,7 @@ def _judged(
     )
     verdict = DRY_RUN_VERDICT_DIFFERS if changed else DRY_RUN_VERDICT_PASS
     return {
+        "id": sample.call_id,
         "label": sample.source.label,
         "verdict": DRY_RUN_VERDICT_FAIL if draft is None else verdict,
         "stored": sample.stored,

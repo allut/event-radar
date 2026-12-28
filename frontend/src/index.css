@@ -363,6 +363,7 @@
   --admin-cap-swatch: 10px;             /* PromotionCapStrip legend swatch */
   --admin-cap-gap-phone: 2px;           /* PromotionCapStrip day gap on a phone */
   --admin-number-input-width: 120px;    /* Runtime config single-number input */
+  --admin-verdict-width: 5.5rem;        /* Runtime config dry run: the verdict stamps' column */
   --admin-promotions-table-min: 640px;  /* PromotionsTable scroll width */
   --admin-promotion-days-min: 720px;    /* Promotion detail per-day table scroll width */
   --admin-promotion-field-min: 160px;   /* Promotion detail action panel field basis */

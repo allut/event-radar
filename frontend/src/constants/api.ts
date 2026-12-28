@@ -190,6 +190,7 @@ export const API = {
   adminEventDetail: (id: number | string) => `/admin/events/${encodeURIComponent(String(id))}`,
   adminRuntimeConfig: '/admin/runtime-config',
   adminRuntimeValue: (key: string) => `/admin/runtime-config/${encodeURIComponent(key)}`,
+  adminRuntimeValueDryRun: (key: string) => `/admin/runtime-config/${encodeURIComponent(key)}/dry-run`,
   adminRuntimeValueHistory: (key: string) => `/admin/runtime-config/${encodeURIComponent(key)}/history`,
   adminPromotions: '/admin/promotions',
   adminPromotionCapStrip: '/admin/promotions/cap-strip',

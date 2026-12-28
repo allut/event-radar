@@ -212,6 +212,7 @@ async def test_it_tries_the_five_newest_inputs(db, make, llm, try_draft):
     await _classify(db, make, *(f"Show {n}" for n in range(1, 8)))
     samples = await samples_of(await try_draft("classify"))
     assert [s["label"] for s in samples] == [f"Show {n}" for n in (7, 6, 5, 4, 3)]
+    assert len({s["id"] for s in samples}) == 5
 
 
 async def test_an_event_edited_since_is_no_sample(db, make, llm, try_draft):

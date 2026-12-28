@@ -147,9 +147,8 @@ LLM_MODEL_LABEL_MAX_CHARS = LLM_PROVIDER_MAX_CHARS + 1 + LLM_MODEL_MAX_CHARS
 # and, once GEOCODE_MAX_PER_RUN of them exist, starve newer candidates.
 VENUE_EXTRACT_RETRY_INTERVAL_DAYS = 7
 
-# A prompt dry run (app/llm/prompt_dry_run.py): how many stored inputs it tries, and
-# how many of a task's newest answers and stored inputs it looks through for them.
-LLM_DRY_RUN_SAMPLES = 5
+# A prompt dry run (app/llm/prompt_dry_run.py) looks through this many of a task's
+# newest answers and stored inputs for its samples.
 LLM_DRY_RUN_SCAN_ROWS = 300
 LLM_DRY_RUN_SCAN_INPUTS = 200
 LLM_DRY_RUN_SCAN_PAIRS = 5000

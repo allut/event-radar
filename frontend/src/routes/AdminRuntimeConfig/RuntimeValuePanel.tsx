@@ -18,12 +18,15 @@ import {
   stateLine,
   weightsSum,
   type FieldTexts,
+  type PromptDryRun,
   type RuntimeValue,
 } from '../../lib/runtimeConfig';
 import ChainEditor from './ChainEditor';
 import LineDiff from './LineDiff';
 import RuntimeValueHistory from './RuntimeValueHistory';
+import PromptSamples from './PromptSamples';
 import StaleOverride from './StaleOverride';
+import TryDraft from './TryDraft';
 import ValueFields from './ValueFields';
 import WeightsBar from './WeightsBar';
 import WeightsEditor from './WeightsEditor';
@@ -177,6 +180,11 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
             </button>
           )}
         </div>
+        {isLongText(row) && (
+          <TryDraft<PromptDryRun> valueKey={key} value={value} hint={COPY.tryPrompt}>
+            {(result, outdated) => <PromptSamples samples={result.samples} outdated={outdated} />}
+          </TryDraft>
+        )}
       </form>
       <div className={styles.side}>
         {/* Each field of a form shows its own, where it differs. */}

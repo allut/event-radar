@@ -18,6 +18,7 @@ import { renderWithProviders } from './utils';
 /** A constant, because `export { ApiError }` comes out undefined once Vitest hoists the mock. */
 export const ApiError = ClientApiError;
 export const mockGet = vi.mocked(adminApi.get);
+export const mockPost = vi.mocked(adminApi.post);
 export const mockPut = vi.mocked(adminApi.put);
 export const mockDelete = vi.mocked(adminApi.delete);
 
@@ -47,7 +48,7 @@ export const overridden = <Row extends object>(row: Row, override: unknown, rest
 export function serveRuntimeConfig(
   state: () => { values: unknown[]; orphaned?: unknown[]; history?: HistoryEntry[] },
 ): void {
-  for (const mock of [mockGet, mockPut, mockDelete]) mock.mockReset();
+  for (const mock of [mockGet, mockPost, mockPut, mockDelete]) mock.mockReset();
   setAdminSignedInHint();
   mockGet.mockImplementation(async (path: string) => {
     const { values, orphaned = [], history = [] } = state();

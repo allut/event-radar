@@ -2,6 +2,12 @@
 // .js extensions required: Cloudflare Pages Functions import constants as unbundled ESM.
 
 import {
+  DRY_RUN_MAX_PER_HOUR,
+  DRY_RUN_MAX_PER_MINUTE,
+  DRY_RUN_VERDICT_DIFFERS,
+  DRY_RUN_VERDICT_FAIL,
+  DRY_RUN_VERDICT_PASS,
+  LLM_DRY_RUN_SAMPLES,
   OPERATOR_VAT_NUMBER_PATTERN,
   RUNTIME_KEY_DAILY5_CATEGORY_CAPS,
   RUNTIME_KEY_FORYOU_MIN_AFFINITY,
@@ -152,6 +158,39 @@ export const RUNTIME_DIFF_MARKS = { same: '  ', fold: '  ', removed: '− ', add
 const NONE = '(none)';
 const lineCount = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
 
+// A dry run's verdict on one input: its stamp, and its name in the tally, in order.
+export type DryRunVerdict =
+  | typeof DRY_RUN_VERDICT_PASS
+  | typeof DRY_RUN_VERDICT_DIFFERS
+  | typeof DRY_RUN_VERDICT_FAIL;
+export const DRY_RUN_VERDICTS: readonly { verdict: DryRunVerdict; stamp: string; tally: string }[] = [
+  { verdict: DRY_RUN_VERDICT_PASS, stamp: 'Pass', tally: 'pass' },
+  { verdict: DRY_RUN_VERDICT_DIFFERS, stamp: 'Differs', tally: 'differ' },
+  { verdict: DRY_RUN_VERDICT_FAIL, stamp: 'Fails', tally: 'fail' },
+];
+
+// The fields an LLM task's parser returns. One missing here shows its own name.
+export const LLM_ANSWER_FIELDS: Readonly<Record<string, string>> = {
+  categories: 'Categories',
+  vibes: 'Vibes',
+  why_go_bullets: 'Why go (untranslated)',
+  why_go_localized: 'Why go',
+  quality_score: 'Quality',
+  language_detected: 'Language',
+  price_min: 'Lowest price',
+  price_max: 'Highest price',
+  currency: 'Currency',
+  has_free_tier: 'Has a free tier',
+  explicit: 'Explicit',
+  non_event: 'Not an event',
+  in_target_city: 'In the Tallinn area',
+  promotion_restriction: 'Promotion restriction',
+  same: 'Same event',
+  venue_name: 'Venue name',
+  venue_address: 'Venue address',
+  events: 'Events',
+};
+
 export const RUNTIME_CONFIG_COPY = {
   eyebrow: 'Admin / Ops',
   title: 'Runtime config',
@@ -253,6 +292,24 @@ export const RUNTIME_CONFIG_COPY = {
   keepTheirs: 'Keep theirs, drop mine',
   keepEditing: 'Keep editing',
   saveMine: 'Save mine over theirs',
+  tryDraft: 'Try draft',
+  tryingDraft: 'Trying…',
+  tryPrompt: `Run your draft on this prompt’s ${LLM_DRY_RUN_SAMPLES} newest inputs and compare it with the stored answers. Nothing is saved.`,
+  tryRunning: 'Asking the LLM providers. This can take a minute.',
+  tryLimited: `Too many tries: ${DRY_RUN_MAX_PER_MINUTE} a minute and ${DRY_RUN_MAX_PER_HOUR} an hour. You can still save.`,
+  tryFailed: 'The run didn’t finish. Try again, or save without it.',
+  tryOutdated: 'You’ve edited the draft since this run.',
+  tryNoSamples: 'Nothing to try it on yet. This prompt has no stored answer whose input is unchanged.',
+  tryChanged: (fields: string[]) => `Changed: ${fields.map((field) => field.charAt(0).toLowerCase() + field.slice(1)).join(', ')}`,
+  trySame: 'Same answer',
+  tryField: 'Field',
+  tryStored: 'Stored answer',
+  tryDrafted: 'Your draft',
+  tryNoAnswer: 'No usable answer',
+  show: 'Show',
+  hide: 'Hide',
+  yes: 'Yes',
+  no: 'No',
   orphanedHeading: 'Orphaned overrides',
   orphanedNote: 'Stored for values Event Radar no longer defines. Ignored, and kept until an admin deletes them.',
 } as const;
