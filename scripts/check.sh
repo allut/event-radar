@@ -43,9 +43,15 @@ changed() { grep -qE "$1" <<<"$files"; }
 # Whether files under the given paths differ from the index, untracked ones included.
 unstaged() { ! git diff --quiet -- "$@" || [ -n "$(git ls-files --others --exclude-standard -- "$@")" ]; }
 
-if changed '^(shared/|backend/app/_generated/|frontend/src/_generated/)'; then
+# The generator also refuses an English product name in the content pages.
+if changed '^(shared/|backend/app/_generated/|frontend/src/(_generated|content)/)'; then
   step "generated files"
   python scripts/generate_shared.py --check
+fi
+
+if changed '^shared/i18n/'; then
+  step "quoted labels"
+  python scripts/check_label_quotes.py "$@"
 fi
 
 # The backend checks read files from disk, so with unstaged or untracked backend,

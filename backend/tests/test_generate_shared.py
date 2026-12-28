@@ -91,21 +91,37 @@ def test_missing_or_empty_version_is_refused_with_the_file_named(
 _PRODUCT_NAMES = {"Daily Five": {"et": "Päeva 5", "ru": "Пятёрка дня"}}
 
 
-@pytest.mark.parametrize("section", ["ui", "email"])
-def test_english_product_name_is_refused_with_the_key_and_localized_name(
-    section: str,
-) -> None:
-    strings = {"ui": {}, "email": {}} | {section: {"label": "Письмо daily five"}}
+def test_english_product_name_is_refused_with_its_place_and_localized_name() -> None:
+    texts = {"ru": {"ru.json ui.label": "Письмо daily five", "faq.ru.ts:9": "Обзор"}}
 
-    with pytest.raises(ValueError, match=rf"ru\.json {section}\.label: .*Пятёрка дня"):
-        gen.refuse_english_product_names({"ru": strings}, _PRODUCT_NAMES)
+    with pytest.raises(ValueError, match=r"ru\.json ui\.label: .*Пятёрка дня"):
+        gen.refuse_english_product_names(texts, _PRODUCT_NAMES)
 
 
 def test_localized_product_name_passes_and_english_keeps_its_own() -> None:
     gen.refuse_english_product_names(
         {
-            "en": {"ui": {"label": "Your Daily Five"}, "email": {}},
-            "ru": {"ui": {"label": "Ваша Пятёрка дня"}, "email": {}},
+            "en": {"en.json ui.label": "Your Daily Five"},
+            "ru": {"ru.json ui.label": "Ваша Пятёрка дня"},
         },
         _PRODUCT_NAMES,
     )
+
+
+def test_translated_texts_cover_both_sections_and_the_content_pages(
+    tmp_path: Path,
+) -> None:
+    page = tmp_path / "faq" / "faq.ru.ts"
+    page.parent.mkdir()
+    page.write_text(
+        "export default {\n  q: 'Что такое Daily 5?',\n};\n", encoding="utf-8"
+    )
+    (page.parent / "faq.en.ts").write_text("'What is Daily 5?'", encoding="utf-8")
+    strings = {"ui": {"a": "Обзор"}, "email": {"b": "Письмо"}}
+
+    texts = gen.translated_texts({"ru": strings}, tmp_path)["ru"]
+
+    assert texts["ru.json ui.a"] == "Обзор"
+    assert texts["ru.json email.b"] == "Письмо"
+    assert texts["faq/faq.ru.ts:2"] == "  q: 'Что такое Daily 5?',"
+    assert not any("faq.en.ts" in place for place in texts)

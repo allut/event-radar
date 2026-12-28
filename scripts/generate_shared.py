@@ -19,6 +19,7 @@ REPO = Path(__file__).parent.parent
 SHARED = REPO / "shared"
 BACKEND_GEN = REPO / "backend" / "app" / "_generated"
 FRONTEND_GEN = REPO / "frontend" / "src" / "_generated"
+CONTENT = REPO / "frontend" / "src" / "content"
 # The app version; scripts/bump_version.py moves it with `npm version`.
 PACKAGE_JSON = REPO / "frontend" / "package.json"
 
@@ -42,8 +43,28 @@ def _version(package_json: Path = PACKAGE_JSON) -> str:
     return v.strip()
 
 
+def translated_texts(
+    locale_data: dict[str, dict], content: Path
+) -> dict[str, dict[str, str]]:
+    """Every translated text per locale, by where it stands: the i18n strings by key
+    and the FAQ and legal pages (``*.{locale}.ts`` under ``content``) by line."""
+    texts: dict[str, dict[str, str]] = {}
+    for locale, sections in locale_data.items():
+        found = {
+            f"{locale}.json {section}.{key}": text
+            for section, strings in sections.items()
+            for key, text in strings.items()
+        }
+        for page in sorted(content.rglob(f"*.{locale}.ts")):
+            name = page.relative_to(content).as_posix()
+            lines = page.read_text(encoding="utf-8").splitlines()
+            found |= {f"{name}:{n}": line for n, line in enumerate(lines, 1)}
+        texts[locale] = found
+    return texts
+
+
 def refuse_english_product_names(
-    locale_data: dict[str, dict], product_names: dict[str, dict[str, str]]
+    texts: dict[str, dict[str, str]], product_names: dict[str, dict[str, str]]
 ) -> None:
     """Raise when a translation uses a product's English name instead of its own.
 
@@ -51,10 +72,9 @@ def refuse_english_product_names(
     locale it doesn't list keeps the English name.
     """
     found = [
-        f"{locale}.json {section}.{key}: '{english}' is '{localized[locale]}' here"
-        for locale, sections in locale_data.items()
-        for section, strings in sections.items()
-        for key, text in strings.items()
+        f"{place}: '{english}' is '{localized[locale]}' here"
+        for locale, by_place in texts.items()
+        for place, text in by_place.items()
         for english, localized in product_names.items()
         if locale in localized and english.casefold() in text.casefold()
     ]
@@ -499,7 +519,9 @@ def main() -> None:
     non_default_locales = tuple(c for c in locales if c != default_locale)
 
     locale_data = {loc: _load(f"i18n/{loc}.json") for loc in locales}
-    refuse_english_product_names(locale_data, cfg["product_names"])
+    refuse_english_product_names(
+        translated_texts(locale_data, CONTENT), cfg["product_names"]
+    )
     calendar = _load("calendar.json")
     personas = _load("personas.json")
 
