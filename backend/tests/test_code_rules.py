@@ -266,14 +266,18 @@ def test_new_tests_share_one_api_client() -> None:
     assert sorted(_OWN_API_CLIENT - own) == [], "no longer builds one; drop it"
 
 
-# A wall-clock time ("04:30") or a Tallinn UTC offset name ("EET", "EEST").
-_SCHEDULE_VALUE_IN_COMMENT = re.compile(r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\bEES?T\b")
+# A wall-clock time ("04:30"), a Tallinn UTC offset name ("EET", "EEST"), or a
+# count of time or runs ("2 days", "8 runs").
+_SCHEDULE_VALUE_IN_COMMENT = re.compile(
+    r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\bEES?T\b"
+    r"|\b\d+ (?:days?|hours?|minutes?|runs?|passes)\b"
+)
 
 
-def test_schedule_comments_name_constants_not_times() -> None:
+def test_schedule_comments_name_constants_not_values() -> None:
     """A schedule comment names a constant (`REFETCH_HOUR`), never its value.
 
-    The value goes stale when the hour moves, and "EET" is the winter offset only.
+    The value goes stale when the constant changes, and "EET" is the winter offset only.
     The Scheduled Jobs table in docs/backend-ops.md is the one written copy.
     """
     hits = []
