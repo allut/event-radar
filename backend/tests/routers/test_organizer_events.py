@@ -4,6 +4,7 @@ import http
 from datetime import datetime, timedelta, timezone
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -1156,6 +1157,35 @@ class TestUploadEventImage:
         assert exc_info.value.status_code == http.HTTPStatus.NOT_IMPLEMENTED
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("body", ["<html>", "[]", "{}"])
+    async def test_an_unreadable_cloudinary_reply_is_a_502(
+        self, mock_db, make_request, make_organizer, body
+    ):
+        from fastapi import HTTPException
+        from app.routers.organizer_events import upload_event_image
+
+        mock_db.scalar.return_value = 0
+        with (
+            patch("app.routers.organizer_events.settings") as mock_settings,
+            patch(
+                "app.routers.organizer_events.http_post",
+                new_callable=AsyncMock,
+                return_value=httpx.Response(200, text=body),
+            ),
+        ):
+            mock_settings.CLOUDINARY_CLOUD_NAME = "demo"
+            mock_settings.CLOUDINARY_API_KEY = "key123"
+            mock_settings.CLOUDINARY_API_SECRET = "secret456"
+            with pytest.raises(HTTPException) as exc_info:
+                await upload_event_image(
+                    make_request(method="POST", path="/organizer/events/image"),
+                    self._fake_upload(),
+                    make_organizer(organizer_id=5),
+                    mock_db,
+                )
+        assert exc_info.value.status_code == http.HTTPStatus.BAD_GATEWAY
+
+    @pytest.mark.asyncio
     async def test_successful_upload_returns_secure_url(
         self, mock_db, make_request, make_organizer
     ):
@@ -1231,44 +1261,6 @@ class TestUploadEventImage:
                 "app.routers.organizer_events.http_post",
                 new_callable=AsyncMock,
                 side_effect=httpx.HTTPError("boom"),
-            ),
-        ):
-            mock_settings.CLOUDINARY_CLOUD_NAME = "demo"
-            mock_settings.CLOUDINARY_API_KEY = "key123"
-            mock_settings.CLOUDINARY_API_SECRET = "secret456"
-
-            with pytest.raises(HTTPException) as exc_info:
-                await upload_event_image(
-                    make_request(method="POST", path="/organizer/events/image"),
-                    file,
-                    organizer,
-                    mock_db,
-                )
-        assert exc_info.value.status_code == http.HTTPStatus.BAD_GATEWAY
-
-    @pytest.mark.asyncio
-    async def test_malformed_json_response_returns_502_not_500(
-        self, mock_db, make_request, make_organizer
-    ):
-        """A 200 response whose body isn't valid JSON (e.g. Cloudinary returning
-        an HTML error page) must translate to the same clean 502, not an
-        uncaught exception."""
-        from fastapi import HTTPException
-        from app.routers.organizer_events import upload_event_image
-
-        mock_db.scalar.return_value = 0
-        organizer = make_organizer(organizer_id=5)
-        file = self._fake_upload()
-
-        mock_response = MagicMock()
-        mock_response.json.side_effect = ValueError("not JSON")
-
-        with (
-            patch("app.routers.organizer_events.settings") as mock_settings,
-            patch(
-                "app.routers.organizer_events.http_post",
-                new_callable=AsyncMock,
-                return_value=mock_response,
             ),
         ):
             mock_settings.CLOUDINARY_CLOUD_NAME = "demo"

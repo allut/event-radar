@@ -21,7 +21,7 @@ from app.constants.promotions import (
     REGISTRY_LOOKUP_FOUND,
     REGISTRY_LOOKUP_NOT_FOUND,
 )
-from app.ingestion.http_client import http_get
+from app.ingestion.http_client import http_get, read_json
 
 
 class RegistryUnavailable(Exception):
@@ -71,7 +71,7 @@ class AriregisterLookup:
         except httpx.HTTPError as exc:
             raise RegistryUnavailable("Äriregister request failed") from exc
         try:
-            payload = response.json()
+            payload = read_json(response)
             name = str(payload["name"]).strip()
             status = str(payload.get("status", ""))
         except (ValueError, KeyError, TypeError, AttributeError) as exc:

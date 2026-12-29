@@ -78,6 +78,25 @@ def test_llm_calls_pass_a_prefetched_cache() -> None:
     assert hits == []
 
 
+def test_response_bodies_are_read_through_the_shared_helpers() -> None:
+    """A response's JSON is read by `read_json()` or `read_json_object()`.
+
+    A bare `.json()` raises a ValueError that `except httpx.HTTPError` misses, so one
+    HTML page sent with a 200 ended a whole batch.
+    """
+    helper = "app/ingestion/http_client.py"
+    hits = [
+        f"{_rel(path)}:{node.lineno}"
+        for path, tree in parse_files(_app_modules()).items()
+        if _rel(path) != helper
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "json"
+    ]
+    assert hits == []
+
+
 def _columns_by_model() -> dict[str, set[str]]:
     for module in pkgutil.iter_modules(models.__path__):
         importlib.import_module(f"{models.__name__}.{module.name}")

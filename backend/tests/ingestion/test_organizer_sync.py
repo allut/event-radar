@@ -130,6 +130,25 @@ async def test_http_error_preserves_prior_stale_since(mock_db):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("body", ["<html>Bad gateway</html>", "[]"])
+async def test_an_unreadable_reply_skips_only_that_organizer(mock_db, body):
+    since = datetime.now(tz=TALLINN_TZ).isoformat()
+    source = _source({"organizer_ids": [42, 43], "stale_since": {"42": since}})
+    mock_db.scalar.return_value = source
+    unreadable = httpx.Response(200, text=body)
+
+    with patch(
+        "app.ingestion.organizer_sync.http_get",
+        new_callable=AsyncMock,
+        side_effect=[unreadable, _resp([]), unreadable],  # two probes, then the scan
+    ):
+        result = await sync_fienta_organizers(mock_db)
+
+    assert source.config["stale_since"]["42"] == since
+    assert 43 in result["stale"]
+
+
+@pytest.mark.asyncio
 async def test_discovery_revives_retired_organizer(mock_db):
     source = _source({
         "organizer_ids": [],

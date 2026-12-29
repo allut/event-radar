@@ -15,7 +15,7 @@ from app._generated.shared_constants import DEFAULT_CURRENCY
 from app.constants.auth import BASE64_PAD_MULTIPLE, JWT_PAYLOAD_INDEX, JWT_SEGMENT_COUNT
 from app.constants.core import TALLINN_TZ
 from app.constants.http import HTTP_ACCEPT_JSON_HEADERS, HTTP_METHOD_POST
-from app.ingestion.http_client import http_post
+from app.ingestion.http_client import http_post, read_json
 from app.ingestion.pricing import to_float
 from app.ingestion.sanitize import sanitize_html
 from app.ingestion.scrape_selectors import estonia_concert_hall_selectors
@@ -128,7 +128,7 @@ class EstoniaConcertHallAdapter(HtmlListingAdapter):
                 },
                 headers=HTTP_ACCEPT_JSON_HEADERS,
             )
-            data = resp.json()
+            data = read_json(resp)
             token = data.get("accessToken") if isinstance(data, dict) else None
             return (
                 _jwt_claim(token, ESTONIA_CONCERT_HALL_PILETILEVI_SESSION_CLAIM)
@@ -262,7 +262,7 @@ class EstoniaConcertHallAdapter(HtmlListingAdapter):
         url = f"{ESTONIA_CONCERT_HALL_PILETILEVI_URL}?{urlencode(params)}"
         try:
             resp = await http_post(client, url, data={"concert": pid})
-            data = resp.json()
+            data = read_json(resp)
         except (httpx.HTTPStatusError, httpx.RequestError, ValueError) as exc:
             log.warning(
                 "%s price fetch failed concert=%s: %s", self.source.slug, pid, exc

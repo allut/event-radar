@@ -31,12 +31,15 @@ from app.ingestion.content_filters import is_explicit_text, is_non_event_text
 from app.ingestion.http_client import (
     AsyncRateLimiter,
     ResponseTooLargeError,
+    UnreadableBodyError,
     _is_retryable,
     _retry_wait,
     host_is_allowed,
     http_get,
     http_get_stored_url,
     resolves_to_private_ip,
+    read_json,
+    read_json_object,
     retry_after_seconds,
     safe_fetchable_url,
 )
@@ -256,6 +259,25 @@ class TestHttpGetStoredUrl:
         ):
             await http_get_stored_url(client, "https://fienta.com/e/1")
         get.assert_awaited_once_with(client, "https://fienta.com/e/1")
+
+
+class TestResponseJson:
+    def test_a_json_body_is_returned(self):
+        assert read_json(httpx.Response(200, text='[{"id": 1}]')) == [{"id": 1}]
+        assert read_json_object(httpx.Response(200, text='{"a": 1}')) == {"a": 1}
+
+    @pytest.mark.parametrize("read", [read_json, read_json_object])
+    @pytest.mark.parametrize("body", [b"<html>", b"", b'"\xff"'])
+    @pytest.mark.parametrize("caught_as", [httpx.HTTPError, ValueError])
+    def test_a_body_that_is_not_json(self, read, body, caught_as):
+        with pytest.raises(caught_as) as exc_info:
+            read(httpx.Response(200, content=body))
+        assert isinstance(exc_info.value, UnreadableBodyError)
+
+    @pytest.mark.parametrize("body", ["[]", "null", "3"])
+    def test_a_body_that_is_not_an_object(self, body):
+        with pytest.raises(UnreadableBodyError):
+            read_json_object(httpx.Response(200, text=body))
 
 
 class TestHttpGetBodyCap:

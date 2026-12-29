@@ -43,7 +43,7 @@ from app.constants.runtime_config import (
     RUNTIME_KEY_LLM_PROVIDER,
     RUNTIME_KEY_PROMPT,
 )
-from app.ingestion.http_client import parse_retry_after
+from app.ingestion.http_client import parse_retry_after, read_json
 from app.llm.prompt_dry_run import Sample, load_samples
 from app.llm.prompts import prompt_template
 from app.llm.router import (
@@ -156,7 +156,7 @@ class _Run:
                 url, headers=headers, timeout=LLM_DRY_RUN_FACTS_TIMEOUT_SECONDS
             )
             resp.raise_for_status()
-            return int(resp.json()["context_window"])
+            return int(read_json(resp)["context_window"])
         except (httpx.HTTPError, KeyError, TypeError, ValueError):
             return None
 

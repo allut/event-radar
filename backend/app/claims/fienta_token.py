@@ -10,7 +10,7 @@ import secrets
 import httpx
 
 from app.constants.claims import CLAIM_TOKEN_BYTE_LENGTH, CLAIM_TOKEN_PREFIX
-from app.ingestion.http_client import http_get
+from app.ingestion.http_client import http_get, read_json_object
 
 
 def generate_claim_token() -> str:
@@ -36,7 +36,7 @@ async def verify_fienta_token(
     response = await http_get(
         client, base_url, params={"organizer": organizer_external_id}
     )
-    data = response.json()
+    data = read_json_object(response)
     events = data.get("events", data.get("data", []))
     for event in events:
         if str(event.get("id", "")) != str(event_external_id):

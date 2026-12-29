@@ -15,7 +15,7 @@ from app.constants.ingestion import (
     SOURCE_SLUG_PILETILEVI,
 )
 from app.ingestion.adapter import NormalizedEvent, coords_in_tallinn
-from app.ingestion.http_client import http_get, http_post
+from app.ingestion.http_client import http_get, http_post, read_json
 from app.ingestion.jsonld import (
     location_from_jsonld_items,
     parse_jsonld_event_items,
@@ -150,12 +150,12 @@ async def fetch_store_prices(
             PILETILEVI_PRICES_URL.format(code=code),
             params={"language": PILETILEVI_PRICES_LANGUAGE},
         )
-        data = resp.json()
+        data = read_json(resp)
     except httpx.HTTPStatusError as exc:
         outcome = None
         if exc.response.status_code == 400:
             try:
-                outcome = classify_store_price_400(exc.response.json())
+                outcome = classify_store_price_400(read_json(exc.response))
             except ValueError:
                 pass
         if outcome is not None:

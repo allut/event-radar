@@ -32,7 +32,13 @@ from app.ingestion.adapter import (
     parse_dt,
 )
 from app.ingestion.html_utils import select_first
-from app.ingestion.http_client import AsyncRateLimiter, http_get, source_client
+from app.ingestion.http_client import (
+    AsyncRateLimiter,
+    UnreadableBodyError,
+    http_get,
+    read_json,
+    source_client,
+)
 from app.ingestion.organizer_sync import sync_fienta_organizers
 from app.ingestion.jsonld import (
     extract_jsonld_event_text,
@@ -295,8 +301,8 @@ class FientaAdapter(SourceAdapter):
                     errors.append(exc)
                     if exc.response.status_code == http.HTTPStatus.TOO_MANY_REQUESTS:
                         limiter.backoff(FIENTA_MIN_REQUEST_INTERVAL_SECONDS)
-                except httpx.RequestError as exc:
-                    log.warning("fienta organizer=%s network error: %s", org_id, exc)
+                except httpx.HTTPError as exc:  # network, oversized or unreadable
+                    log.warning("fienta organizer=%s failed: %s", org_id, exc)
                     errors.append(exc)
 
             # Partial tolerance: if some organizers succeeded we return what we have
@@ -367,7 +373,7 @@ class FientaAdapter(SourceAdapter):
             # already encodes all params); params=dict merges/replaces the query string.
             response = await http_get(client, url, params=params)
             budget -= 1
-            data = response.json()
+            data = read_json(response)
 
             if isinstance(data, list):
                 for event in data:
@@ -375,7 +381,9 @@ class FientaAdapter(SourceAdapter):
                 collected.extend(data)
                 break  # plain list — no pagination
 
-            events = data.get("data", data.get("events", []))
+            if not isinstance(data, dict):
+                raise UnreadableBodyError(f"fienta sent a JSON {type(data).__name__}")
+            events: Any = data.get("data", data.get("events", []))
             for event in events:
                 event["organizer_id"] = org_id
             collected.extend(events)

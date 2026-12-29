@@ -15,7 +15,7 @@ from app.constants.claims import (
     CLAIM_DNS_VERIFICATION_MECHANISMS,
     DNS_RECORD_TYPE_TXT,
 )
-from app.ingestion.http_client import http_get
+from app.ingestion.http_client import http_get, read_json_object
 
 
 async def verify_dns_txt_token(
@@ -32,7 +32,7 @@ async def verify_dns_txt_token(
         },
         headers=CLAIM_DNS_DOH_ACCEPT_HEADER,
     )
-    data = response.json()
+    data = read_json_object(response)
     answers = data.get("Answer") or []
     return any(token in str(answer.get("data", "")) for answer in answers)
 

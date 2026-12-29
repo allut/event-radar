@@ -47,6 +47,7 @@ from app.constants.runtime_config import (
     RUNTIME_KEY_LLM_PROVIDER,
     RUNTIME_KEY_PROVIDER_CHAIN,
 )
+from app.ingestion.http_client import read_json
 from app.models.llm import LlmCall
 from app.runtime_config.llm import ProviderSettings
 from app.runtime_config.store import runtime_value
@@ -78,7 +79,7 @@ def _read_completion(resp: httpx.Response) -> _Completion:
     """The completion in a 200's body. Raises ``_BadShape`` when the body is no JSON
     or has another shape."""
     try:
-        body = resp.json()
+        body = read_json(resp)
         usage = body.get("usage") or {}
         choice = body["choices"][0]
         content = choice["message"].get("content")
@@ -283,7 +284,7 @@ def _groq_cut_off(resp: httpx.Response) -> bool:
     ``finish_reason``. The same code with some text in ``failed_generation`` means the
     model wrote something that is no JSON."""
     try:
-        error = resp.json()["error"]
+        error = read_json(resp)["error"]
         written = error["failed_generation"]
         return error["code"] == GROQ_ERROR_NO_JSON and (
             not written or written.startswith(GROQ_CUT_OFF_PREFIX)

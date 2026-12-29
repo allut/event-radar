@@ -92,7 +92,7 @@ from app.promotions.restriction import reassess_after_edit
 from app.promotions.windows import now_tallinn
 from app.ingestion.adapter import NormalizedEvent, insert_normalized_event
 from app.ingestion.content_filters import content_flags
-from app.ingestion.http_client import http_post, safe_render_url
+from app.ingestion.http_client import http_post, safe_render_url, read_json_object
 from app.ingestion.pricing import normalize_currency
 from app.llm.classifier import classify_event
 from app.models.ingestion import Source
@@ -839,7 +839,7 @@ async def upload_event_image(
             ) from None
 
     try:
-        secure_url = resp.json().get("secure_url")
+        secure_url = read_json_object(resp).get("secure_url")
     except ValueError:
         secure_url = None
     if not secure_url:

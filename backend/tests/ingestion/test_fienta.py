@@ -730,13 +730,21 @@ class TestFetchRaw:
         assert [e["id"] for e in result] == ["A"]
 
     @pytest.mark.asyncio
-    async def test_per_organizer_error_isolation(self):
-        """A 404 on one organizer must not abort fetching others."""
+    @pytest.mark.parametrize(
+        ("status", "body"),
+        [
+            (http.HTTPStatus.NOT_FOUND, ""),
+            (http.HTTPStatus.OK, "<html>Bad gateway</html>"),
+            (http.HTTPStatus.OK, "null"),
+        ],
+    )
+    async def test_per_organizer_error_isolation(self, status, body):
+        """A bad reply on one organizer must not abort fetching others."""
 
         async def handler(request):
             org = request.url.params.get("organizer")
             if org == "99":
-                return httpx.Response(http.HTTPStatus.NOT_FOUND)
+                return httpx.Response(status, text=body)
             return _mock_response([{"id": "ok"}])
 
         transport = httpx.MockTransport(handler)

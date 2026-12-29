@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.claims.lifecycle import (
     ClaimError,
+    _run_verification,
     auto_decline_other_pending_claims,
     bulk_dormant_pinned_event_ids,
     cancel_claim,
@@ -22,7 +23,7 @@ from app.claims.lifecycle import (
     resolve_claim_for_event,
 )
 from app.claims.target_resolution import ClaimTarget
-from app.claims.verification import VerificationResult
+from app.claims.verification import VerificationResult, series_claim_result
 from app._generated.shared_constants import (
     CLAIM_ERROR_CODE_JUSTIFICATION_REQUIRED,
     CLAIM_ADMIN_REVIEW_EXPIRY_DAYS,
@@ -52,6 +53,7 @@ from app.constants.claims import (
 from app.constants.events import ERROR_EVENT_NOT_FOUND
 from app.constants.ingestion import (
     KUMU_VERIFICATION_DOMAIN,
+    SOURCE_SLUG_FIENTA,
     SOURCE_SLUG_KUMU,
     SOURCE_SLUG_PILETILEVI,
 )
@@ -607,10 +609,6 @@ class TestRunVerificationSsrfGuard:
         """OWASP audit #2: a stored event.url the SSRF guard refuses (not an
         allowlisted https host) must route the claim to admin review — not
         raise out of verification, and not be fetched."""
-        from app.claims.lifecycle import _run_verification
-        from app.claims.verification import series_claim_result
-        from app._generated.shared_constants import CLAIM_KIND_PUBLISHER
-
         es = fake_event_source(publisher_id=33, source_slug=SOURCE_SLUG_PILETILEVI)
         event = make_event()
         event.url = "https://169.254.169.254/latest/meta-data"
@@ -627,6 +625,25 @@ class TestRunVerificationSsrfGuard:
 
         assert result == series_claim_result()
         client.get.assert_not_called()
+
+
+@pytest.mark.parametrize("source_slug", [SOURCE_SLUG_KUMU, SOURCE_SLUG_FIENTA])
+@pytest.mark.parametrize("body", ["<html>Bad gateway</html>", "[]"])
+async def test_an_unreadable_verification_reply_falls_back_to_admin_review(
+    make_event, source_slug, body
+):
+    es = fake_event_source(publisher_id=33, source_slug=source_slug)
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, text=body))
+    async with httpx.AsyncClient(transport=transport) as client:
+        result = await _run_verification(
+            client,
+            kind=CLAIM_KIND_PUBLISHER,
+            organizer_email="org@example.com",
+            es=es,
+            event=make_event(),
+            token="tok",
+        )
+    assert result == series_claim_result()
 
 
 class TestGetOwnClaim:

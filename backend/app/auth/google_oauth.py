@@ -36,7 +36,7 @@ from app.constants.auth import (
     OAUTH_PKCE_TOKEN_BYTES,
 )
 from app.constants.log_events import LOG_EVENT_GOOGLE_SIGNIN_DEGRADED
-from app.ingestion.http_client import http_post
+from app.ingestion.http_client import http_post, read_json
 
 log = logging.getLogger(__name__)
 
@@ -121,7 +121,7 @@ async def exchange_code_for_id_token(
             },
         )
     try:
-        body = response.json()
+        body = read_json(response)
         id_token = body["id_token"]
     except (ValueError, KeyError, TypeError) as exc:
         raise GoogleTokenExchangeError("malformed token endpoint response") from exc

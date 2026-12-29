@@ -25,7 +25,7 @@ from app.constants.ingestion import (
     NOMINATIM_USER_AGENT,
 )
 from app.ingestion.adapter import coords_in_tallinn
-from app.ingestion.http_client import http_get
+from app.ingestion.http_client import http_get, read_json
 from app.ingestion.patterns import alternation_pattern
 
 log = logging.getLogger(__name__)
@@ -122,7 +122,7 @@ async def lookup_address(
         headers={"User-Agent": NOMINATIM_USER_AGENT},
     )
     try:
-        results = response.json()
+        results = read_json(response)
         if not results:
             log.warning(
                 "geocode no match: query=%r original=%r",

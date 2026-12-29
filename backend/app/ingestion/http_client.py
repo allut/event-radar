@@ -1,9 +1,9 @@
 """Shared outbound-HTTP infrastructure for ingestion.
 
-Retrying GET/POST (tenacity exponential backoff, Retry-After aware), a
-min-interval rate limiter, and the SSRF guards every server-side fetch of an
-untrusted URL must pass (host allowlist, private-IP resolution check, and the
-per-redirect-hop host_guard_hook).
+Retrying GET/POST (tenacity exponential backoff, Retry-After aware), readers for
+a JSON body, a min-interval rate limiter, and the SSRF guards every server-side
+fetch of an untrusted URL must pass (host allowlist, private-IP resolution check,
+and the per-redirect-hop host_guard_hook).
 """
 
 import asyncio
@@ -65,6 +65,28 @@ class ResponseTooLargeError(httpx.HTTPError):
     """A response body passed HTTP_MAX_RESPONSE_BYTES. Permanent: not a
     RequestError or HTTPStatusError, so _is_retryable never retries it, and
     callers already catching httpx.HTTPError treat it like any failed fetch."""
+
+
+class UnreadableBodyError(httpx.HTTPError, ValueError):
+    """A response whose body is not the JSON its reader needs, such as a gateway's
+    HTML page sent with a 200. An HTTPError, so a caller that tolerates a failed fetch
+    tolerates this too, and a ValueError, as `Response.json()` itself raises."""
+
+
+def read_json(resp: httpx.Response) -> Any:
+    """`resp.json()`, raising UnreadableBodyError when the body is not JSON."""
+    try:
+        return resp.json()
+    except ValueError as exc:
+        raise UnreadableBodyError(f"response body is not JSON: {exc}") from exc
+
+
+def read_json_object(resp: httpx.Response) -> dict[str, Any]:
+    """`read_json()` for a body that must be a JSON object."""
+    body = read_json(resp)
+    if not isinstance(body, dict):
+        raise UnreadableBodyError(f"response body is a JSON {type(body).__name__}")
+    return body
 
 
 def _is_retryable(exc: BaseException) -> bool:
