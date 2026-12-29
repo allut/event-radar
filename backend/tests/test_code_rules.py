@@ -267,10 +267,12 @@ def test_new_tests_share_one_api_client() -> None:
 
 
 # A wall-clock time ("04:30"), a Tallinn UTC offset name ("EET", "EEST"), or a
-# count of time or runs ("2 days", "8 runs").
+# count of time or runs in digits or words ("2 days", "three hours", "8 runs").
 _SCHEDULE_VALUE_IN_COMMENT = re.compile(
     r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\bEES?T\b"
-    r"|\b\d+ (?:days?|hours?|minutes?|runs?|passes)\b"
+    r"|\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+    r" (?:days?|hours?|minutes?|runs?|passes)\b",
+    re.IGNORECASE,
 )
 
 

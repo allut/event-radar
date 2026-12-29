@@ -557,7 +557,11 @@ EVENT_END = at_tallinn(2090, 2, 28, 22)
 
 class Factory:
     """Flushed rows on the `db` session: organizers, venues, events, listings,
-    claims, Promotions."""
+    claims, Promotions.
+
+    Commit before testing a rollback or a failed write: a row that was only flushed
+    is detached by it, not expired as in production, so reading the row still works.
+    """
 
     def __init__(self, session: AsyncSession) -> None:
         self.db = session
