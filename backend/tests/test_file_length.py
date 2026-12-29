@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.source_files import files_under, read_files
+
 REPO = Path(__file__).parent.parent.parent
 MAX_LINES = 700
 
@@ -34,18 +36,18 @@ def _is_scanned(rel: Path) -> bool:
     return rel.suffix in (".ts", ".tsx")
 
 
-def count_lines(path: Path) -> int:
+def count_lines(source: bytes) -> int:
     """Physical lines, as `wc -l` counts them."""
-    return path.read_bytes().count(b"\n")
+    return source.count(b"\n")
 
 
 def scanned_files(root: Path) -> list[Path]:
-    found: list[Path] = []
-    for base in ("backend/app", "frontend/src"):
-        for path in sorted((root / base).rglob("*")):
-            if path.is_file() and _is_scanned(path.relative_to(root)):
-                found.append(path)
-    return found
+    return [
+        path
+        for base in ("backend/app", "frontend/src")
+        for path in files_under(root / base)
+        if _is_scanned(path.relative_to(root))
+    ]
 
 
 def length_violations(
@@ -59,9 +61,9 @@ def length_violations(
     for name, reason in allowed.items():
         if not reason.strip():
             problems.append(f"{name}: allowlist entry needs a reason")
-    for path in scanned_files(root):
+    for path, source in read_files(scanned_files(root)).items():
         rel = path.relative_to(root).as_posix()
-        lines = count_lines(path)
+        lines = count_lines(source)
         if lines > max_lines and rel not in allowed:
             problems.append(
                 f"{rel}: {lines} lines, over {max_lines}; split by area "
@@ -71,7 +73,7 @@ def length_violations(
         path = root / name
         if not path.is_file():
             problems.append(f"{name}: allowlisted but missing; remove the entry")
-        elif count_lines(path) <= max_lines:
+        elif count_lines(path.read_bytes()) <= max_lines:
             problems.append(
                 f"{name}: allowlisted but at or under {max_lines} lines; remove the entry"
             )

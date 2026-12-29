@@ -15,6 +15,7 @@ from pathlib import Path
 from app import models
 from app.constants.claims import CLAIM_TOKEN_BYTE_LENGTH, CLAIM_TOKEN_PREFIX
 from app.db import Base
+from tests.source_files import files_under, parse_files, read_files
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 TESTS_DIR = Path(__file__).resolve().parent
@@ -22,7 +23,11 @@ GITLEAKS_CONFIG = APP_DIR.parents[1] / ".gitleaks.toml"
 
 
 def _app_modules() -> list[Path]:
-    return sorted(p for p in APP_DIR.rglob("*.py") if "_generated" not in p.parts)
+    return [
+        path
+        for path in files_under(APP_DIR)
+        if path.suffix == ".py" and "_generated" not in path.parts
+    ]
 
 
 def _rel(path: Path) -> str:
@@ -38,9 +43,8 @@ def test_resend_client_built_in_one_place() -> None:
     allowed = {"app/email/resend.py", "app/constants/email.py"}
     hits = [
         _rel(path)
-        for path in _app_modules()
-        if "RESEND_TIMEOUT_SECONDS" in path.read_text(encoding="utf-8")
-        and _rel(path) not in allowed
+        for path, source in read_files(_app_modules()).items()
+        if b"RESEND_TIMEOUT_SECONDS" in source and _rel(path) not in allowed
     ]
     assert hits == []
 
@@ -64,9 +68,9 @@ def test_llm_calls_pass_a_prefetched_cache() -> None:
     single_call = {"app/llm/router.py", "app/llm/newsletter_extractor.py"}
     hits = [
         f"{_rel(path)}:{node.lineno}"
-        for path in _app_modules()
+        for path, tree in parse_files(_app_modules()).items()
         if _rel(path) not in single_call
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        for node in ast.walk(tree)
         if isinstance(node, ast.Call)
         and _call_name(node) in {"llm_json", "llm_json_or_none"}
         and all(kw.arg != "prefetched_cache" for kw in node.keywords)
@@ -106,8 +110,9 @@ def test_inserts_and_updates_name_real_columns() -> None:
     columns = _columns_by_model()
     checked = 0
     hits = []
-    for path in [*_app_modules(), *sorted((APP_DIR.parent / "scripts").glob("*.py"))]:
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    scripts = sorted((APP_DIR.parent / "scripts").glob("*.py"))
+    for path, tree in parse_files([*_app_modules(), *scripts]).items():
+        for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or _call_name(node) != "values":
                 continue
             model = _written_model(node)
@@ -170,8 +175,10 @@ def test_routers_query_outside_loops() -> None:
     """
     hits = [
         f"{_rel(path)}:{line}"
-        for path in sorted((APP_DIR / "routers").glob("*.py"))
-        for line in _awaits_db_in_loops(ast.parse(path.read_text(encoding="utf-8")))
+        for path, tree in parse_files(
+            sorted((APP_DIR / "routers").glob("*.py"))
+        ).items()
+        for line in _awaits_db_in_loops(tree)
     ]
     assert hits == []
 
@@ -189,8 +196,8 @@ def test_routers_name_their_limits_and_error_details() -> None:
     fields, and a literal `HTTPException` detail from the `ERROR_*` constants.
     """
     hits: list[str] = []
-    for path in sorted((APP_DIR / "routers").glob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    for path, tree in parse_files(sorted((APP_DIR / "routers").glob("*.py"))).items():
+        for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             name = _call_name(node)
@@ -253,13 +260,14 @@ def test_new_tests_share_one_api_client() -> None:
     Hand-built apps are near copies that drift. Allowlist a new file only when it
     tests what the helper leaves out, such as middleware.
     """
+    test_files = [path for path in files_under(TESTS_DIR) if path.suffix == ".py"]
     own = {
         path.relative_to(TESTS_DIR).as_posix()
-        for path in TESTS_DIR.rglob("*.py")
+        for path, tree in parse_files(test_files).items()
         if path != TESTS_DIR / "conftest.py"
         and any(
             isinstance(node, ast.Call) and _call_name(node) == "ASGITransport"
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            for node in ast.walk(tree)
         )
     }
     assert sorted(own - _OWN_API_CLIENT) == []

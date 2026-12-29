@@ -8,6 +8,8 @@ import ast
 from collections import Counter
 from pathlib import Path
 
+from tests.source_files import files_under, parse_files
+
 CONSTANTS_DIR = Path(__file__).resolve().parents[1] / "app" / "constants"
 
 
@@ -23,8 +25,8 @@ def _assigned_names(tree: ast.Module) -> list[str]:
 
 def test_no_constant_assigned_twice() -> None:
     names: list[str] = []
-    for path in sorted(CONSTANTS_DIR.glob("*.py")):
-        names.extend(_assigned_names(ast.parse(path.read_text(encoding="utf-8"))))
+    for tree in parse_files(sorted(CONSTANTS_DIR.glob("*.py"))).values():
+        names.extend(_assigned_names(tree))
     dupes = sorted(n for n, c in Counter(names).items() if c > 1)
     assert dupes == []
 
@@ -49,8 +51,8 @@ def test_constants_do_not_reexport_generated_values() -> None:
     """
     reexports = sorted(
         f"{path.name}:{alias.name}"
-        for path in CONSTANTS_DIR.glob("*.py")
-        for alias in _generated_imports(ast.parse(path.read_text(encoding="utf-8")))
+        for path, tree in parse_files(CONSTANTS_DIR.glob("*.py")).items()
+        for alias in _generated_imports(tree)
         if alias.asname == alias.name
     )
     assert reexports == []
@@ -59,17 +61,17 @@ def test_constants_do_not_reexport_generated_values() -> None:
 def test_generated_values_not_imported_through_constants() -> None:
     """A plain import in a constants file is still reachable as an implicit re-export."""
     generated_by_module: dict[str, set[str]] = {}
-    for path in CONSTANTS_DIR.glob("*.py"):
-        names = {
-            alias.asname or alias.name
-            for alias in _generated_imports(ast.parse(path.read_text(encoding="utf-8")))
-        }
+    for path, tree in parse_files(CONSTANTS_DIR.glob("*.py")).items():
+        names = {alias.asname or alias.name for alias in _generated_imports(tree)}
         generated_by_module[f"app.constants.{path.stem}"] = names
     hits: list[str] = []
-    for path in sorted(APP_DIR.rglob("*.py")):
-        if "_generated" in path.parts:
-            continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    modules = [
+        path
+        for path in files_under(APP_DIR)
+        if path.suffix == ".py" and "_generated" not in path.parts
+    ]
+    for path, tree in parse_files(modules).items():
+        for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module in generated_by_module:
                 hits.extend(
                     f"{path.relative_to(APP_DIR.parent)}:{node.lineno}:{alias.name}"
