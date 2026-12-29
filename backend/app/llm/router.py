@@ -4,7 +4,7 @@ Entry point: ``llm_json(task, prompt, db)``
 
 - Reads the chain and each provider's settings on every call.
 - Tries providers in chain order; skips any whose API key is empty.
-- Falls through on 429 (rate limit) and network/parse errors.
+- Falls through on 429 (rate limit), network/parse errors and unreadable bodies.
 - Caches successful responses by content_hash in ``llm_calls`` so identical
   prompts are never re-sent to the LLM.
 - Records every attempt (success and failure) for audit.
@@ -60,6 +60,38 @@ class LLMError(Exception):
 
 class _TruncatedResponse(Exception):
     """A completion stopped at ``max_tokens`` (``finish_reason == "length"``)."""
+
+
+class _BadShape(Exception):
+    """A 200 whose body holds no completion, such as a gateway's error page."""
+
+
+@dataclass(frozen=True)
+class _Completion:
+    content: str | None
+    finish_reason: str | None
+    prompt_tokens: int | None
+    completion_tokens: int | None
+
+
+def _read_completion(resp: httpx.Response) -> _Completion:
+    """The completion in a 200's body. Raises ``_BadShape`` when the body is no JSON
+    or has another shape."""
+    try:
+        body = resp.json()
+        usage = body.get("usage") or {}
+        choice = body["choices"][0]
+        content = choice["message"].get("content")
+        if not isinstance(content, str | None):
+            raise TypeError(f"content is a {type(content).__name__}")
+        return _Completion(
+            content=content,
+            finish_reason=choice.get("finish_reason"),
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+        )
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        raise _BadShape(f"{type(exc).__name__}: {exc}") from exc
 
 
 def _content_hash(text: str) -> str:
@@ -321,18 +353,15 @@ async def ask_provider(
             return _failed(LLM_FAILURE_RATE_LIMITED, "429 rate-limited")
 
         resp.raise_for_status()
-        data = resp.json()
-        usage = data.get("usage", {})
-        choice = data["choices"][0]
-        finish_reason = choice.get("finish_reason")
-        content = choice["message"].get("content")
-        record.prompt_tokens = usage.get("prompt_tokens")
-        record.completion_tokens = usage.get("completion_tokens")
-        truncated = finish_reason == LLM_FINISH_REASON_LENGTH
+        completion = _read_completion(resp)
+        content = completion.content
+        record.prompt_tokens = completion.prompt_tokens
+        record.completion_tokens = completion.completion_tokens
+        truncated = completion.finish_reason == LLM_FINISH_REASON_LENGTH
         if not content:
             if truncated:
                 raise _TruncatedResponse("no content before max_tokens")
-            raise KeyError("content")
+            raise _BadShape("no content")
         try:
             result = _parse_json_content(content)
         except json.JSONDecodeError as exc:
@@ -341,7 +370,7 @@ async def ask_provider(
                 "llm response parse failed: provider=%s finish_reason=%s "
                 "error=%s len=%d head=%r tail=%r",
                 provider,
-                finish_reason,
+                completion.finish_reason,
                 exc,
                 len(content),
                 head,
@@ -390,8 +419,13 @@ async def ask_provider(
     except httpx.HTTPError as exc:
         log.warning("llm network error: provider=%s error=%s", provider, exc)
         return _failed(LLM_FAILURE_NETWORK_ERROR, f"network error — {exc}")
-    except (KeyError, IndexError) as exc:
-        log.warning("llm response shape error: provider=%s error=%s", provider, exc)
+    except _BadShape as exc:
+        log.warning(
+            "llm response shape error: provider=%s task=%s error=%s",
+            provider,
+            task,
+            exc,
+        )
         return _failed(LLM_FAILURE_BAD_SHAPE, f"unexpected response shape — {exc}")
 
 

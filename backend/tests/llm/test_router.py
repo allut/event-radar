@@ -4,6 +4,7 @@ import http
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -386,9 +387,15 @@ GROQ_DEFAULT = {
 }
 
 
+def _http_200(body: str) -> httpx.Response:
+    """A real 200, so reading a body that is no JSON fails as it does live."""
+    return httpx.Response(200, text=body, request=httpx.Request("POST", "https://t"))
+
+
 class TestLlmJsonNonObjectAnswer:
     """Every task reads its answer as an object. A list that parses is a failure:
-    cached as an answer, it was replayed to the parser on every later run."""
+    cached as an answer, it was replayed to the parser on every later run. So is a 200
+    whose body holds no answer at all (#747)."""
 
     @pytest.fixture
     def client(self, monkeypatch) -> MagicMock:
@@ -431,6 +438,48 @@ class TestLlmJsonNonObjectAnswer:
         await db.flush()
         assert result == {"a": 1}
         assert label.startswith("cloudflare/")
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "<html>Bad gateway</html>",
+            "",
+            "[]",
+            "null",
+            '{"choices": null}',
+            '{"choices": [null]}',
+            '{"choices": [{"message": null}]}',
+            '{"choices": [{"message": {"content": [{"text": "{}"}]}}]}',
+        ],
+    )
+    async def test_a_200_without_a_completion_falls_through(
+        self, db, client, caplog, body
+    ):
+        client.post.side_effect = [_http_200(body), _make_openai_response({"a": 1})]
+        with caplog.at_level("WARNING", logger="app.llm.router"):
+            result, label = await llm_json("classify", "p", db, http_client=client)
+        await db.flush()
+        assert result == {"a": 1}
+        assert label.startswith("cloudflare/")
+        failed = await db.scalar(select(LlmCall).where(LlmCall.provider == "groq"))
+        assert failed.response_json is None
+        assert failed.failure_reason == "bad_shape"
+        [warning] = caplog.messages
+        assert "provider=groq" in warning
+        assert "task=classify" in warning
+
+    async def test_an_answer_without_token_counts_is_kept(self, db, client):
+        client.post.return_value = _http_200(
+            '{"choices": [{"message": {"content": "{\\"a\\": 1}"}}], "usage": null}'
+        )
+        result, label = await llm_json("classify", "p", db, http_client=client)
+        assert result == {"a": 1}
+        assert label.startswith("groq/")
+
+    async def test_no_completion_from_any_provider_is_an_llm_error(self, db, client):
+        client.post.side_effect = [_http_200("<html>"), _http_200("[]")]
+        with pytest.raises(LLMError, match="groq: .*; cloudflare: "):
+            await llm_json("classify", "p", db, http_client=client)
 
     @pytest.mark.parametrize("prefetch", [True, False])
     async def test_a_list_already_cached_is_asked_again(self, db, client, prefetch):

@@ -220,7 +220,8 @@ async def test_groq_refusing_a_cut_off_answer_is_truncated(
         (answered("no JSON here"), "groq: JSON parse error"),
         (answered([MUSIC]), "groq: answered with a JSON list"),
         # A 200 whose body is no JSON, such as a gateway's error page.
-        (Response(200, text="<html>"), "The run failed; see server logs."),
+        (Response(200, text="<html>"), "groq: unexpected response shape"),
+        (RuntimeError("a bug"), "The run failed; see server logs."),
         (answered({}), "The answer names no known category"),
         (answered({**MUSIC, "categories": ["fun"]}), "The answer names no known"),
     ],
