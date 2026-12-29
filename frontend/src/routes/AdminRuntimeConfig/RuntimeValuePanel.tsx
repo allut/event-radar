@@ -10,6 +10,7 @@ import {
   isLongText,
   isNumber,
   isPrivate,
+  isProvider,
   isRepaired,
   isSelectors,
   isSwitch,
@@ -20,6 +21,7 @@ import {
   weightsSum,
   type FieldTexts,
   type PromptDryRun,
+  type ProviderDryRun,
   type RuntimeValue,
 } from '../../lib/runtimeConfig';
 import type { SelectorDryRun } from '../../lib/selectorDryRun';
@@ -27,6 +29,7 @@ import ChainEditor from './ChainEditor';
 import LineDiff from './LineDiff';
 import RuntimeValueHistory from './RuntimeValueHistory';
 import PromptSamples from './PromptSamples';
+import ProviderSamples from './ProviderSamples';
 import SelectorCards from './SelectorCards';
 import StaleOverride from './StaleOverride';
 import TryDraft from './TryDraft';
@@ -188,6 +191,16 @@ export default function RuntimeValuePanel({ row, writes }: RuntimeValuePanelProp
         {isLongText(row) && (
           <TryDraft<PromptDryRun> valueKey={key} value={value} hint={COPY.tryPrompt} running={COPY.tryRunning}>
             {(result, outdated) => <PromptSamples samples={result.samples} outdated={outdated} />}
+          </TryDraft>
+        )}
+        {isProvider(row) && (
+          <TryDraft<ProviderDryRun>
+            valueKey={key}
+            value={value}
+            hint={COPY.tryProvider(label)}
+            running={COPY.tryProviderRunning(label)}
+          >
+            {(result, outdated) => <ProviderSamples result={result} outdated={outdated} />}
           </TryDraft>
         )}
         {isSelectors(row) && (

@@ -1,9 +1,9 @@
-import { Fragment } from 'react';
 import { DRY_RUN_VERDICT_PASS } from '../../_generated/sharedConstants';
 import { DRY_RUN_VERDICTS, LLM_ANSWER_FIELDS, RUNTIME_CONFIG_COPY as COPY } from '../../constants/runtimeConfig';
 import { describeAnswer, type PromptSample } from '../../lib/runtimeConfig';
 import DryRunComparison from './DryRunComparison';
 import DryRunRow from './DryRunRow';
+import DryRunTally from './DryRunTally';
 import styles from './DryRunRows.module.css';
 
 const answerLabel = (name: string) => LLM_ANSWER_FIELDS[name] ?? name;
@@ -19,14 +19,7 @@ export default function PromptSamples({ samples, outdated }: { samples: PromptSa
   const firstToRead = samples.findIndex(({ verdict }) => verdict !== DRY_RUN_VERDICT_PASS);
   return (
     <>
-      <p className={styles.tally} role="status">
-        {DRY_RUN_VERDICTS.map(({ verdict, tally }, index) => (
-          <Fragment key={verdict}>
-            {index > 0 && ' · '}
-            <b>{samples.filter((sample) => sample.verdict === verdict).length}</b> {tally}
-          </Fragment>
-        ))}
-      </p>
+      <DryRunTally verdicts={DRY_RUN_VERDICTS} samples={samples} />
       {outdated && <p className={styles.outdatedNote}>{COPY.tryOutdated}</p>}
       <ul className={`${styles.samples} ${outdated ? styles.outdated : ''}`}>
         {samples.map((sample, index) => (

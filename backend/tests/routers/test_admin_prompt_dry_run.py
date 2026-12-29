@@ -10,13 +10,11 @@ from typing import Any
 
 import httpx
 import pytest
-import pytest_asyncio
 from httpx import AsyncClient, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.auth.dependencies import get_current_admin
 from app.constants.core import TALLINN_TZ
 from app.dedup.llm_tiebreaker import run_dedup_pass_llm
 from app.ingestion.geocode.venue_extract import extract_address_from_venue_name
@@ -29,9 +27,7 @@ from app.models.ingestion import RawEvent, RawInboundEmail, Source
 from app.models.llm import LlmCall
 from app.models.runtime_config import RuntimeOverride
 from app.promotions.restriction import assess_events
-from app.routers import admin_runtime_config
 from app.runtime_config.registry import RUNTIME_VALUES
-from tests.conftest import router_client, session_factory
 
 DRAFTED = "Added in the draft."
 MUSIC = {"categories": ["music"], "quality": 0.5, "language": "et"}
@@ -76,20 +72,8 @@ def llm(patch_client, monkeypatch) -> Llm:
     return fake
 
 
-@pytest_asyncio.fixture
-async def client(db: AsyncSession, monkeypatch):
-    """The admin API, called as a signed-in admin."""
-    monkeypatch.setattr(admin_runtime_config, "AsyncSessionLocal", session_factory(db))
-    async with router_client(
-        db,
-        admin_runtime_config.router,
-        overrides={get_current_admin: lambda: None},
-    ) as http_client:
-        yield http_client
-
-
 @pytest.fixture
-def try_draft(client: AsyncClient):
+def try_draft(runtime_config_client: AsyncClient):
     """Factory: try a draft of a task's prompt, or of the value under `key`."""
 
     async def _try(
@@ -99,7 +83,7 @@ def try_draft(client: AsyncClient):
         key: str | None = None,
         ip: str = "203.0.113.1",
     ) -> Response:
-        return await client.post(
+        return await runtime_config_client.post(
             f"/admin/runtime-config/{key or f'prompts.{task}'}/dry-run",
             json={"value": draft_of(task) if value is None else value},
             headers={"X-Forwarded-For": ip},
@@ -109,12 +93,12 @@ def try_draft(client: AsyncClient):
 
 
 @pytest.fixture
-def save_prompt(client: AsyncClient):
+def save_prompt(runtime_config_client: AsyncClient):
     """Factory: save a prompt over whatever is stored."""
     updated_at: dict[str, str] = {}
 
     async def _save(task: str, value: str) -> None:
-        resp = await client.put(
+        resp = await runtime_config_client.put(
             f"/admin/runtime-config/prompts.{task}",
             json={"value": value, "expected_updated_at": updated_at.get(task)},
         )

@@ -133,6 +133,7 @@ export const DRY_RUN_VERDICT_PASS = 'pass';
 export const DRY_RUN_VERDICT_DIFFERS = 'differs';
 export const DRY_RUN_VERDICT_WARNING = 'warning';
 export const DRY_RUN_VERDICT_FAIL = 'fail';
+export const DRY_RUN_VERDICT_TRUNCATED = 'truncated';
 export const SELECTOR_FIELD_TITLE = 'title';
 export const SELECTOR_FIELD_DATE = 'date';
 export const SELECTOR_FIELD_VENUE = 'venue';

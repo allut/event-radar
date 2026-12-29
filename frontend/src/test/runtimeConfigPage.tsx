@@ -38,6 +38,24 @@ export const AT_REPO_DEFAULT = {
   warning: null as string | null,
 };
 
+export const GROQ_SETTINGS = { model: 'openai/gpt-oss-120b', max_tokens: 900, reasoning_effort: 'low' as string | null };
+
+/** An LLM provider's row. */
+export const GROQ = {
+  ...AT_REPO_DEFAULT,
+  area: 'llm',
+  key: 'llm.provider.groq',
+  label: 'Groq',
+  type: 'llm_provider',
+  fields: [
+    { name: 'model', label: 'Model', required: true, choices: [] as string[] },
+    { name: 'max_tokens', label: 'Max tokens', required: true, choices: [] },
+    { name: 'reasoning_effort', label: 'Reasoning effort', required: false, choices: ['low', 'medium', 'high'] },
+  ],
+  value: GROQ_SETTINGS as unknown,
+  default: GROQ_SETTINGS as unknown,
+};
+
 /** The row once an admin has saved `override`. */
 export const overridden = <Row extends object>(row: Row, override: unknown, rest: Partial<Row> = {}): Row =>
   ({ ...row, state: 'override', value: override, override, updated_at: FIRST, ...rest });

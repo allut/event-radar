@@ -21,6 +21,7 @@ import {
   RUNTIME_FIELDS,
   RUNTIME_WEIGHT_DECIMALS,
   type DryRunVerdict,
+  type ProviderVerdict,
   type RUNTIME_STATE_ORPHANED,
   type RuntimeState,
 } from '../constants/runtimeConfig';
@@ -71,6 +72,26 @@ export interface PromptSample {
 
 export interface PromptDryRun {
   samples: PromptSample[];
+}
+
+export interface ProviderSample {
+  id: number;
+  label: string;
+  verdict: ProviderVerdict;
+  /** Null when no answer came to count. */
+  completion_tokens: number | null;
+  max_tokens: number;
+  error: string | null;
+}
+
+interface Quota { left: number; limit: number }
+
+/** A fact is null when the provider didn't report it. */
+export interface ProviderDryRun {
+  samples: ProviderSample[];
+  context_window: number | null;
+  requests_today: Quota | null;
+  tokens_this_minute: Quota | null;
 }
 
 export interface OrphanedOverride {
@@ -133,6 +154,9 @@ const FORM_TYPES: readonly string[] = [RUNTIME_TYPE_SELECTORS, RUNTIME_TYPE_LLM_
 /** An object edited as a form with a field for each part, such as one source's
  * scrape selectors or one LLM provider's settings. */
 export const isForm = (row: RuntimeValue): boolean => FORM_TYPES.includes(row.type);
+
+/** One LLM provider's model and limits. */
+export const isProvider = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_LLM_PROVIDER;
 
 /** The score weights: edited as inputs under a bar, and saved only when they add up. */
 export const isWeights = (row: RuntimeValue): boolean => row.type === RUNTIME_TYPE_SCORE_WEIGHTS;

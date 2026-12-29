@@ -5,10 +5,15 @@ from contextlib import ExitStack, contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import pytest_asyncio
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.dependencies import get_current_admin
 from app.models.audit import AdminAction
 from app.rate_limit import limiter
+from app.routers import admin_runtime_config
+from tests.conftest import router_client, session_factory
 
 
 # Every admin console router except admin_auth (login/session, mounted by its own tests).
@@ -34,6 +39,19 @@ def admin_app() -> FastAPI:
     for module_name in ADMIN_ROUTER_MODULES:
         app.include_router(importlib.import_module(module_name).router)
     return app
+
+
+@pytest_asyncio.fixture
+async def runtime_config_client(db: AsyncSession, monkeypatch):
+    """The runtime config API, called as a signed-in admin. Shared by the dry-run test
+    modules."""
+    monkeypatch.setattr(admin_runtime_config, "AsyncSessionLocal", session_factory(db))
+    async with router_client(
+        db,
+        admin_runtime_config.router,
+        overrides={get_current_admin: lambda: None},
+    ) as http_client:
+        yield http_client
 
 
 def admin_action_calls(db) -> list[AdminAction]:

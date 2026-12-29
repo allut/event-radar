@@ -80,7 +80,7 @@ log = logging.getLogger(__name__)
 
 
 @dataclass
-class _Input:
+class PromptInput:
     """One input of a task. `fields` fill its template, and `read` is the task's own
     parser, which raises on an answer it rejects."""
 
@@ -98,14 +98,14 @@ class _Input:
 
 
 @dataclass
-class _Sample:
+class Sample:
     call_id: int
-    source: _Input
+    source: PromptInput
     stored: dict[str, Any]
 
 
 # Each stored answer with the inputs that may have made it, newest answer first.
-_Matches = Iterable[tuple[LlmCall, Iterable[_Input]]]
+_Matches = Iterable[tuple[LlmCall, Iterable[PromptInput]]]
 
 
 def _event_ids(calls: Sequence[LlmCall]) -> set[int]:
@@ -135,9 +135,9 @@ async def _event_inputs(
     events = await _events_by_id(db, _event_ids(calls))
 
     @cache
-    def _build(event_id: int) -> _Input:
+    def _build(event_id: int) -> PromptInput:
         event = events[event_id]
-        return _Input(
+        return PromptInput(
             label=event.title_orig,
             fields=fields(event),
             read=lambda raw: read(raw, event),
@@ -195,10 +195,10 @@ async def _dedup_inputs(db: AsyncSession, calls: Sequence[LlmCall]) -> _Matches:
     fragments: dict[int, tuple[str, str, str]] = {}
 
     @cache
-    def _build(a_id: int) -> list[_Input]:
+    def _build(a_id: int) -> list[PromptInput]:
         first = events[a_id]
         return [
-            _Input(
+            PromptInput(
                 label=f"{first.title_orig} / {second.title_orig}",
                 fields=dedup_prompt_fields(first, second, fragments),
                 read=lambda raw: {"same": verdict_confirms(raw)},
@@ -233,12 +233,12 @@ async def _venue_inputs(db: AsyncSession, calls: Sequence[LlmCall]) -> _Matches:
     )
     names = {*tried, *listed}
 
-    def _build(name: str) -> _Input:
+    def _build(name: str) -> PromptInput:
         def _read(raw: dict[str, Any]) -> dict[str, Any]:
             venue_name, venue_address = read_venue_answer(raw, name)
             return {"venue_name": venue_name, "venue_address": venue_address}
 
-        return _Input(label=name, fields=venue_prompt_fields(name), read=_read)
+        return PromptInput(label=name, fields=venue_prompt_fields(name), read=_read)
 
     inputs = [_build(name) for name in names if name and is_suspect_venue_name(name)]
     return ((call, inputs) for call in calls)
@@ -255,7 +255,7 @@ async def _newsletter_inputs(db: AsyncSession, calls: Sequence[LlmCall]) -> _Mat
         .limit(LLM_DRY_RUN_SCAN_INPUTS)
     )
     inputs = [
-        _Input(
+        PromptInput(
             label=subject,
             fields=newsletter_prompt_fields(subject, body or ""),
             read=_read,
@@ -298,9 +298,9 @@ async def _templates_in_force(
     return list(dict.fromkeys(templates))
 
 
-async def _load_samples(
+async def load_samples(
     db: AsyncSession, entry: RuntimeValue, task: str
-) -> list[_Sample]:
+) -> list[Sample]:
     """The inputs behind the task's newest answers, each with its newest one."""
     calls = (
         await db.scalars(
@@ -311,7 +311,7 @@ async def _load_samples(
         )
     ).all()
     templates = await _templates_in_force(db, entry, task)
-    samples: list[_Sample] = []
+    samples: list[Sample] = []
     for call, inputs in await _INPUTS[task](db, calls):
         # Let other requests in: a long scan parses many descriptions.
         await asyncio.sleep(0)
@@ -322,14 +322,14 @@ async def _load_samples(
             stored = source.read(call.response_json or {})
         except Exception:  # an answer the task itself couldn't use
             continue
-        samples.append(_Sample(call.id, source, stored))
+        samples.append(Sample(call.id, source, stored))
         if len(samples) == LLM_DRY_RUN_SAMPLES:
             break
     return samples
 
 
 def _judged(
-    sample: _Sample, draft: dict[str, Any] | None, error: str | None
+    sample: Sample, draft: dict[str, Any] | None, error: str | None
 ) -> dict[str, Any]:
     changed = (
         [name for name, value in draft.items() if value != sample.stored.get(name)]
@@ -355,7 +355,7 @@ async def dry_run_prompt(
     the task's parser makes of each answer with the stored one. Commits the calls'
     `llm_calls` rows, and nothing else."""
     task = next(t for t in _INPUTS if RUNTIME_KEY_PROMPT.format(task=t) == entry.key)
-    samples = await _load_samples(db, entry, task)
+    samples = await load_samples(db, entry, task)
     prompts = [draft.format(**sample.source.fields) for sample in samples]
     prefetched_cache = await prefetch_llm_cache(db, prompts)
     # Give the connection back: the providers may take a minute to answer.
@@ -363,7 +363,7 @@ async def dry_run_prompt(
     semaphore = asyncio.Semaphore(LLM_BATCH_FANOUT_CONCURRENCY)
 
     async def _try(
-        sample: _Sample, prompt: str, http_client: httpx.AsyncClient
+        sample: Sample, prompt: str, http_client: httpx.AsyncClient
     ) -> dict[str, Any]:
         async with semaphore:
             try:

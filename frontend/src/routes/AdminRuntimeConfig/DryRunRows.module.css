@@ -73,12 +73,14 @@
   color: var(--text-muted);
   border-color: var(--border);
 }
-.verdict .warning {
+.verdict .warning,
+.samples .truncated {
   color: var(--accent-ink);
   border-color: var(--accent);
   border-style: dashed;
 }
-.verdict .warning::before { border-style: dashed; }
+.verdict .warning::before,
+.samples .truncated::before { border-style: dashed; }
 .verdict .fail::before,
 .samples .fail::before {
   border-radius: 0;

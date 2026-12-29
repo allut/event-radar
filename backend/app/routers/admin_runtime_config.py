@@ -16,6 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app._generated.shared_constants import (
     RUNTIME_KIND_PRIVATE,
     RUNTIME_STATE_STALE,
+    RUNTIME_TYPE_LLM_PROVIDER,
+    RUNTIME_TYPE_LONG_TEXT,
+    RUNTIME_TYPE_SELECTORS,
 )
 from app.auth.admin_step_up import require_admin_step_up
 from app.auth.dependencies import get_current_admin
@@ -34,12 +37,11 @@ from app.constants.runtime_config import (
     ERROR_RUNTIME_VALUE_NO_OVERRIDE,
     ERROR_RUNTIME_VALUE_UNKNOWN,
     ERROR_RUNTIME_VALUE_WRITE_FAILED,
-    RUNTIME_AREA_PROMPTS,
-    RUNTIME_AREA_SELECTORS,
 )
 from app.db import AsyncSessionLocal
 from app.ingestion.selector_dry_run import PageUnavailable, dry_run_selectors
 from app.llm.prompt_dry_run import dry_run_prompt
+from app.llm.provider_dry_run import ProviderHasNoKey, dry_run_provider
 from app.models.audit import AdminAction
 from app.models.runtime_config import RuntimeOverride
 from app.rate_limit import admin_key, limiter
@@ -72,12 +74,13 @@ class _DryRunBody(BaseModel):
     value: Any
 
 
-# How to try a draft of an area's values, for an area that can.
+# How to try a draft of a value, by its type, for a type that can.
 _DRY_RUNS: dict[
     str, Callable[[AsyncSession, RuntimeValue, Any], Awaitable[dict[str, Any]]]
 ] = {
-    RUNTIME_AREA_PROMPTS: dry_run_prompt,
-    RUNTIME_AREA_SELECTORS: dry_run_selectors,
+    RUNTIME_TYPE_LONG_TEXT: dry_run_prompt,
+    RUNTIME_TYPE_SELECTORS: dry_run_selectors,
+    RUNTIME_TYPE_LLM_PROVIDER: dry_run_provider,
 }
 
 
@@ -228,9 +231,9 @@ async def admin_dry_run_runtime_value(
     key: str, body: _DryRunBody, request: Request
 ) -> dict[str, Any]:
     """Try a draft on real input before saving it. The result's shape depends on the
-    area. Changes no value, so it leaves no audit row or history."""
+    value's type. Changes no value, so it leaves no audit row or history."""
     entry = _entry_or_404(key)
-    dry_run = _DRY_RUNS.get(entry.area)
+    dry_run = _DRY_RUNS.get(entry.type)
     if dry_run is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -240,6 +243,10 @@ async def admin_dry_run_runtime_value(
     async with AsyncSessionLocal() as db:
         try:
             return await dry_run(db, entry, body.value)
+        except ProviderHasNoKey as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+            ) from None
         except PageUnavailable as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)

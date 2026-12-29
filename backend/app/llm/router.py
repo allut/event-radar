@@ -16,16 +16,20 @@ import http
 import json
 import logging
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import quote
 
 import httpx
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.constants.core import SQL_IN_CHUNK_SIZE
 from app.constants.http import AUTHORIZATION_HEADER, BEARER_PREFIX
 from app.constants.llm import (
+    GROQ_CUT_OFF_PREFIX,
+    GROQ_ERROR_NO_JSON,
     LLM_FAILURE_BAD_SHAPE,
     LLM_FAILURE_HTTP_ERROR,
     LLM_FAILURE_NETWORK_ERROR,
@@ -36,6 +40,7 @@ from app.constants.llm import (
     LLM_LOG_CONTENT_EXCERPT_CHARS,
     LLM_PROVIDERS,
     LLM_REQUEST_TIMEOUT_SECONDS,
+    LLM_TASK_PROVIDER_DRY_RUN,
 )
 from app.constants.log_events import LOG_EVENT_LLM_DEGRADED
 from app.constants.runtime_config import (
@@ -118,9 +123,13 @@ def content_hash(text: str) -> str:
 
 
 def cached_answer_filter() -> ColumnElement[bool]:
-    """The ``llm_calls`` rows whose answer may be reused: only an object. A list
-    cached before ``llm_json`` refused one would fail its task on every run."""
-    return func.jsonb_typeof(LlmCall.response_json) == "object"
+    """The ``llm_calls`` rows whose answer may be reused: only an object, and never a
+    provider dry run's. A list cached before ``llm_json`` refused one would fail its
+    task on every run."""
+    return and_(
+        func.jsonb_typeof(LlmCall.response_json) == "object",
+        LlmCall.task != LLM_TASK_PROVIDER_DRY_RUN,
+    )
 
 
 async def prefetch_llm_cache(
@@ -163,12 +172,15 @@ def _provider_base_url(provider: dict[str, str]) -> str:
     return str(provider["base_url"])
 
 
-def _provider_connection(name: str) -> tuple[str, str] | None:
-    """``(base_url, api_key)`` of one provider, or None when either is unset."""
+def _provider_connection(name: str) -> tuple[str, dict[str, str]] | None:
+    """``(base_url, auth headers)`` of one provider, or None when its base URL or key
+    is unset."""
     provider = LLM_PROVIDERS[name]
     api_key: str = getattr(settings, provider["key_attr"], "")
     base_url = _provider_base_url(provider)
-    return (base_url, api_key) if api_key and base_url else None
+    if not (api_key and base_url):
+        return None
+    return base_url, {AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"}
 
 
 def provider_settings(name: str) -> ProviderSettings:
@@ -188,7 +200,7 @@ def provider_request(
     connection = _provider_connection(name)
     if connection is None:
         return None
-    base_url, api_key = connection
+    base_url, headers = connection
     payload: dict[str, Any] = {
         "model": tuned.model,
         "messages": [{"role": "user", "content": prompt}],
@@ -197,8 +209,17 @@ def provider_request(
     }
     if tuned.reasoning_effort is not None:
         payload["reasoning_effort"] = tuned.reasoning_effort
-    headers = {AUTHORIZATION_HEADER: f"{BEARER_PREFIX}{api_key}"}
     return f"{base_url}/chat/completions", headers, payload
+
+
+def model_info_request(name: str, model: str) -> tuple[str, dict[str, str]] | None:
+    """``(url, headers)`` of what the provider ``name`` says about one model, or None
+    when its key or base URL is unset. Of the providers here, only Groq answers it."""
+    connection = _provider_connection(name)
+    if connection is None:
+        return None
+    base_url, headers = connection
+    return f"{base_url}/models/{quote(model)}", headers
 
 
 def llm_http_client() -> httpx.AsyncClient:
@@ -222,6 +243,156 @@ def llm_available() -> bool:
     key is set — local dev, or lapsed keys in production.
     """
     return chain_available(runtime_value(RUNTIME_KEY_PROVIDER_CHAIN))
+
+
+def _groq_cut_off(resp: httpx.Response) -> bool:
+    """Whether an error response is Groq's for an answer cut off at max_tokens. In JSON
+    mode Groq checks the answer itself, so it sends a 400 and not a
+    ``finish_reason``. The same code with some text in ``failed_generation`` means the
+    model wrote something that is no JSON."""
+    try:
+        error = resp.json()["error"]
+        written = error["failed_generation"]
+        return error["code"] == GROQ_ERROR_NO_JSON and (
+            not written or written.startswith(GROQ_CUT_OFF_PREFIX)
+        )
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+
+
+@dataclass(frozen=True)
+class ProviderReply:
+    """What one provider made of one prompt. `record` is its `llm_calls` row, which the
+    caller adds. `answer` is None on a failure, and `error` then says why."""
+
+    record: LlmCall
+    answer: dict[str, Any] | None = None
+    error: str | None = None
+    # Empty when no HTTP response came.
+    headers: httpx.Headers = field(default_factory=httpx.Headers)
+
+
+async def ask_provider(
+    provider: str,
+    tuned: ProviderSettings,
+    prompt: str,
+    *,
+    task: str,
+    event_id: int | None = None,
+    http_client: httpx.AsyncClient | None = None,
+) -> ProviderReply | None:
+    """Send ``prompt`` to one provider, once, with the settings ``tuned``. None when
+    its key or base URL is unset."""
+    request = provider_request(provider, tuned, prompt)
+    if request is None:
+        return None
+    url, headers, payload = request
+
+    record = LlmCall(
+        task=task,
+        event_id=event_id,
+        content_hash=_content_hash(prompt),
+        provider=provider,
+        model=tuned.model,
+    )
+    resp: httpx.Response | None = None
+
+    def _failed(reason: str, msg: str) -> ProviderReply:
+        record.failure_reason = reason
+        return ProviderReply(
+            record,
+            error=f"{provider}: {msg}",
+            headers=resp.headers if resp is not None else httpx.Headers(),
+        )
+
+    try:
+        # Not routed through the shared retrying http_post: the caller decides what
+        # a failure means. For llm_json the fallback chain (each provider tried in
+        # order) IS the retry strategy, and tenacity backoff on each provider would
+        # delay the fallback instead of failing fast into it.
+        if http_client is not None:
+            resp = await http_client.post(url, headers=headers, json=payload)
+        else:
+            async with httpx.AsyncClient(timeout=LLM_REQUEST_TIMEOUT_SECONDS) as client:
+                resp = await client.post(url, headers=headers, json=payload)
+
+        if resp.status_code == http.HTTPStatus.TOO_MANY_REQUESTS:
+            log.warning("llm rate-limited: provider=%s task=%s", provider, task)
+            return _failed(LLM_FAILURE_RATE_LIMITED, "429 rate-limited")
+
+        resp.raise_for_status()
+        data = resp.json()
+        usage = data.get("usage", {})
+        choice = data["choices"][0]
+        finish_reason = choice.get("finish_reason")
+        content = choice["message"].get("content")
+        record.prompt_tokens = usage.get("prompt_tokens")
+        record.completion_tokens = usage.get("completion_tokens")
+        truncated = finish_reason == LLM_FINISH_REASON_LENGTH
+        if not content:
+            if truncated:
+                raise _TruncatedResponse("no content before max_tokens")
+            raise KeyError("content")
+        try:
+            result = _parse_json_content(content)
+        except json.JSONDecodeError as exc:
+            head, tail = _content_excerpt(content)
+            log.warning(
+                "llm response parse failed: provider=%s finish_reason=%s "
+                "error=%s len=%d head=%r tail=%r",
+                provider,
+                finish_reason,
+                exc,
+                len(content),
+                head,
+                tail,
+            )
+            if truncated:
+                raise _TruncatedResponse(str(exc)) from exc
+            return _failed(LLM_FAILURE_PARSE_ERROR, f"JSON parse error — {exc}")
+
+        if not isinstance(result, dict):
+            log.warning(
+                "llm response is not a JSON object: provider=%s task=%s type=%s",
+                provider,
+                task,
+                type(result).__name__,
+            )
+            return _failed(
+                LLM_FAILURE_BAD_SHAPE, f"answered with a JSON {type(result).__name__}"
+            )
+
+        record.response_json = result
+        log.debug(
+            "llm success: provider=%s task=%s tokens=%s+%s",
+            provider,
+            task,
+            record.prompt_tokens,
+            record.completion_tokens,
+        )
+        return ProviderReply(record, answer=result, headers=resp.headers)
+
+    except _TruncatedResponse as exc:
+        log.warning(
+            "llm response truncated: provider=%s task=%s completion_tokens=%s",
+            provider,
+            task,
+            record.completion_tokens,
+        )
+        return _failed(LLM_FAILURE_TRUNCATED, f"truncated — {exc}")
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if _groq_cut_off(exc.response):
+            log.warning("llm response truncated: provider=%s task=%s", provider, task)
+            return _failed(LLM_FAILURE_TRUNCATED, "truncated — no complete JSON")
+        log.warning("llm HTTP error: provider=%s status=%s", provider, status)
+        return _failed(LLM_FAILURE_HTTP_ERROR, f"HTTP {status}")
+    except httpx.HTTPError as exc:
+        log.warning("llm network error: provider=%s error=%s", provider, exc)
+        return _failed(LLM_FAILURE_NETWORK_ERROR, f"network error — {exc}")
+    except (KeyError, IndexError) as exc:
+        log.warning("llm response shape error: provider=%s error=%s", provider, exc)
+        return _failed(LLM_FAILURE_BAD_SHAPE, f"unexpected response shape — {exc}")
 
 
 async def llm_json(
@@ -290,146 +461,22 @@ async def llm_json(
 
     errors: list[str] = []
 
-    def _record_attempt_failure(record: LlmCall, reason: str, msg: str) -> None:
-        record.failure_reason = reason
-        db.add(record)
-        errors.append(msg)
-
     for provider in runtime_value(RUNTIME_KEY_PROVIDER_CHAIN):
         tuned = provider_settings(provider)
-        request = provider_request(provider, tuned, prompt)
-        if request is None:
-            continue
-        url, headers, payload = request
-
-        record = LlmCall(
+        reply = await ask_provider(
+            provider,
+            tuned,
+            prompt,
             task=task,
             event_id=event_id,
-            content_hash=content_hash,
-            provider=provider,
-            model=tuned.model,
+            http_client=http_client,
         )
-
-        try:
-            # Not routed through the shared retrying http_post: the provider
-            # fallback chain (each provider tried in order) IS the retry
-            # strategy for this call — tenacity backoff on each provider would
-            # fight the chain by delaying the fallback to the next one instead
-            # of failing fast into it.
-            if http_client is not None:
-                resp = await http_client.post(url, headers=headers, json=payload)
-            else:
-                async with httpx.AsyncClient(
-                    timeout=LLM_REQUEST_TIMEOUT_SECONDS
-                ) as client:
-                    resp = await client.post(url, headers=headers, json=payload)
-
-            if resp.status_code == http.HTTPStatus.TOO_MANY_REQUESTS:
-                log.warning("llm rate-limited: provider=%s task=%s", provider, task)
-                _record_attempt_failure(
-                    record,
-                    LLM_FAILURE_RATE_LIMITED,
-                    f"{provider}: 429 rate-limited",
-                )
-                continue
-
-            resp.raise_for_status()
-            data = resp.json()
-            usage = data.get("usage", {})
-            choice = data["choices"][0]
-            finish_reason = choice.get("finish_reason")
-            content = choice["message"].get("content")
-            record.prompt_tokens = usage.get("prompt_tokens")
-            record.completion_tokens = usage.get("completion_tokens")
-            truncated = finish_reason == LLM_FINISH_REASON_LENGTH
-            if not content:
-                if truncated:
-                    raise _TruncatedResponse("no content before max_tokens")
-                raise KeyError("content")
-            try:
-                result = _parse_json_content(content)
-            except json.JSONDecodeError as exc:
-                head, tail = _content_excerpt(content)
-                log.warning(
-                    "llm response parse failed: provider=%s finish_reason=%s "
-                    "error=%s len=%d head=%r tail=%r",
-                    provider,
-                    finish_reason,
-                    exc,
-                    len(content),
-                    head,
-                    tail,
-                )
-                if truncated:
-                    raise _TruncatedResponse(str(exc)) from exc
-                _record_attempt_failure(
-                    record,
-                    LLM_FAILURE_PARSE_ERROR,
-                    f"{provider}: JSON parse error — {exc}",
-                )
-                continue
-
-            if not isinstance(result, dict):
-                log.warning(
-                    "llm response is not a JSON object: provider=%s task=%s type=%s",
-                    provider,
-                    task,
-                    type(result).__name__,
-                )
-                _record_attempt_failure(
-                    record,
-                    LLM_FAILURE_BAD_SHAPE,
-                    f"{provider}: answered with a JSON {type(result).__name__}",
-                )
-                continue
-
-            record.response_json = result
-            db.add(record)
-            model_label = f"{provider}/{tuned.model}"
-            log.debug(
-                "llm success: provider=%s task=%s tokens=%s+%s",
-                provider,
-                task,
-                record.prompt_tokens,
-                record.completion_tokens,
-            )
-            return result, model_label
-
-        except _TruncatedResponse as exc:
-            log.warning(
-                "llm response truncated: provider=%s task=%s completion_tokens=%s",
-                provider,
-                task,
-                record.completion_tokens,
-            )
-            _record_attempt_failure(
-                record, LLM_FAILURE_TRUNCATED, f"{provider}: truncated — {exc}"
-            )
-        except httpx.HTTPStatusError as exc:
-            log.warning(
-                "llm HTTP error: provider=%s status=%s",
-                provider,
-                exc.response.status_code,
-            )
-            _record_attempt_failure(
-                record,
-                LLM_FAILURE_HTTP_ERROR,
-                f"{provider}: HTTP {exc.response.status_code}",
-            )
-        except httpx.HTTPError as exc:
-            log.warning("llm network error: provider=%s error=%s", provider, exc)
-            _record_attempt_failure(
-                record,
-                LLM_FAILURE_NETWORK_ERROR,
-                f"{provider}: network error — {exc}",
-            )
-        except (KeyError, IndexError) as exc:
-            log.warning("llm response shape error: provider=%s error=%s", provider, exc)
-            _record_attempt_failure(
-                record,
-                LLM_FAILURE_BAD_SHAPE,
-                f"{provider}: unexpected response shape — {exc}",
-            )
+        if reply is None:
+            continue
+        db.add(reply.record)
+        if reply.answer is not None:
+            return reply.answer, f"{provider}/{tuned.model}"
+        errors.append(reply.error or "")
 
     raise LLMError(
         f"All LLM providers failed for task={task!r}: {'; '.join(errors) or 'no providers configured'}"

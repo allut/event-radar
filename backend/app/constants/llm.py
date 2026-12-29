@@ -15,6 +15,10 @@ LLM_CLASSIFY_BATCH_SIZE = 30  # max events processed per classify_pending run
 LLM_REQUEST_TIMEOUT_SECONDS: float = 30.0
 # OpenAI-compatible ``finish_reason`` for a completion cut off at max_tokens.
 LLM_FINISH_REASON_LENGTH = "length"
+# Groq's error code in JSON mode, and how its `failed_generation` starts when max_tokens
+# cut the answer off. It is empty when the reasoning alone used them all.
+GROQ_ERROR_NO_JSON = "json_validate_failed"
+GROQ_CUT_OFF_PREFIX = "max completion tokens reached"
 # llm_calls.failure_reason values.
 LLM_FAILURE_RATE_LIMITED = "rate_limited"
 LLM_FAILURE_TRUNCATED = "truncated"
@@ -81,6 +85,9 @@ LLM_CLASSIFY_HAS_FREE_TIER_DEFAULT = False
 LLM_CLASSIFY_PRICE_MATCH_TOLERANCE = 0.01
 # llm_calls.task label for the classification LLM call.
 LLM_TASK_CLASSIFY = "classify"
+# llm_calls.task label for a provider dry run's classify calls (app/llm/provider_dry_run.py).
+# Its answers come from draft settings, so no cache lookup returns them.
+LLM_TASK_PROVIDER_DRY_RUN = "provider_dry_run"
 
 # Venue address extraction — LLM pass that mines street addresses out of venue_name
 # into venue_address so the event becomes geocodable.
@@ -157,4 +164,18 @@ LLM_DRY_RUN_RAW_EVENT_DAYS = 1
 # The prompts an admin saved before, newest first, that may have produced an answer.
 LLM_DRY_RUN_PAST_PROMPTS = 10
 LLM_DRY_RUN_ERROR_REJECTED = "The answer can’t be read: {reason}"
+LLM_DRY_RUN_ERROR_NO_CATEGORY = "The answer names no known category"
 LLM_DRY_RUN_ERROR_UNEXPECTED = "The run failed; see server logs."
+
+# How long the samples of a provider dry run (app/llm/provider_dry_run.py) may take in
+# all, waits for a rate limit included. The admin's request stays open meanwhile.
+LLM_DRY_RUN_MAX_SECONDS = 90.0
+# For the question about the model that follows them.
+LLM_DRY_RUN_FACTS_TIMEOUT_SECONDS = 5.0
+LLM_DRY_RUN_ERROR_OUT_OF_TIME = "The run ran out of time before this answer came"
+# Groq sends these with every answer. It counts requests by day and tokens by minute.
+GROQ_UNIT_REQUESTS = "requests"
+GROQ_UNIT_TOKENS = "tokens"
+GROQ_LIMIT_UNITS = (GROQ_UNIT_REQUESTS, GROQ_UNIT_TOKENS)
+GROQ_LIMIT_HEADER = "x-ratelimit-limit-{unit}"
+GROQ_REMAINING_HEADER = "x-ratelimit-remaining-{unit}"

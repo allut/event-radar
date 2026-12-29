@@ -12,14 +12,11 @@ import pytest_asyncio
 from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import get_current_admin
 from app.constants.core import TALLINN_TZ
 from app.ingestion import http_client as ingestion_http
 from app.ingestion import selector_dry_run
-from app.routers import admin_runtime_config
 from app.runtime_config.registry import RUNTIME_VALUES
 from app.runtime_config.store import runtime_value
-from tests.conftest import router_client, session_factory
 
 KUMU_LISTING = "https://kumu.ekm.ee/en/calendar/"
 KUMU_EVENT = "https://kumu.ekm.ee/en/syndmus/"
@@ -73,25 +70,13 @@ def site(monkeypatch) -> Site:
     return fake
 
 
-@pytest_asyncio.fixture
-async def client(db: AsyncSession, monkeypatch):
-    """The admin API, called as a signed-in admin."""
-    monkeypatch.setattr(admin_runtime_config, "AsyncSessionLocal", session_factory(db))
-    async with router_client(
-        db,
-        admin_runtime_config.router,
-        overrides={get_current_admin: lambda: None},
-    ) as http_client:
-        yield http_client
-
-
 @pytest.fixture
-def try_draft(client: AsyncClient):
+def try_draft(runtime_config_client: AsyncClient):
     """Factory: try a source's repo-default selectors with some of them changed."""
 
     async def _try(slug: str, **changes: str) -> Response:
         key = f"selectors.{slug}"
-        return await client.post(
+        return await runtime_config_client.post(
             f"/admin/runtime-config/{key}/dry-run",
             json={"value": {**RUNTIME_VALUES[key].default, **changes}},
         )

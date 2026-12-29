@@ -1,0 +1,63 @@
+/* A provider dry run's result (#705): a line for each stored input, with a gauge that
+   ends at max tokens, so the room left compares down the list. */
+
+.row {
+  display: grid;
+  grid-template-columns: var(--admin-verdict-width-wide) minmax(0, 1fr) var(--admin-token-gauge-width);
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+}
+
+.tokens {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-muted);
+}
+.tokens b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.gauge {
+  display: block;
+  height: var(--admin-token-gauge-height);
+  margin-top: var(--space-1);
+  background: var(--border-subtle);
+}
+.gauge span {
+  display: block;
+  height: 100%;
+  background: var(--success);
+}
+
+.cutOff .tokens b { color: var(--accent-ink); }
+.cutOff .gauge span { background: var(--accent); }
+
+.facts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: var(--admin-token-gauge-width) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-soft);
+}
+
+@media (max-width: 640px) {
+  .row { grid-template-columns: var(--admin-verdict-width-wide) minmax(0, 1fr); }
+  .usage { grid-column: 2; }
+  .tokens { text-align: left; }
+}

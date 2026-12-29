@@ -5,6 +5,8 @@ import {
   ApiError,
   AT_REPO_DEFAULT,
   FIRST,
+  GROQ as GROQ_ROW,
+  GROQ_SETTINGS as SETTINGS,
   type HistoryEntry,
   mockPut,
   openRuntimeConfig,
@@ -33,22 +35,8 @@ const CHAIN = {
   default: ORDER as unknown,
 };
 type Row = typeof CHAIN;
+const GROQ: Row = GROQ_ROW;
 
-const SETTINGS = { model: 'openai/gpt-oss-120b', max_tokens: 900, reasoning_effort: 'low' as string | null };
-const GROQ: Row = {
-  ...AT_REPO_DEFAULT,
-  area: 'llm',
-  key: 'llm.provider.groq',
-  label: 'Groq',
-  type: 'llm_provider',
-  fields: [
-    { name: 'model', label: 'Model', required: true, choices: [] },
-    { name: 'max_tokens', label: 'Max tokens', required: true, choices: [] },
-    { name: 'reasoning_effort', label: 'Reasoning effort', required: false, choices: ['low', 'medium', 'high'] },
-  ],
-  value: SETTINGS,
-  default: SETTINGS,
-};
 
 /** What the mocked server holds; a test changes it before a refetch. */
 let chain: Row;

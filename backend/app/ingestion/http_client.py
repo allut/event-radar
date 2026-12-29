@@ -74,18 +74,9 @@ def _is_retryable(exc: BaseException) -> bool:
     return isinstance(exc, httpx.RequestError)
 
 
-def retry_after_seconds(exc: BaseException) -> float | None:
-    """Parse a 429 response's Retry-After header (seconds or HTTP-date form).
-
-    Returns None if exc isn't a 429 HTTPStatusError or the header is missing/
-    unparseable. Capped at HTTP_RETRY_AFTER_MAX_SECONDS so a misbehaving or
-    malicious upstream can't stall the retry loop indefinitely.
-    """
-    if not isinstance(exc, httpx.HTTPStatusError):
-        return None
-    if exc.response.status_code != http.HTTPStatus.TOO_MANY_REQUESTS:
-        return None
-    header = exc.response.headers.get(HEADER_RETRY_AFTER)
+def parse_retry_after(header: str | None) -> float | None:
+    """The seconds a Retry-After header asks for, in its seconds or HTTP-date form.
+    None when it is missing or unparseable. Not capped: the caller sets a limit."""
     if not header:
         return None
     try:
@@ -101,7 +92,22 @@ def retry_after_seconds(exc: BaseException) -> float | None:
             # treat that as UTC rather than letting .timestamp() assume local.
             dt = dt.replace(tzinfo=UTC)
         seconds = dt.timestamp() - time.time()
-    return max(0.0, min(seconds, HTTP_RETRY_AFTER_MAX_SECONDS))
+    return max(0.0, seconds)
+
+
+def retry_after_seconds(exc: BaseException) -> float | None:
+    """Parse a 429 response's Retry-After header (seconds or HTTP-date form).
+
+    Returns None if exc isn't a 429 HTTPStatusError or the header is missing/
+    unparseable. Capped at HTTP_RETRY_AFTER_MAX_SECONDS so a misbehaving or
+    malicious upstream can't stall the retry loop indefinitely.
+    """
+    if not isinstance(exc, httpx.HTTPStatusError):
+        return None
+    if exc.response.status_code != http.HTTPStatus.TOO_MANY_REQUESTS:
+        return None
+    seconds = parse_retry_after(exc.response.headers.get(HEADER_RETRY_AFTER))
+    return None if seconds is None else min(seconds, HTTP_RETRY_AFTER_MAX_SECONDS)
 
 
 def _retry_wait(retry_state: RetryCallState) -> float:

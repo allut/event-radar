@@ -47,6 +47,9 @@ WARNING_PROVIDER_CHAIN_NO_KEY = (
 )
 ERROR_RUNTIME_VALUE_WRITE_FAILED = "The change wasn’t saved; see server logs."
 ERROR_RUNTIME_VALUE_NO_DRY_RUN = "{label} can’t be tried before saving."
+ERROR_PROVIDER_DRY_RUN_NO_KEY = (
+    "{label} has no API key in this environment, so it can’t be tried."
+)
 # A selector dry run: the listing page didn't load, so there is nothing to parse.
 ERROR_SELECTOR_DRY_RUN_LISTING = "{label}’s listing page didn’t load ({reason})."
 # An event page didn't load: the first card's, or the only one there is for Fienta.

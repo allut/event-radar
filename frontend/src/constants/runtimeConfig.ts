@@ -7,6 +7,7 @@ import {
   DRY_RUN_VERDICT_DIFFERS,
   DRY_RUN_VERDICT_FAIL,
   DRY_RUN_VERDICT_PASS,
+  DRY_RUN_VERDICT_TRUNCATED,
   DRY_RUN_VERDICT_WARNING,
   LLM_DRY_RUN_SAMPLES,
   OPERATOR_VAT_NUMBER_PATTERN,
@@ -172,9 +173,20 @@ export type DryRunVerdict =
   | typeof DRY_RUN_VERDICT_PASS
   | typeof DRY_RUN_VERDICT_DIFFERS
   | typeof DRY_RUN_VERDICT_FAIL;
-export const DRY_RUN_VERDICTS: readonly { verdict: DryRunVerdict; stamp: string; tally: string }[] = [
+export interface VerdictTexts<Verdict extends string> { verdict: Verdict; stamp: string; tally: string }
+export const DRY_RUN_VERDICTS: readonly VerdictTexts<DryRunVerdict>[] = [
   { verdict: DRY_RUN_VERDICT_PASS, stamp: 'Pass', tally: 'pass' },
   { verdict: DRY_RUN_VERDICT_DIFFERS, stamp: 'Differs', tally: 'differ' },
+  { verdict: DRY_RUN_VERDICT_FAIL, stamp: 'Fails', tally: 'fail' },
+];
+// The same for a provider dry run, which has no stored answer to differ from.
+export type ProviderVerdict =
+  | typeof DRY_RUN_VERDICT_PASS
+  | typeof DRY_RUN_VERDICT_TRUNCATED
+  | typeof DRY_RUN_VERDICT_FAIL;
+export const PROVIDER_VERDICTS: readonly VerdictTexts<ProviderVerdict>[] = [
+  { verdict: DRY_RUN_VERDICT_PASS, stamp: 'Pass', tally: 'pass' },
+  { verdict: DRY_RUN_VERDICT_TRUNCATED, stamp: 'Truncated', tally: 'truncated' },
   { verdict: DRY_RUN_VERDICT_FAIL, stamp: 'Fails', tally: 'fail' },
 ];
 
@@ -335,6 +347,16 @@ export const RUNTIME_CONFIG_COPY = {
   tryingDraft: 'Trying…',
   tryPrompt: `Run your draft on this prompt’s ${LLM_DRY_RUN_SAMPLES} newest inputs and compare it with the stored answers. Nothing is saved.`,
   tryRunning: 'Asking the LLM providers. This can take a minute.',
+  tryProvider: (provider: string) => `Classify the ${LLM_DRY_RUN_SAMPLES} newest inputs with ${provider} alone, using this draft. It costs ${LLM_DRY_RUN_SAMPLES} requests and saves nothing.`,
+  tryProviderRunning: (provider: string) => `Asking ${provider}. This can take a minute.`,
+  tryProviderNoSamples: 'Nothing to try it on yet. No event has a stored classify answer whose input is unchanged.',
+  tryCutOff: 'Cut off before the answer was complete',
+  tryOfTokens: (max: string) => ` of ${max} tokens`,
+  tryContextWindow: 'Context window',
+  tryTokens: (n: string) => `${n} tokens`,
+  tryRequestsToday: 'Requests left today',
+  tryTokensThisMinute: 'Tokens left this minute',
+  tryLeft: (left: string, limit: string) => `${left} of ${limit}`,
   tryLimited: `Too many tries: ${DRY_RUN_MAX_PER_MINUTE} a minute and ${DRY_RUN_MAX_PER_HOUR} an hour. You can still save.`,
   tryFailed: 'The run didn’t finish. Try again, or save without it.',
   tryOutdated: 'You’ve edited the draft since this run.',

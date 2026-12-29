@@ -143,6 +143,7 @@
     "DRY_RUN_VERDICT_DIFFERS": "differs",
     "DRY_RUN_VERDICT_WARNING": "warning",
     "DRY_RUN_VERDICT_FAIL": "fail",
+    "DRY_RUN_VERDICT_TRUNCATED": "truncated",
     "SELECTOR_FIELD_TITLE": "title",
     "SELECTOR_FIELD_DATE": "date",
     "SELECTOR_FIELD_VENUE": "venue",
