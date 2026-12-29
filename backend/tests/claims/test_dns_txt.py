@@ -10,6 +10,8 @@ from app.constants.claims import (
     CLAIM_DNS_TXT_RECORD_LABEL,
     CLAIM_DNS_VERIFICATION_MECHANISMS,
 )
+from app.ingestion.http_client import UnreadableBodyError
+from tests.http_responses import json_response
 
 
 class TestVerifyDnsTxtToken:
@@ -48,9 +50,10 @@ class TestVerifyDnsTxtToken:
         assert result is False
 
     @pytest.mark.asyncio
-    async def test_no_answer_section_returns_false(self):
+    @pytest.mark.parametrize("body", [{"Status": 3}, {"Status": 3, "Answer": None}])
+    async def test_no_answer_section_returns_false(self, body):
         async def handler(request):
-            return httpx.Response(200, json={"Status": 3})  # NXDOMAIN, no Answer key
+            return httpx.Response(200, json=body)  # NXDOMAIN
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             result = await verify_dns_txt_token(
@@ -58,6 +61,14 @@ class TestVerifyDnsTxtToken:
             )
 
         assert result is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("answer", ["x", ["x"], {}, ""])
+    async def test_a_malformed_answer_is_unreadable(self, answer):
+        transport = httpx.MockTransport(lambda r: json_response({"Answer": answer}))
+        async with httpx.AsyncClient(transport=transport) as client:
+            with pytest.raises(UnreadableBodyError):
+                await verify_dns_txt_token(client, "concert.ee", "tok")
 
 
 class TestClaimDnsRecordName:

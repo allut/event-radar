@@ -26,7 +26,12 @@ from app.constants.ingestion import (
     SOURCE_SLUG_FIENTA,
     STALE_ORGANIZER_RETIRE_DAYS,
 )
-from app.ingestion.http_client import AsyncRateLimiter, http_get, read_json_object
+from app.ingestion.http_client import (
+    AsyncRateLimiter,
+    http_get,
+    read_json_object,
+    require_object_list,
+)
 from app.models.ingestion import Source
 from app.models.claims import Publisher
 
@@ -55,7 +60,7 @@ async def _check_existing_organizers(
                 settings.FIENTA_BASE_URL,
                 params={"organizer": org_id, "limit": FIENTA_ORGANIZER_CHECK_LIMIT},
             )
-            events = read_json_object(resp).get("events", [])
+            events = require_object_list(read_json_object(resp).get("events"))
             if not events:
                 stale_this_run.add(org_id)
                 log.info(
@@ -95,7 +100,7 @@ async def _fetch_city_scan(
         await limiter.acquire()
         resp = await http_get(client, url, params=params)
         data = read_json_object(resp)
-        events.extend(data.get("events", []))
+        events.extend(require_object_list(data.get("events")))
         next_url = (data.get("pagination") or {}).get("next_page_url")
         if not next_url:
             return events

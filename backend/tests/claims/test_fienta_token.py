@@ -6,6 +6,8 @@ import pytest
 
 from app.claims.fienta_token import generate_claim_token, verify_fienta_token
 from app.constants.claims import CLAIM_TOKEN_PREFIX
+from app.ingestion.http_client import UnreadableBodyError
+from tests.http_responses import json_response
 
 _BASE_URL = "https://fienta.com/api/v1/public/events"
 
@@ -93,3 +95,22 @@ class TestVerifyFientaToken:
             result = await verify_fienta_token(client, _BASE_URL, "42", "100", token)
 
         assert result is True
+
+    @pytest.mark.asyncio
+    async def test_no_events_returns_false(self):
+        transport = httpx.MockTransport(lambda r: json_response({"events": []}))
+        async with httpx.AsyncClient(transport=transport) as client:
+            result = await verify_fienta_token(client, _BASE_URL, "42", "100", "tok")
+
+        assert result is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "body",
+        [{"events": None}, {"error": "busy"}, {"events": "x"}, {"events": ["x"]}],
+    )
+    async def test_a_missing_or_malformed_event_list_is_unreadable(self, body):
+        transport = httpx.MockTransport(lambda r: json_response(body))
+        async with httpx.AsyncClient(transport=transport) as client:
+            with pytest.raises(UnreadableBodyError):
+                await verify_fienta_token(client, _BASE_URL, "42", "100", "tok")

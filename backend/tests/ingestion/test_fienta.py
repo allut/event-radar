@@ -736,9 +736,14 @@ class TestFetchRaw:
             (http.HTTPStatus.NOT_FOUND, ""),
             (http.HTTPStatus.OK, "<html>Bad gateway</html>"),
             (http.HTTPStatus.OK, "null"),
+            (http.HTTPStatus.OK, '["x"]'),
+            (http.HTTPStatus.OK, '{"events": null}'),
+            (http.HTTPStatus.OK, '{"error": "busy"}'),
+            (http.HTTPStatus.OK, '{"events": "x"}'),
+            (http.HTTPStatus.OK, '{"events": ["x"]}'),
         ],
     )
-    async def test_per_organizer_error_isolation(self, status, body):
+    async def test_per_organizer_error_isolation(self, status, body, caplog):
         """A bad reply on one organizer must not abort fetching others."""
 
         async def handler(request):
@@ -757,6 +762,8 @@ class TestFetchRaw:
 
         assert len(result) == 1
         assert result[0]["id"] == "ok"
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+        assert any("99" in r.getMessage() for r in warnings)
 
     @pytest.mark.asyncio
     async def test_multiple_organizers_aggregated(self):

@@ -37,6 +37,7 @@ from app.ingestion.http_client import (
     UnreadableBodyError,
     http_get,
     read_json,
+    require_object_list,
     source_client,
 )
 from app.ingestion.organizer_sync import sync_fienta_organizers
@@ -376,14 +377,15 @@ class FientaAdapter(SourceAdapter):
             data = read_json(response)
 
             if isinstance(data, list):
-                for event in data:
+                events = require_object_list(data)
+                for event in events:
                     event["organizer_id"] = org_id
-                collected.extend(data)
+                collected.extend(events)
                 break  # plain list — no pagination
 
             if not isinstance(data, dict):
                 raise UnreadableBodyError(f"fienta sent a JSON {type(data).__name__}")
-            events: Any = data.get("data", data.get("events", []))
+            events = require_object_list(data.get("data", data.get("events")))
             for event in events:
                 event["organizer_id"] = org_id
             collected.extend(events)

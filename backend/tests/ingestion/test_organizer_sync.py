@@ -14,6 +14,7 @@ from app.constants.ingestion import (
     SOURCE_SLUG_FIENTA,
     STALE_ORGANIZER_RETIRE_DAYS,
 )
+from app.ingestion import organizer_sync
 from app.ingestion.organizer_sync import sync_fienta_organizers
 from app.models.ingestion import Source
 from app.models.claims import Publisher
@@ -129,22 +130,39 @@ async def test_http_error_preserves_prior_stale_since(mock_db):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("body", ["<html>Bad gateway</html>", "[]"])
-async def test_an_unreadable_reply_skips_only_that_organizer(mock_db, body):
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<html>Bad gateway</html>",
+        "[]",
+        '{"events": null}',
+        '{"error": "busy"}',
+        '{"events": "x"}',
+        '{"events": ["x"]}',
+    ],
+)
+async def test_an_unreadable_reply_skips_only_that_organizer(
+    mock_db, body, caplog, monkeypatch
+):
+    monkeypatch.setattr(organizer_sync, "FIENTA_MIN_REQUEST_INTERVAL_SECONDS", 0)
     since = datetime.now(tz=TALLINN_TZ).isoformat()
-    source = _source({"organizer_ids": [42, 43], "stale_since": {"42": since}})
+    source = _source({"organizer_ids": [41, 42, 43], "stale_since": {"42": since}})
     mock_db.scalar.return_value = source
     unreadable = text_response(body)
 
     with patch(
         "app.ingestion.organizer_sync.http_get",
         new_callable=AsyncMock,
-        side_effect=[unreadable, _resp([]), unreadable],  # two probes, then the scan
+        # Three probes, then the scan.
+        side_effect=[unreadable, unreadable, _resp([]), unreadable],
     ):
         result = await sync_fienta_organizers(mock_db)
 
+    assert 41 not in result["stale"]
     assert source.config["stale_since"]["42"] == since
     assert 43 in result["stale"]
+    assert "43" in source.config["stale_since"]
+    assert "discovery scan failed" in caplog.text
 
 
 @pytest.mark.asyncio

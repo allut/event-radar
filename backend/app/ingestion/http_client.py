@@ -89,6 +89,19 @@ def read_json_object(resp: httpx.Response) -> dict[str, Any]:
     return body
 
 
+def require_object_list(value: Any) -> list[dict[str, Any]]:
+    """`value`, read from a JSON body, when it is a list of objects. Anything else, a
+    missing list's None included, raises UnreadableBodyError: it is not "no items"."""
+    if not isinstance(value, list):
+        raise UnreadableBodyError(f"expected a list, got a {type(value).__name__}")
+    for item in value:
+        if not isinstance(item, dict):
+            raise UnreadableBodyError(
+                f"expected a list of objects, got a {type(item).__name__} in it"
+            )
+    return value
+
+
 def _is_retryable(exc: BaseException) -> bool:
     """Return True for transient HTTP failures worth retrying."""
     if isinstance(exc, httpx.HTTPStatusError):
