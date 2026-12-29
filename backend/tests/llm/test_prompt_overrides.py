@@ -1,7 +1,6 @@
 """Each LLM task sends the prompt that applies now, so an admin's override reaches
 the model without a deploy, and a running job from its next item."""
 
-import http
 import json
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -22,6 +21,7 @@ from app.llm.newsletter_extractor import extract_events_from_email
 from app.models.events import Event
 from app.promotions.restriction import assess_events
 from app.runtime_config.registry import RUNTIME_VALUES
+from tests.http_responses import json_response
 
 ADDED = "Added by an admin."
 Override = Callable[[str], None]
@@ -31,12 +31,8 @@ Override = Callable[[str], None]
 def post(patch_client, monkeypatch) -> AsyncMock:
     """The mocked LLM HTTP call: every provider answers with an empty object."""
     monkeypatch.setattr(settings, "GROQ_API_KEY", "gsk_test")
-    response = MagicMock(status_code=http.HTTPStatus.OK)
-    response.json.return_value = {
-        "choices": [{"message": {"content": json.dumps({})}}],
-        "usage": {},
-    }
-    return patch_client(router, response)
+    body = {"choices": [{"message": {"content": json.dumps({})}}], "usage": {}}
+    return patch_client(router, json_response(body))
 
 
 @pytest.fixture

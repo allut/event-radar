@@ -5,7 +5,7 @@ the backfill and the "Promoted" report tagging."""
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
@@ -39,6 +39,7 @@ from app.routers import reports as reports_router
 from tests.conftest import count_statements
 from tests.promotions.conftest import NOW, d
 from tests.promotions.test_explore_slot import classified, promote
+from tests.http_responses import json_response
 
 LIVE_NOW = NOW.replace(day=3)  # inside promote()'s 2090-01-01..05 window
 
@@ -319,14 +320,11 @@ class TestClearNewlyFlagged:
 
 def alcohol_answer() -> AsyncMock:
     """A provider `post` that always answers `alcohol`."""
-    resp = MagicMock()
-    resp.status_code = 200
-    resp.raise_for_status = MagicMock()
-    resp.json.return_value = {
+    body = {
         "choices": [{"message": {"content": '{"promotion_restriction": "alcohol"}'}}],
         "usage": {"prompt_tokens": 5, "completion_tokens": 3},
     }
-    return AsyncMock(return_value=resp)
+    return AsyncMock(return_value=json_response(body))
 
 
 @contextmanager

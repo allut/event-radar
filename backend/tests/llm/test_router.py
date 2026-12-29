@@ -14,19 +14,16 @@ from app.llm.classifier import classify_event
 from app.llm.router import LLMError, _content_hash, content_hash, llm_json
 from app.models.events import Event, EventClassification
 from app.models.llm import LlmCall
+from tests.http_responses import json_response, text_response
 
 
-def _make_openai_response(content: dict, provider_name: str = "groq") -> MagicMock:
-    """Build a mock httpx.Response that looks like an OpenAI JSON response."""
+def _make_openai_response(content: dict, provider_name: str = "groq") -> httpx.Response:
+    """A response that looks like an OpenAI JSON one."""
     body = {
         "choices": [{"message": {"content": json.dumps(content)}}],
         "usage": {"prompt_tokens": 50, "completion_tokens": 30},
     }
-    mock_resp = MagicMock()
-    mock_resp.status_code = http.HTTPStatus.OK
-    mock_resp.json.return_value = body
-    mock_resp.raise_for_status = MagicMock()
-    return mock_resp
+    return json_response(body)
 
 
 class TestContentHash:
@@ -93,7 +90,6 @@ class TestLlmJsonProviderFallback:
             "categories": ["music"],
             "vibes": ["indie"],
         })
-        cloudflare_resp.status_code = http.HTTPStatus.OK
 
         call_count = {"n": 0}
 
@@ -214,13 +210,10 @@ class TestLlmJsonProviderFallback:
         assert payload["max_tokens"] == 900
 
     async def test_null_content_falls_through_to_next_provider(self, mock_db):
-        empty_content_resp = MagicMock()
-        empty_content_resp.status_code = http.HTTPStatus.OK
-        empty_content_resp.json.return_value = {
+        empty_content_resp = json_response({
             "choices": [{"message": {}}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 600},
-        }
-        empty_content_resp.raise_for_status = MagicMock()
+        })
 
         cloudflare_resp = _make_openai_response({
             "categories": ["music"],
@@ -258,8 +251,6 @@ class TestLlmJsonProviderFallback:
         assert call_count["n"] == 2
 
     async def test_raises_llm_error_when_all_providers_fail(self, mock_db):
-        import httpx
-
         with (
             patch("app.llm.router.settings") as mock_settings,
             patch("httpx.AsyncClient") as mock_client_cls,
@@ -278,21 +269,19 @@ class TestLlmJsonProviderFallback:
                 await llm_json("classify", "test prompt", mock_db)
 
 
-def _raw_response(content: str | None, finish_reason: str | None = "stop") -> MagicMock:
+def _raw_response(
+    content: str | None, finish_reason: str | None = "stop"
+) -> httpx.Response:
     choice: dict = {"message": {"content": content}}
     if finish_reason is not None:
         choice["finish_reason"] = finish_reason
-    resp = MagicMock()
-    resp.status_code = http.HTTPStatus.OK
-    resp.json.return_value = {
+    return json_response({
         "choices": [choice],
         "usage": {"prompt_tokens": 50, "completion_tokens": 600},
-    }
-    resp.raise_for_status = MagicMock()
-    return resp
+    })
 
 
-async def _call_groq_only(mock_db, resp: MagicMock):
+async def _call_groq_only(mock_db, resp: httpx.Response):
     with (
         patch("app.llm.router.settings") as mock_settings,
         patch("httpx.AsyncClient") as mock_client_cls,
@@ -387,11 +376,6 @@ GROQ_DEFAULT = {
 }
 
 
-def _http_200(body: str) -> httpx.Response:
-    """A real 200, so reading a body that is no JSON fails as it does live."""
-    return httpx.Response(200, text=body, request=httpx.Request("POST", "https://t"))
-
-
 class TestLlmJsonNonObjectAnswer:
     """Every task reads its answer as an object. A list that parses is a failure:
     cached as an answer, it was replayed to the parser on every later run. So is a 200
@@ -455,7 +439,7 @@ class TestLlmJsonNonObjectAnswer:
     async def test_a_200_without_a_completion_falls_through(
         self, db, client, caplog, body
     ):
-        client.post.side_effect = [_http_200(body), _make_openai_response({"a": 1})]
+        client.post.side_effect = [text_response(body), _make_openai_response({"a": 1})]
         with caplog.at_level("WARNING", logger="app.llm.router"):
             result, label = await llm_json("classify", "p", db, http_client=client)
         await db.flush()
@@ -469,7 +453,7 @@ class TestLlmJsonNonObjectAnswer:
         assert "task=classify" in warning
 
     async def test_an_answer_without_token_counts_is_kept(self, db, client):
-        client.post.return_value = _http_200(
+        client.post.return_value = text_response(
             '{"choices": [{"message": {"content": "{\\"a\\": 1}"}}], "usage": null}'
         )
         result, label = await llm_json("classify", "p", db, http_client=client)
@@ -477,7 +461,7 @@ class TestLlmJsonNonObjectAnswer:
         assert label.startswith("groq/")
 
     async def test_no_completion_from_any_provider_is_an_llm_error(self, db, client):
-        client.post.side_effect = [_http_200("<html>"), _http_200("[]")]
+        client.post.side_effect = [text_response("<html>"), text_response("[]")]
         with pytest.raises(LLMError, match="groq: .*; cloudflare: "):
             await llm_json("classify", "p", db, http_client=client)
 

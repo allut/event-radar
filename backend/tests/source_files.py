@@ -30,7 +30,14 @@ def read_files(paths: Iterable[Path]) -> dict[Path, bytes]:
         return dict(zip(paths, pool.map(_read, paths), strict=True))
 
 
-def parse_files(paths: Iterable[Path]) -> dict[Path, ast.Module]:
+def parse_files(
+    paths: Iterable[Path], naming: tuple[bytes, ...] = (b"",)
+) -> dict[Path, ast.Module]:
+    """The syntax tree of each file that contains one of `naming`, by default all."""
     # Parsed on each call: trees kept alive cost pytest more in garbage collection at
     # exit than parsing them again does.
-    return {path: ast.parse(source) for path, source in read_files(paths).items()}
+    return {
+        path: ast.parse(source)
+        for path, source in read_files(paths).items()
+        if any(name in source for name in naming)
+    }

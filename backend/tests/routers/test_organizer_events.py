@@ -22,6 +22,7 @@ from app.constants.organizer import (
     ORGANIZER_DESCRIPTION_MAX_LEN,
     ORGANIZER_IMPORTANT_INFO_MAX_LEN,
 )
+from tests.http_responses import json_response, text_response
 
 
 def _fake_event(**overrides):
@@ -1170,7 +1171,7 @@ class TestUploadEventImage:
             patch(
                 "app.routers.organizer_events.http_post",
                 new_callable=AsyncMock,
-                return_value=httpx.Response(200, text=body),
+                return_value=text_response(body),
             ),
         ):
             mock_settings.CLOUDINARY_CLOUD_NAME = "demo"
@@ -1196,17 +1197,16 @@ class TestUploadEventImage:
         organizer = make_organizer(organizer_id=5)
         file = self._fake_upload()
 
-        mock_response = MagicMock()
-        mock_response.json.return_value = {
+        uploaded = json_response({
             "secure_url": "https://res.cloudinary.com/demo/image/upload/photo.png"
-        }
+        })
 
         with (
             patch("app.routers.organizer_events.settings") as mock_settings,
             patch(
                 "app.routers.organizer_events.http_post",
                 new_callable=AsyncMock,
-                return_value=mock_response,
+                return_value=uploaded,
             ) as mock_post,
         ):
             mock_settings.CLOUDINARY_CLOUD_NAME = "demo"
@@ -1247,7 +1247,6 @@ class TestUploadEventImage:
     async def test_upload_failure_returns_502(
         self, mock_db, make_request, make_organizer
     ):
-        import httpx
         from fastapi import HTTPException
         from app.routers.organizer_events import upload_event_image
 

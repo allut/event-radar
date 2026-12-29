@@ -4,11 +4,11 @@ from contextlib import asynccontextmanager
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
-import httpx
 import pytest
 
 from app.email import digest
 from app.email.digest import send_digest_email
+from tests.http_responses import http_status_error
 
 
 def _patch_client(monkeypatch):
@@ -68,8 +68,7 @@ async def test_http_error_raises_runtime_error(monkeypatch, make_event):
     monkeypatch.setattr(digest.settings, "RESEND_API_KEY", "re_key")
     _patch_client(monkeypatch)
 
-    resp = MagicMock(status_code=422, text="bad")
-    err = httpx.HTTPStatusError("boom", request=MagicMock(), response=resp)
+    err = http_status_error(422, text="bad")
     monkeypatch.setattr(digest, "http_post", AsyncMock(side_effect=err))
 
     with pytest.raises(RuntimeError, match="Resend returned 422"):

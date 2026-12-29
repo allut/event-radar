@@ -11,6 +11,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.config import settings
+from tests.http_responses import json_response, text_response
 
 
 class TestGeneratePkcePair:
@@ -230,10 +231,7 @@ class TestExchangeCodeForIdToken:
         monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_ID", "cid")
         monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_SECRET", "secret")
 
-        resp = MagicMock()
-        resp.raise_for_status = MagicMock()
-        resp.json.return_value = {"id_token": "the.id.token"}
-        post = patch_client(google_oauth, resp)
+        post = patch_client(google_oauth, json_response({"id_token": "the.id.token"}))
 
         result = await google_oauth.exchange_code_for_id_token(
             code="auth-code",
@@ -262,10 +260,7 @@ class TestExchangeCodeForIdToken:
         monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_ID", "cid")
         monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_SECRET", "secret")
 
-        resp = MagicMock()
-        resp.raise_for_status = MagicMock()
-        resp.json.return_value = {"unexpected": "shape"}
-        patch_client(google_oauth, resp)
+        patch_client(google_oauth, json_response({"unexpected": "shape"}))
 
         with pytest.raises(google_oauth.GoogleTokenExchangeError):
             await google_oauth.exchange_code_for_id_token(
@@ -283,10 +278,7 @@ class TestExchangeCodeForIdToken:
         monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_ID", "cid")
         monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_SECRET", "secret")
 
-        resp = MagicMock()
-        resp.raise_for_status = MagicMock()
-        resp.json.side_effect = ValueError("not json")
-        patch_client(google_oauth, resp)
+        patch_client(google_oauth, text_response("<html>"))
 
         with pytest.raises(google_oauth.GoogleTokenExchangeError):
             await google_oauth.exchange_code_for_id_token(

@@ -38,6 +38,7 @@ from app.email.resend import resend_http_client
 from app.models.events import Event, EventReport
 from app.models.users import User
 from tests.conftest import count_statements, degraded_records
+from tests.http_responses import http_status_error, json_response
 
 # --- HTML builders -----------------------------------------------------------
 
@@ -253,10 +254,8 @@ class TestPriceReconcile:
                 {"priceZones": [{"ticketTypes": [{"price": 26.9}, {"price": 36.9}]}]}
             ]
         }
-        store_resp = MagicMock()
-        store_resp.json.return_value = payload
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
-        get = AsyncMock(side_effect=[_resp("<html></html>"), store_resp])
+        get = AsyncMock(side_effect=[_resp("<html></html>"), json_response(payload)])
         with (
             patch("app.ingestion.refetch.http_get", new=get),
             patch("app.ingestion.sources.piletilevi.http_get", new=get),
@@ -271,10 +270,7 @@ class TestPriceReconcile:
     @pytest.mark.asyncio
     async def test_piletilevi_pre_sale_stays_unpriced_for_next_refetch(self, mock_db):
         event = _future_event(url="https://www.piletilevi.ee/en/tickets/DZA5RNPAZJ/x")
-        err_resp = MagicMock(spec=httpx.Response)
-        err_resp.status_code = 400
-        err_resp.json.return_value = {"code": "web_event_sale_has_not_started"}
-        err = httpx.HTTPStatusError("400", request=MagicMock(), response=err_resp)
+        err = http_status_error(400, json={"code": "web_event_sale_has_not_started"})
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
         refetch_get = AsyncMock(return_value=_resp("<html></html>"))
         with (
@@ -608,11 +604,7 @@ class TestDegradedHost:
         async def fake_get(_client, url, **_kwargs):
             if "piletilevi" not in url:
                 return _resp("<html><body>no jsonld here</body></html>")
-            status = 404 if url.endswith("/1/x") else 403
-            request = httpx.Request("GET", url)
-            raise httpx.HTTPStatusError(
-                str(status), request=request, response=httpx.Response(status)
-            )
+            raise http_status_error(404 if url.endswith("/1/x") else 403)
 
         with (
             patch("app.ingestion.refetch.http_get", new=fake_get),
@@ -1260,13 +1252,6 @@ async def test_refetch_locale_redirect_to_root_rejected(mock_db: MagicMock) -> N
 # --- Source-gone retirement (#531) -------------------------------------------
 
 
-def _status_error(code: int) -> httpx.HTTPStatusError:
-    request = httpx.Request("GET", "https://fienta.com/some-event-1")
-    return httpx.HTTPStatusError(
-        f"HTTP {code}", request=request, response=httpx.Response(code, request=request)
-    )
-
-
 async def _run_failing(
     mock_db, event, exc: Exception, *, spared: set[int] | None = None
 ) -> tuple[dict, AsyncMock, AsyncMock]:
@@ -1295,7 +1280,7 @@ class TestSourceGone:
     @pytest.mark.parametrize("code", [404, 410])
     async def test_first_gone_sets_marker_without_cancelling(self, mock_db, code):
         event = _future_event()
-        summary, cancel, _ = await _run_failing(mock_db, event, _status_error(code))
+        summary, cancel, _ = await _run_failing(mock_db, event, http_status_error(code))
         assert event.source_gone_since is not None
         assert summary["source_gone"] == 1
         assert summary["failed"] == 0
@@ -1304,7 +1289,7 @@ class TestSourceGone:
     @pytest.mark.asyncio
     async def test_gone_event_is_marked_synced(self, mock_db):
         event = _future_event()
-        await _run_failing(mock_db, event, _status_error(404))
+        await _run_failing(mock_db, event, http_status_error(404))
         assert event.detail_refetched_at is not None
         assert event.detail_refetch_count == 1
 
@@ -1312,7 +1297,7 @@ class TestSourceGone:
     async def test_marker_not_reset_on_repeat_gone(self, mock_db):
         first_seen = datetime.now(TALLINN_TZ) - timedelta(hours=20)
         event = _future_event(source_gone_since=first_seen)
-        await _run_failing(mock_db, event, _status_error(404))
+        await _run_failing(mock_db, event, http_status_error(404))
         assert event.source_gone_since == first_seen
 
     @pytest.mark.asyncio
@@ -1321,7 +1306,9 @@ class TestSourceGone:
             days=REFETCH_GONE_CANCEL_AFTER_DAYS
         )
         event = _future_event(source_gone_since=since)
-        summary, cancel, emails = await _run_failing(mock_db, event, _status_error(404))
+        summary, cancel, emails = await _run_failing(
+            mock_db, event, http_status_error(404)
+        )
         cancel.assert_awaited_once()
         assert cancel.await_args.args[1] == [event]
         assert cancel.await_args.args[2] == EVENT_CANCELLATION_REASON_SOURCE_GONE
@@ -1336,7 +1323,7 @@ class TestSourceGone:
             days=REFETCH_GONE_CANCEL_AFTER_DAYS - 1
         )
         event = _future_event(source_gone_since=since)
-        summary, cancel, _ = await _run_failing(mock_db, event, _status_error(404))
+        summary, cancel, _ = await _run_failing(mock_db, event, http_status_error(404))
         cancel.assert_not_awaited()
         assert summary["cancelled_gone"] == 0
 
@@ -1347,7 +1334,7 @@ class TestSourceGone:
         )
         event = _future_event(source_gone_since=since)
         summary, cancel, _ = await _run_failing(
-            mock_db, event, _status_error(404), spared={event.id}
+            mock_db, event, http_status_error(404), spared={event.id}
         )
         cancel.assert_not_awaited()
         assert summary["cancelled_gone"] == 0
@@ -1357,7 +1344,7 @@ class TestSourceGone:
     async def test_already_cancelled_event_not_recancelled(self, mock_db):
         since = datetime.now(TALLINN_TZ) - timedelta(days=5)
         event = _future_event(source_gone_since=since, status=EVENT_STATUS_CANCELLED)
-        _, cancel, _ = await _run_failing(mock_db, event, _status_error(404))
+        _, cancel, _ = await _run_failing(mock_db, event, http_status_error(404))
         cancel.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -1372,7 +1359,7 @@ class TestSourceGone:
         with (
             patch(
                 "app.ingestion.refetch.http_get",
-                new=AsyncMock(side_effect=_status_error(410)),
+                new=AsyncMock(side_effect=http_status_error(410)),
             ),
             patch("app.ingestion.refetch.asyncio.sleep", new=AsyncMock()),
             patch(
@@ -1402,9 +1389,9 @@ class TestSourceGone:
     @pytest.mark.parametrize(
         "exc",
         [
-            _status_error(500),
-            _status_error(503),
-            _status_error(403),
+            http_status_error(500),
+            http_status_error(503),
+            http_status_error(403),
             httpx.ReadTimeout("slow"),
             ValueError("host not allowed"),
         ],
@@ -1528,7 +1515,7 @@ async def test_a_source_switched_off_mid_refetch_cancels_nothing(
 
     async def gone(*_: object, **__: object) -> None:
         override_runtime_value("sources.fienta.enabled", False)
-        raise _status_error(404)
+        raise http_status_error(404)
 
     with (
         patch("app.ingestion.refetch.http_get", new=AsyncMock(side_effect=gone)),

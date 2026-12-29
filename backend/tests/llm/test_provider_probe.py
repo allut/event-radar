@@ -19,13 +19,10 @@ GROQ = "groq"
 
 def _resp(
     status: int, body: dict | None = None, text: str = "", headers=None
-) -> MagicMock:
-    resp = MagicMock()
-    resp.status_code = status
-    resp.headers = httpx.Headers(headers or {})
-    resp.json.return_value = body
-    resp.text = text
-    return resp
+) -> httpx.Response:
+    if body is None:
+        return httpx.Response(status, text=text, headers=headers)
+    return httpx.Response(status, json=body, headers=headers)
 
 
 @pytest.fixture

@@ -51,6 +51,7 @@ from app.ingestion.sources.piletilevi import (
 )
 
 from tests.ingestion.conftest import make_source
+from tests.http_responses import http_status_error, json_response, streamed_response
 
 
 def _mock_response(text: str, status: int = 200):
@@ -58,13 +59,6 @@ def _mock_response(text: str, status: int = 200):
     resp.text = text
     resp.status_code = status
     return resp
-
-
-def _status_error(status: int) -> httpx.HTTPStatusError:
-    request = httpx.Request("GET", "https://example.test/listing")
-    return httpx.HTTPStatusError(
-        "err", request=request, response=httpx.Response(status, request=request)
-    )
 
 
 def _known_ids(known_ids=()):
@@ -208,7 +202,7 @@ class TestBasePagination:
         with patch("app.ingestion.sources.html_base.http_get") as mock_get:
             mock_get.side_effect = [
                 _mock_response("0"),
-                _status_error(404),
+                http_status_error(404),
                 _mock_response("2"),
             ]
             results = await adapter.fetch_raw(_known_ids({"a"}))
@@ -218,7 +212,7 @@ class TestBasePagination:
     @pytest.mark.asyncio
     async def test_every_page_failing_raises_first_error(self):
         adapter = _StubAdapter(make_source(), pages_cards=[[], []], max_pages=2)
-        first = _status_error(404)
+        first = http_status_error(404)
 
         with patch("app.ingestion.sources.html_base.http_get") as mock_get:
             mock_get.side_effect = [first, httpx.ConnectError("boom")]
@@ -1272,7 +1266,7 @@ class TestPiletileviParseDetailPrice:
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
         ):
-            mock_get.return_value = _piletilevi_response(payload)
+            mock_get.return_value = json_response(payload)
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert card["price_min"] == 26.9
@@ -1299,7 +1293,7 @@ class TestPiletileviParseDetailPrice:
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
         ):
-            mock_get.return_value = _piletilevi_response(payload)
+            mock_get.return_value = json_response(payload)
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert mock_post.call_count == 1
@@ -1320,7 +1314,7 @@ class TestPiletileviParseDetailPrice:
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
         ):
-            mock_get.return_value = _piletilevi_response(payload)
+            mock_get.return_value = json_response(payload)
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert mock_post.call_count == 1
@@ -1342,9 +1336,7 @@ class TestPiletileviParseDetailPrice:
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
         ):
-            mock_get.side_effect = httpx.HTTPStatusError(
-                "error", request=MagicMock(), response=MagicMock()
-            )
+            mock_get.side_effect = http_status_error(500)
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert mock_post.call_count == 1
@@ -1360,9 +1352,7 @@ class TestPiletileviParseDetailPrice:
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
         ):
-            mock_post.side_effect = httpx.HTTPStatusError(
-                "error", request=MagicMock(), response=MagicMock()
-            )
+            mock_post.side_effect = http_status_error(500)
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert mock_get.call_count == 0
@@ -1407,7 +1397,7 @@ class TestPiletileviParseDetailPrice:
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
         ):
-            mock_get.return_value = _piletilevi_response({"eventSections": []})
+            mock_get.return_value = json_response({"eventSections": []})
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert mock_post.call_count == 1
@@ -1424,7 +1414,7 @@ class TestPiletileviParseDetailPrice:
             patch("app.ingestion.sources.piletilevi.http_post") as mock_post,
             patch("app.ingestion.sources.piletilevi.http_get") as mock_get,
         ):
-            mock_get.return_value = _piletilevi_response(payload)
+            mock_get.return_value = json_response(payload)
             card1: dict = {"url": _PILETILEVI_DETAIL_URL}
             card2: dict = {
                 "url": "https://www.piletilevi.ee/en/tickets/OTHERCODE/other"
@@ -1889,19 +1879,6 @@ _CONCERT_HALL_DETAIL_WITH_PID_HTML = """
 """
 
 
-def _piletilevi_response(payload: dict):
-    resp = MagicMock(spec=httpx.Response)
-    resp.json.return_value = payload
-    return resp
-
-
-def _piletilevi_400(body) -> httpx.HTTPStatusError:
-    resp = MagicMock(spec=httpx.Response)
-    resp.status_code = 400
-    resp.json.return_value = body
-    return httpx.HTTPStatusError("400 Bad Request", request=MagicMock(), response=resp)
-
-
 class TestPiletileviPrice400:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -1933,7 +1910,7 @@ class TestPiletileviPrice400:
             patch("app.ingestion.sources.piletilevi.http_post"),
             patch(
                 "app.ingestion.sources.piletilevi.http_get",
-                side_effect=_piletilevi_400(body),
+                side_effect=http_status_error(400, text=json_module.dumps(body)),
             ),
             caplog.at_level("INFO"),
         ):
@@ -1956,7 +1933,7 @@ class TestPiletileviPrice400:
             patch("app.ingestion.sources.piletilevi.http_post"),
             patch(
                 "app.ingestion.sources.piletilevi.http_get",
-                side_effect=_piletilevi_400(body),
+                side_effect=http_status_error(400, text=json_module.dumps(body)),
             ),
             caplog.at_level("INFO"),
         ):
@@ -1973,10 +1950,8 @@ class TestPiletileviPrice400:
     async def test_real_http_get_400_presale_body_is_classified(self, caplog):
         # Drives the real http_get() streaming path, which a mocked
         # HTTPStatusError skips: its unread body crashed this call (#674).
-        async def chunks():
-            yield json_module.dumps({"code": "web_event_sale_has_not_started"}).encode()
-
-        handler = lambda r: httpx.Response(400, content=chunks())  # noqa: E731
+        body = json_module.dumps({"code": "web_event_sale_has_not_started"}).encode()
+        handler = lambda r: streamed_response(400, body)  # noqa: E731
         with caplog.at_level("INFO"):
             async with httpx.AsyncClient(
                 transport=httpx.MockTransport(handler)
@@ -2023,8 +1998,11 @@ class TestClassifyStorePrice400:
 
     @pytest.mark.asyncio
     async def test_non_json_400_and_500_still_warn(self, caplog):
-        for exc in (_piletilevi_400(ValueError("no json")),):
-            exc.response.json.side_effect = ValueError("no json")
+        for exc in (
+            http_status_error(400, text="<html>"),
+            http_status_error(500, json={"code": "web_event_sale_has_not_started"}),
+        ):
+            caplog.clear()
             adapter = _piletilevi_adapter()
             soup = BeautifulSoup(PILETILEVI_DETAIL_HTML, "html.parser")
             with (
@@ -2036,7 +2014,7 @@ class TestClassifyStorePrice400:
                     MagicMock(), soup, {"url": _PILETILEVI_DETAIL_URL}
                 )
             assert adapter.price_outcomes == {}
-        assert [r for r in caplog.records if r.levelname == "WARNING"]
+            assert [r for r in caplog.records if r.levelname == "WARNING"]
 
 
 def _make_jwt(claims: dict) -> str:
@@ -2046,9 +2024,7 @@ def _make_jwt(claims: dict) -> str:
 
 
 def _auth_response(session_key: str = "testkey"):
-    resp = MagicMock(spec=httpx.Response)
-    resp.json.return_value = {"accessToken": _make_jwt({"yellow_session": session_key})}
-    return resp
+    return json_response({"accessToken": _make_jwt({"yellow_session": session_key})})
 
 
 class TestEstoniaConcertHallParseDetail:
@@ -2087,7 +2063,7 @@ class TestEstoniaConcertHallParseDetail:
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
             mock_post.side_effect = [
                 _auth_response("testkey"),
-                _piletilevi_response(payload),
+                json_response(payload),
             ]
             await adapter.parse_detail(MagicMock(), soup, card)
 
@@ -2116,7 +2092,7 @@ class TestEstoniaConcertHallParseDetail:
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
             mock_post.side_effect = [
                 _auth_response("testkey"),
-                _piletilevi_response(payload),
+                json_response(payload),
             ]
             await adapter.parse_detail(MagicMock(), soup, card)
 
@@ -2143,9 +2119,7 @@ class TestEstoniaConcertHallParseDetail:
         soup = BeautifulSoup(_CONCERT_HALL_DETAIL_WITH_PID_HTML, "html.parser")
         card: dict = {}
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
-            mock_post.side_effect = httpx.HTTPStatusError(
-                "error", request=MagicMock(), response=MagicMock()
-            )
+            mock_post.side_effect = http_status_error(500)
             await adapter.parse_detail(MagicMock(), soup, card)
 
         assert mock_post.call_count == 1  # only the failed auth call
@@ -2160,9 +2134,7 @@ class TestEstoniaConcertHallParseDetail:
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
             mock_post.side_effect = [
                 _auth_response("testkey"),
-                httpx.HTTPStatusError(
-                    "error", request=MagicMock(), response=MagicMock()
-                ),
+                http_status_error(500),
             ]
             await adapter.parse_detail(MagicMock(), soup, card)
 
@@ -2178,7 +2150,7 @@ class TestEstoniaConcertHallParseDetail:
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
             mock_post.side_effect = [
                 _auth_response("testkey"),
-                _piletilevi_response(payload),
+                json_response(payload),
             ]
             await adapter.parse_detail(MagicMock(), soup, card)
 
@@ -2199,8 +2171,8 @@ class TestEstoniaConcertHallParseDetail:
         with patch("app.ingestion.sources.estonia_concert_hall.http_post") as mock_post:
             mock_post.side_effect = [
                 _auth_response("testkey"),
-                _piletilevi_response(payload),
-                _piletilevi_response(payload),
+                json_response(payload),
+                json_response(payload),
             ]
             card1: dict = {}
             card2: dict = {}

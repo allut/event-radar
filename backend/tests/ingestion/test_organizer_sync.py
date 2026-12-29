@@ -17,16 +17,15 @@ from app.constants.ingestion import (
 from app.ingestion.organizer_sync import sync_fienta_organizers
 from app.models.ingestion import Source
 from app.models.claims import Publisher
+from tests.http_responses import json_response, text_response
 
 
 def _source(config: dict) -> Source:
     return Source(slug=SOURCE_SLUG_FIENTA, kind=SOURCE_KIND_API, config=config)
 
 
-def _resp(events: list[dict]) -> AsyncMock:
-    r = AsyncMock()
-    r.json = lambda: {"events": events}
-    return r
+def _resp(events: list[dict]) -> httpx.Response:
+    return json_response({"events": events})
 
 
 @pytest.mark.asyncio
@@ -135,7 +134,7 @@ async def test_an_unreadable_reply_skips_only_that_organizer(mock_db, body):
     since = datetime.now(tz=TALLINN_TZ).isoformat()
     source = _source({"organizer_ids": [42, 43], "stale_since": {"42": since}})
     mock_db.scalar.return_value = source
-    unreadable = httpx.Response(200, text=body)
+    unreadable = text_response(body)
 
     with patch(
         "app.ingestion.organizer_sync.http_get",
@@ -170,22 +169,20 @@ async def test_discovery_revives_retired_organizer(mock_db):
     assert 99 not in source.config["retired_organizer_ids"]
 
 
-def _page(events: list[dict], page: int, last_page: int) -> AsyncMock:
-    r = AsyncMock()
+def _page(events: list[dict], page: int, last_page: int) -> httpx.Response:
     next_url = (
         f"https://fienta.com/api/v1/public/events?page={page + 1}&city=Tallinn"
         if page < last_page
         else None
     )
-    r.json = lambda: {
+    return json_response({
         "events": events,
         "pagination": {
             "page": page,
             "last_page": last_page,
             "next_page_url": next_url,
         },
-    }
-    return r
+    })
 
 
 def _events_for(oid: int, name: str, n: int) -> list[dict]:
@@ -218,15 +215,14 @@ async def test_discovery_stops_on_next_url_host_mismatch(mock_db, caplog):
     source = _source({"organizer_ids": [], "organizer_names": {}})
     mock_db.scalar.return_value = source
 
-    first = _page(_events_for(7, "Org", 1), 1, 3)
-    first.json = lambda: {
+    first = json_response({
         "events": _events_for(7, "Org", 1),
         "pagination": {
             "page": 1,
             "last_page": 3,
             "next_page_url": "https://evil.example/api?page=2",
         },
-    }
+    })
     with patch(
         "app.ingestion.organizer_sync.http_get",
         new_callable=AsyncMock,

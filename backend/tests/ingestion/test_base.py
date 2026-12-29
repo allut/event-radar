@@ -37,6 +37,7 @@ from app.ingestion.http_client import (
     host_is_allowed,
     http_get,
     http_get_stored_url,
+    http_post,
     resolves_to_private_ip,
     read_json,
     read_json_object,
@@ -56,6 +57,7 @@ from app.ingestion.pricing import (
 )
 from app.ingestion.sources.fienta import address_city, is_target_city
 from tests.ingestion.conftest import soup as _soup
+from tests.http_responses import http_status_error, streamed_response
 
 
 def _addrinfo(*ips: str) -> list:
@@ -324,11 +326,7 @@ class TestHttpGetBodyCap:
     async def test_missing_content_length_does_not_bypass_cap(self, monkeypatch):
         monkeypatch.setattr(http_client, "HTTP_MAX_RESPONSE_BYTES", 100)
 
-        async def chunks():
-            for _ in range(10):
-                yield b"x" * 50
-
-        handler = lambda r: httpx.Response(200, content=chunks())  # noqa: E731
+        handler = lambda r: streamed_response(200, *[b"x" * 50] * 10)  # noqa: E731
         async with self._client(handler) as client:
             with pytest.raises(ResponseTooLargeError):
                 await http_get(client, "https://fienta.com/e/1")
@@ -364,16 +362,12 @@ class TestHttpGetBodyCap:
                 await http_get(client, "https://fienta.com/e/1")
 
     @pytest.mark.asyncio
-    async def test_error_status_carries_readable_body(self):
-        # An async-iterator body stays unread like a real wire response; a
-        # bytes body is pre-buffered by httpx.Response and hides the bug (#674).
-        async def chunks():
-            yield b'{"code":"nope"}'
-
-        handler = lambda r: httpx.Response(400, content=chunks())  # noqa: E731
+    @pytest.mark.parametrize("send", [http_get, http_post])
+    async def test_error_status_carries_readable_body(self, send):
+        handler = lambda r: streamed_response(400, b'{"code":"nope"}')  # noqa: E731
         async with self._client(handler) as client:
             with pytest.raises(httpx.HTTPStatusError) as exc_info:
-                await http_get(client, "https://fienta.com/e/1")
+                await send(client, "https://fienta.com/e/1")
         assert exc_info.value.response.status_code == 400
         assert exc_info.value.response.json() == {"code": "nope"}
         assert exc_info.value.response.text == '{"code":"nope"}'
@@ -384,13 +378,9 @@ class TestHttpGetBodyCap:
         self, monkeypatch, declared
     ):
         monkeypatch.setattr(http_client, "HTTP_MAX_RESPONSE_BYTES", 100)
-
-        async def chunks():
-            for _ in range(10):
-                yield b"x" * 50
-
         headers = {"Content-Length": declared} if declared else {}
-        handler = lambda r: httpx.Response(404, content=chunks(), headers=headers)  # noqa: E731
+        chunks = [b"x" * 50] * 10
+        handler = lambda r: streamed_response(404, *chunks, headers=headers)  # noqa: E731
         async with self._client(handler) as client:
             with pytest.raises(httpx.HTTPStatusError) as exc_info:
                 await http_get(client, "https://fienta.com/e/1")
@@ -908,17 +898,9 @@ class TestCoordsInTallinn:
         assert coords_in_tallinn(58.38, 24.5) is False
 
 
-def _http_status_error(status_code, headers=None):
-    request = httpx.Request("GET", "https://example.com/x")
-    response = httpx.Response(status_code, headers=headers or {}, request=request)
-    return httpx.HTTPStatusError("err", request=request, response=response)
-
-
 class TestRetryAfterSeconds:
     def test_numeric_seconds(self):
-        exc = _http_status_error(
-            http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "5"}
-        )
+        exc = http_status_error(http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "5"})
         assert retry_after_seconds(exc) == 5.0
 
     def test_http_date_form(self):
@@ -926,7 +908,7 @@ class TestRetryAfterSeconds:
         from email.utils import formatdate
 
         header = formatdate(future, usegmt=True)
-        exc = _http_status_error(
+        exc = http_status_error(
             http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": header}
         )
         result = retry_after_seconds(exc)
@@ -934,11 +916,11 @@ class TestRetryAfterSeconds:
         assert 8 <= result <= 11  # small tolerance for formatdate's 1s resolution
 
     def test_missing_header(self):
-        exc = _http_status_error(http.HTTPStatus.TOO_MANY_REQUESTS)
+        exc = http_status_error(http.HTTPStatus.TOO_MANY_REQUESTS)
         assert retry_after_seconds(exc) is None
 
     def test_non_429_status_returns_none(self):
-        exc = _http_status_error(
+        exc = http_status_error(
             http.HTTPStatus.SERVICE_UNAVAILABLE, {"Retry-After": "5"}
         )
         assert retry_after_seconds(exc) is None
@@ -947,13 +929,13 @@ class TestRetryAfterSeconds:
         assert retry_after_seconds(httpx.ConnectError("boom")) is None
 
     def test_capped_at_max_seconds(self):
-        exc = _http_status_error(
+        exc = http_status_error(
             http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "99999"}
         )
         assert retry_after_seconds(exc) == HTTP_RETRY_AFTER_MAX_SECONDS
 
     def test_unparseable_header_returns_none(self):
-        exc = _http_status_error(
+        exc = http_status_error(
             http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "garbage"}
         )
         assert retry_after_seconds(exc) is None
@@ -970,19 +952,17 @@ def _retry_state(exc, attempt_number=1):
 
 class TestRetryWait:
     def test_429_with_retry_after_uses_header_value(self):
-        exc = _http_status_error(
-            http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "7"}
-        )
+        exc = http_status_error(http.HTTPStatus.TOO_MANY_REQUESTS, {"Retry-After": "7"})
         assert _retry_wait(_retry_state(exc)) == 7.0
 
     def test_non_429_falls_back_to_jittered_exponential(self):
-        exc = _http_status_error(http.HTTPStatus.SERVICE_UNAVAILABLE)
+        exc = http_status_error(http.HTTPStatus.SERVICE_UNAVAILABLE)
         wait = _retry_wait(_retry_state(exc, attempt_number=1))
         # attempt 1 -> base exponential wait == HTTP_RETRY_WAIT_MIN (2), plus jitter [0, 1]
         assert 2.0 <= wait <= 3.0
 
     def test_429_without_retry_after_falls_back_to_exponential(self):
-        exc = _http_status_error(http.HTTPStatus.TOO_MANY_REQUESTS)
+        exc = http_status_error(http.HTTPStatus.TOO_MANY_REQUESTS)
         wait = _retry_wait(_retry_state(exc, attempt_number=1))
         assert 2.0 <= wait <= 3.0
 

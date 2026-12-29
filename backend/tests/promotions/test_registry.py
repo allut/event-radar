@@ -17,6 +17,7 @@ from app.promotions.registry import (
 )
 from app.promotions.registry_check import RegistryRefused, verified_legal_name
 from tests.promotions.fakes import FakeRegistry
+from tests.http_responses import http_status_error
 
 
 def response(status: int, body: dict | None = None) -> httpx.Response:
@@ -61,10 +62,7 @@ async def test_deleted_company_is_reported_deleted(configured, monkeypatch) -> N
 
 @pytest.mark.asyncio
 async def test_a_404_is_not_found(configured, monkeypatch) -> None:
-    err = httpx.HTTPStatusError(
-        "nf", request=httpx.Request("GET", "x"), response=response(404)
-    )
-    script_http(monkeypatch, err)
+    script_http(monkeypatch, http_status_error(404))
     assert (await AriregisterLookup().lookup("12345678")).status == "not_found"
 
 
@@ -73,9 +71,7 @@ async def test_a_404_is_not_found(configured, monkeypatch) -> None:
     "outcome",
     [
         httpx.ConnectError("down"),
-        httpx.HTTPStatusError(
-            "boom", request=httpx.Request("GET", "x"), response=response(503)
-        ),
+        http_status_error(503),
         response(200, {"unexpected": True}),
     ],
 )

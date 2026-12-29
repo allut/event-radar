@@ -68,7 +68,7 @@ def test_llm_calls_pass_a_prefetched_cache() -> None:
     single_call = {"app/llm/router.py", "app/llm/newsletter_extractor.py"}
     hits = [
         f"{_rel(path)}:{node.lineno}"
-        for path, tree in parse_files(_app_modules()).items()
+        for path, tree in parse_files(_app_modules(), (b"llm_json",)).items()
         if _rel(path) not in single_call
         for node in ast.walk(tree)
         if isinstance(node, ast.Call)
@@ -87,7 +87,7 @@ def test_response_bodies_are_read_through_the_shared_helpers() -> None:
     helper = "app/ingestion/http_client.py"
     hits = [
         f"{_rel(path)}:{node.lineno}"
-        for path, tree in parse_files(_app_modules()).items()
+        for path, tree in parse_files(_app_modules(), (b"json",)).items()
         if _rel(path) != helper
         for node in ast.walk(tree)
         if isinstance(node, ast.Call)
@@ -95,6 +95,47 @@ def test_response_bodies_are_read_through_the_shared_helpers() -> None:
         and node.func.attr == "json"
     ]
     assert hits == []
+
+
+def _fakes_a_response(node: ast.AST) -> bool:
+    """`resp.json = ...`, `resp.json.return_value = ...`, `MagicMock(json=...)`, or an
+    `HTTPStatusError` built by hand."""
+    if isinstance(node, ast.Assign):
+        for target in node.targets:
+            if (
+                isinstance(target, ast.Attribute)
+                and target.attr in {"return_value", "side_effect"}
+                and isinstance(target.value, ast.Attribute)
+            ):
+                target = target.value
+            if isinstance(target, ast.Attribute) and target.attr == "json":
+                return True
+    if isinstance(node, ast.Call):
+        name = _call_name(node)
+        return name == "HTTPStatusError" or (
+            name in {"AsyncMock", "MagicMock", "Mock"}
+            and any(kw.arg == "json" for kw in node.keywords)
+        )
+    return False
+
+
+def test_tests_build_real_http_responses() -> None:
+    """A response whose JSON is read, or an `HTTPStatusError`, comes from
+    tests/http_responses.py.
+
+    A mock's `.json()` answers whatever the test says, so the suite stayed green while
+    a real error body could not be read (#674) and while an HTML page sent with a 200
+    stopped the LLM chain (#747).
+    """
+    test_files = [path for path in files_under(TESTS_DIR) if path.suffix == ".py"]
+    hits = [
+        f"{path.relative_to(TESTS_DIR).as_posix()}:{node.lineno}"
+        for path, tree in parse_files(test_files, (b"json", b"HTTPStatusError")).items()
+        if path != TESTS_DIR / "http_responses.py"
+        for node in ast.walk(tree)
+        if _fakes_a_response(node)
+    ]
+    assert hits == [], "use json_response() or http_status_error()"
 
 
 def _columns_by_model() -> dict[str, set[str]]:
@@ -282,7 +323,7 @@ def test_new_tests_share_one_api_client() -> None:
     test_files = [path for path in files_under(TESTS_DIR) if path.suffix == ".py"]
     own = {
         path.relative_to(TESTS_DIR).as_posix()
-        for path, tree in parse_files(test_files).items()
+        for path, tree in parse_files(test_files, (b"ASGITransport",)).items()
         if path != TESTS_DIR / "conftest.py"
         and any(
             isinstance(node, ast.Call) and _call_name(node) == "ASGITransport"

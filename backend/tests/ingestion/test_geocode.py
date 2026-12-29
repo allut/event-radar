@@ -29,14 +29,9 @@ from app.ingestion.geocode import (
     normalize_address_for_geocoding,
 )
 from tests.conftest import deadlock_error, degraded_records
+from tests.http_responses import json_response, text_response
 
 _NOW = datetime.now(TALLINN_TZ)
-
-
-def _mock_response(json_data):
-    resp = MagicMock(spec=httpx.Response)
-    resp.json.return_value = json_data
-    return resp
 
 
 class TestNormalizeAddressForGeocoding:
@@ -195,7 +190,7 @@ class TestLookupAddress:
             },
         }
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
-            mock_get.return_value = _mock_response([tartu])
+            mock_get.return_value = json_response([tartu])
             hit = await lookup_address(MagicMock(), "Vanemuise 6, Tartu, Estonia")
         assert hit == GeocodeHit(58.378, 26.729, ("Tartu",))
         assert mock_get.call_args.kwargs["params"]["addressdetails"] == 1
@@ -203,14 +198,14 @@ class TestLookupAddress:
     @pytest.mark.asyncio
     async def test_match_without_address_details_has_no_place_names(self):
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
-            mock_get.return_value = _mock_response([{"lat": "59.437", "lon": "24.745"}])
+            mock_get.return_value = json_response([{"lat": "59.437", "lon": "24.745"}])
             hit = await lookup_address(MagicMock(), "Some Address, Tallinn")
         assert hit == GeocodeHit(59.437, 24.745, ())
 
     @pytest.mark.asyncio
     async def test_no_match_returns_none(self):
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
-            mock_get.return_value = _mock_response([])
+            mock_get.return_value = json_response([])
             assert await lookup_address(MagicMock(), "Nowhere 1, Estonia") is None
 
 
@@ -218,14 +213,14 @@ class TestGeocodeAddress:
     @pytest.mark.asyncio
     async def test_returns_lat_lng_from_first_result(self):
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
-            mock_get.return_value = _mock_response([{"lat": "59.437", "lon": "24.745"}])
+            mock_get.return_value = json_response([{"lat": "59.437", "lon": "24.745"}])
             result = await geocode_address(MagicMock(), "Some Address, Tallinn")
         assert result == (59.437, 24.745)
 
     @pytest.mark.asyncio
     async def test_empty_results_returns_none_and_logs_warning(self, caplog):
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
-            mock_get.return_value = _mock_response([])
+            mock_get.return_value = json_response([])
             with caplog.at_level(logging.WARNING, logger="app.ingestion.geocode"):
                 result = await geocode_address(
                     MagicMock(), "Nowhere tn 1, Estonia", original="Nowhere tänav 1"
@@ -235,10 +230,8 @@ class TestGeocodeAddress:
 
     @pytest.mark.asyncio
     async def test_non_json_response_returns_none(self):
-        resp = MagicMock(spec=httpx.Response)
-        resp.json.side_effect = ValueError("Expecting value: line 1 column 1")
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
-            mock_get.return_value = resp
+            mock_get.return_value = text_response("<html>")
             result = await geocode_address(MagicMock(), "Some Address, Tallinn")
         assert result is None
 
@@ -247,7 +240,7 @@ class TestGeocodeAddress:
         """A match outside TALLINN_REGION_BBOX (e.g. Kopli village on Saaremaa
         instead of Tallinn's Kopli district) is treated as no match — Bug A."""
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
-            mock_get.return_value = _mock_response([{"lat": "58.51", "lon": "22.71"}])
+            mock_get.return_value = json_response([{"lat": "58.51", "lon": "22.71"}])
             with caplog.at_level(logging.WARNING, logger="app.ingestion.geocode"):
                 result = await geocode_address(
                     MagicMock(), "Kopli, Estonia", original="Kopli"
@@ -258,7 +251,7 @@ class TestGeocodeAddress:
     @pytest.mark.asyncio
     async def test_in_bbox_match_still_stored(self):
         with patch("app.ingestion.geocode.nominatim.http_get") as mock_get:
-            mock_get.return_value = _mock_response([{"lat": "59.45", "lon": "24.69"}])
+            mock_get.return_value = json_response([{"lat": "59.45", "lon": "24.69"}])
             result = await geocode_address(MagicMock(), "Kopli, Tallinn, Estonia")
         assert result == (59.45, 24.69)
 
