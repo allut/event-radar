@@ -11,19 +11,14 @@ REPO = Path(__file__).resolve().parents[2]
 SETTINGS = REPO / ".claude" / "settings.json"
 
 
-def _configured_command(hook: str) -> str:
-    """The command Claude Code runs for the hook. Running the script any other way
-    would hide a command that fails, such as one that needs the executable bit."""
-    groups = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
-    commands = [h["command"] for group in groups for h in group["hooks"]]
-    [command] = [c for c in commands if hook in c]
-    return str(command)
-
-
-def _denied(hook: str, command: str) -> bool:
+def _denied(command: str, project: Path = REPO) -> bool:
+    """Whether the command Claude Code is configured to run denies `command`. Running a
+    hook any other way would hide a configured command that fails."""
+    [group] = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
+    [hook] = group["hooks"]
     result = subprocess.run(
-        ["sh", "-c", _configured_command(hook)],
-        env={**os.environ, "CLAUDE_PROJECT_DIR": str(REPO)},
+        ["sh", "-c", hook["command"]],
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(project)},
         input=json.dumps({
             "tool_name": "Bash",
             "tool_input": {"command": command},
@@ -31,12 +26,42 @@ def _denied(hook: str, command: str) -> bool:
         }),
         capture_output=True,
         text=True,
-        check=True,
     )
     if not result.stdout:
+        assert result.returncode == 0, result.stderr
         return False
     decision = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
     return bool(decision == "deny")
+
+
+DENY = (
+    """cat >/dev/null; echo '{"hookSpecificOutput": {"permissionDecision": "deny"}}'"""
+)
+
+
+@pytest.mark.parametrize("others", ["cat >/dev/null", "exit 1", DENY])
+def test_a_new_hook_file_works_without_being_registered(
+    tmp_path: Path, others: str
+) -> None:
+    """A running Claude Code keeps the settings it started with, so only the runner is
+    in them. One hook that passes, breaks or denies doesn't hide the others."""
+    hooks = tmp_path / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    runner = ".claude/run-bash-hooks.sh"
+    (tmp_path / runner).write_text((REPO / runner).read_text())
+    (hooks / "a.sh").write_text(others)
+    (hooks / "b.sh").write_text(DENY)
+    (hooks / "c.sh").write_text(others)
+    assert _denied("ls", project=tmp_path)
+
+
+def test_local_hooks_are_left_to_the_local_settings(tmp_path: Path) -> None:
+    hooks = tmp_path / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    runner = ".claude/run-bash-hooks.sh"
+    (tmp_path / runner).write_text((REPO / runner).read_text())
+    (hooks / "mine.local.sh").write_text(DENY)
+    assert not _denied("ls", project=tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -53,7 +78,7 @@ def _denied(hook: str, command: str) -> bool:
     ],
 )
 def test_gh_issue_comments_without_json_is_denied(command: str) -> None:
-    assert _denied("gh-issue-view-json.sh", command)
+    assert _denied(command)
 
 
 @pytest.mark.parametrize(
@@ -68,7 +93,7 @@ def test_gh_issue_comments_without_json_is_denied(command: str) -> None:
     ],
 )
 def test_other_gh_commands_pass(command: str) -> None:
-    assert not _denied("gh-issue-view-json.sh", command)
+    assert not _denied(command)
 
 
 @pytest.mark.parametrize(
@@ -83,7 +108,7 @@ def test_other_gh_commands_pass(command: str) -> None:
     ],
 )
 def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
-    assert _denied("grep-recursive-git-grep.sh", command)
+    assert _denied(command)
 
 
 @pytest.mark.parametrize(
@@ -97,7 +122,7 @@ def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
     ],
 )
 def test_other_greps_pass(command: str) -> None:
-    assert not _denied("grep-recursive-git-grep.sh", command)
+    assert not _denied(command)
 
 
 @pytest.mark.parametrize(
@@ -123,7 +148,7 @@ def test_other_greps_pass(command: str) -> None:
     ],
 )
 def test_piping_a_check_without_pipefail_is_denied(command: str) -> None:
-    assert _denied("piped-check-pipefail.sh", command)
+    assert _denied(command)
 
 
 @pytest.mark.parametrize(
@@ -143,4 +168,4 @@ def test_piping_a_check_without_pipefail_is_denied(command: str) -> None:
     ],
 )
 def test_checks_that_keep_their_exit_code_pass(command: str) -> None:
-    assert not _denied("piped-check-pipefail.sh", command)
+    assert not _denied(command)
