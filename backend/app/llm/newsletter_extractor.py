@@ -54,8 +54,8 @@ def newsletter_prompt_fields(subject: str, text_body: str) -> dict[str, str]:
 
 
 def read_newsletter_events(raw: dict[str, Any]) -> list[Any]:
-    """The items in an LLM answer; the caller skips an invalid one. Raises
-    ValueError when the answer holds no list."""
+    """The items in an LLM answer; the caller skips an invalid one. No ``events`` key
+    means no items. Raises ValueError when ``events`` is not a list."""
     events = raw.get("events", [])
     if not isinstance(events, list):
         raise ValueError("events is not a list")
