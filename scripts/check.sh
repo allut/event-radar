@@ -151,6 +151,16 @@ frontend_checks() {
   fi
 }
 
+# Only told, never a failure: some tests are renamed or deleted on purpose.
+if ! $staged_only; then
+  step "test names"
+  gone=$(python scripts/compare-test-names.py HEAD --worktree | grep '^missing' || true)
+  if [ -n "$gone" ]; then
+    echo "check: tests HEAD has and your changes don't. Fine if you meant to rename or delete them:"
+    echo "$gone"
+  fi
+fi
+
 step
 lanes=$(mktemp -d)
 trap 'rm -rf "$lanes"' EXIT
