@@ -1005,6 +1005,7 @@ class TestFetchRawDetailFetch:
         assert not evil_fetched
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("public_hosts")
     async def test_detail_302_redirect_is_followed(self):
         """A 302 to a localized detail path must be followed, not dropped (regression)."""
         base = settings.FIENTA_BASE_URL
@@ -1034,6 +1035,7 @@ class TestFetchRawDetailFetch:
         assert result[0]["_detail"]["price_min"] == 15.0
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("public_hosts")
     async def test_cross_host_redirect_is_blocked(self):
         """A redirect to a different host must be rejected (SSRF guard), even
         though follow_redirects=True is set on the client."""

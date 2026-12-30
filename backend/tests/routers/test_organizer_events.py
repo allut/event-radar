@@ -642,6 +642,13 @@ class TestSubmitEvent:
 
 
 class TestUpdateOwnEvent:
+    @pytest.fixture(autouse=True)
+    def _no_restriction_reassess(self, monkeypatch):
+        """An edit asks the LLM whether the event may still be promoted."""
+        monkeypatch.setattr(
+            "app.routers.organizer_events.reassess_after_edit", AsyncMock()
+        )
+
     @pytest.mark.asyncio
     async def test_rejects_edit_of_cancelled_event(
         self, mock_db, make_request, make_organizer

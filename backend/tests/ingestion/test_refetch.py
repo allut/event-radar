@@ -705,6 +705,7 @@ class TestPerHostParallelism:
         assert hosts_active_together == 2  # parallel across hosts
 
 
+@pytest.mark.usefixtures("public_hosts")
 class TestSsrfHostGuard:
     """The allowed-host set passed to host_guard_hook must come from
     ALLOWED_SOURCE_HOSTS, not from the raw candidate URLs — otherwise a

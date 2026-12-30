@@ -1,6 +1,7 @@
 import itertools
 import logging
 import os
+import socket
 import subprocess
 
 # Must be set before any app module import so pydantic-settings can validate Settings.
@@ -20,6 +21,7 @@ from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event as sa_event
 from sqlalchemy import select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from starlette.requests import Request
@@ -42,6 +44,7 @@ from app.constants.ops import (
 from app.constants.promotions import PROMOTION_STATUS_PAID
 from app.constants.runtime_config import RUNTIME_KIND_TUNABLE
 from app.db import get_db
+from app.ingestion import http_client
 from app.models.ingestion import Source
 from app.models.claims import Claim, Publisher
 from app.models.events import Event, EventSource
@@ -69,6 +72,38 @@ def _quiet_sql_log() -> None:
     """In development the app logs every SQL statement, which would bury a failing
     test's own output. Set before each test: importing app.main turns it back on."""
     logging.getLogger(SQLALCHEMY_ENGINE_LOGGER_NAME).setLevel(logging.WARNING)
+
+
+@pytest.fixture(autouse=True)
+def _no_outside_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Fail a test that looks up a host other than this machine or the test database.
+    The app treats the refused lookup as an outage and often carries on, so the test
+    fails here, after it ran."""
+    from app.config import settings
+
+    real_lookup = socket.getaddrinfo
+    allowed = {"localhost", "127.0.0.1", "::1", make_url(settings.DATABASE_URL).host}
+    outside: list[str] = []
+
+    def lookup(host: str | bytes | None, *args: Any, **kwargs: Any) -> Any:
+        name = host.decode() if isinstance(host, bytes) else host
+        if name is None or name in allowed:
+            return real_lookup(host, *args, **kwargs)
+        outside.append(name)
+        raise socket.gaierror(f"no outside network in tests: {name}")
+
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    http_client._dns_verdict_cache.clear()  # a cached verdict would skip the lookup
+    yield
+    http_client._dns_verdict_cache.clear()
+    assert not outside, f"looked up outside hosts, so stub the call: {outside}"
+
+
+@pytest.fixture
+def public_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every host passes the SSRF guard's DNS check, for a test whose transport is mocked
+    but whose fetch is still guarded. The guard's other checks run as usual."""
+    monkeypatch.setattr(http_client, "resolves_to_private_ip", lambda hostname: False)
 
 
 @pytest.fixture(autouse=True)

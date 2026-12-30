@@ -116,6 +116,7 @@ class TestExtractContactDomain:
         assert extract_contact_domain(html) is None
 
 
+@pytest.mark.usefixtures("public_hosts")
 class TestResolvePromoterContact:
     @pytest.mark.asyncio
     async def test_resolving_promoter_returns_controllable_domain(self):

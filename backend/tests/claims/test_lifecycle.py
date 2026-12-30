@@ -1194,16 +1194,11 @@ class TestRecheckThatCannotBeCompleted:
         assert claim.verification_mechanism == CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW
 
 
+@pytest.mark.usefixtures("public_hosts")
 class TestRecheckOfAPiletileviClaim:
     """A Piletilevi check reads the event page, the promoter page, then DNS."""
 
     PROMOTER_DOMAIN = "own-domain.example"
-
-    @pytest.fixture(autouse=True)
-    def _offline(self, monkeypatch):
-        monkeypatch.setattr(
-            "app.ingestion.http_client.resolves_to_private_ip", lambda hostname: False
-        )
 
     @pytest.fixture
     def claim(self):
