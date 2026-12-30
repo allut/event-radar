@@ -336,6 +336,8 @@ async def _run_verification(
     token: str,
     event_page_html: str | None = None,
 ) -> VerificationResult:
+    """Check the claim's proof once. Raises httpx.HTTPError when the check couldn't be
+    completed, which is not a result: each caller decides what that means (#750)."""
     if kind == CLAIM_KIND_SERIES:
         # (#428) No auto-grant path for a Series claim, ever — the
         # Trusted-claimant fast-track that used to sit here is deleted, not
@@ -343,47 +345,39 @@ async def _run_verification(
         return series_claim_result()
 
     source_slug = es.source.slug if es.source else None
-    try:
-        if source_slug == SOURCE_SLUG_FIENTA:
-            organizer_external_id = es.publisher.external_id if es.publisher else None
-            if organizer_external_id is None or es.external_id is None:
+    if source_slug == SOURCE_SLUG_FIENTA:
+        organizer_external_id = es.publisher.external_id if es.publisher else None
+        if organizer_external_id is None or es.external_id is None:
+            return series_claim_result()
+        base_url = es.source.config.get("base_url", settings.FIENTA_BASE_URL)
+        return await verify_fienta_publisher_claim(
+            client, base_url, organizer_external_id, es.external_id, token
+        )
+    if source_slug in (SOURCE_SLUG_KUMU, SOURCE_SLUG_ESTONIA_CONCERT_HALL):
+        return await verify_institutional_publisher_claim(client, source_slug, token)
+    if source_slug == SOURCE_SLUG_PILETILEVI and event is not None and event.url:
+        # (#439) Reuse target resolution's already-fetched event.url HTML
+        # on the create_claim path instead of a second live fetch of the
+        # same page — event_page_html is None on recheck_claim (which
+        # never calls resolve_claim_target_live) and for a Publisher
+        # already stamped before this claim was created, so this still
+        # falls back to fetching it here in either case.
+        html = event_page_html
+        if html is None:
+            try:
+                response = await http_get_stored_url(client, event.url)
+            except ValueError:
+                # SSRF guard refused the stored URL (not an allowlisted
+                # https host): a listing we can't check, so an admin decides.
+                log.warning(
+                    "claim verification: event url not fetchable, falling "
+                    "back to admin review: source=%s",
+                    source_slug,
+                )
                 return series_claim_result()
-            base_url = es.source.config.get("base_url", settings.FIENTA_BASE_URL)
-            return await verify_fienta_publisher_claim(
-                client, base_url, organizer_external_id, es.external_id, token
-            )
-        if source_slug in (SOURCE_SLUG_KUMU, SOURCE_SLUG_ESTONIA_CONCERT_HALL):
-            return await verify_institutional_publisher_claim(
-                client, source_slug, token
-            )
-        if source_slug == SOURCE_SLUG_PILETILEVI and event is not None and event.url:
-            # (#439) Reuse target resolution's already-fetched event.url HTML
-            # on the create_claim path instead of a second live fetch of the
-            # same page — event_page_html is None on recheck_claim (which
-            # never calls resolve_claim_target_live) and for a Publisher
-            # already stamped before this claim was created, so this still
-            # falls back to fetching it here in either case.
-            html = event_page_html
-            if html is None:
-                try:
-                    response = await http_get_stored_url(client, event.url)
-                except ValueError:
-                    # SSRF guard refused the stored URL (not an allowlisted
-                    # https host) — same fallback as a failed fetch below.
-                    log.warning(
-                        "claim verification: event url not fetchable, falling "
-                        "back to admin review: source=%s",
-                        source_slug,
-                    )
-                    return series_claim_result()
-                html = response.text
-            return await verify_piletilevi_claim(
-                client, html, event.url, token, organizer_email
-            )
-    except httpx.HTTPError:
-        log.warning(
-            "claim verification fetch failed, falling back to admin review: source=%s",
-            source_slug,
+            html = response.text
+        return await verify_piletilevi_claim(
+            client, html, event.url, token, organizer_email
         )
     # No dispatchable mechanism (e.g. a Publisher with no live listing left to
     # verify against) falls back to admin review, same as an unresolved
@@ -674,15 +668,22 @@ async def create_claim(
     # commit below, after this claim's own verification result is known.
     await db.flush()
 
-    result = await _run_verification(
-        client,
-        kind=target.kind,
-        organizer_email=organizer.email,
-        es=es,
-        event=event,
-        token=claim.proof_token,
-        event_page_html=target.event_page_html,
-    )
+    try:
+        result = await _run_verification(
+            client,
+            kind=target.kind,
+            organizer_email=organizer.email,
+            es=es,
+            event=event,
+            token=claim.proof_token,
+            event_page_html=target.event_page_html,
+        )
+    except httpx.HTTPError:
+        log.warning(
+            "claim verification fetch failed, falling back to admin review: source=%s",
+            es.source.slug,
+        )
+        result = series_claim_result()
     claim.verification_mechanism = result.mechanism
     claim.verification_domain = result.domain
     claim.verification_contact = result.contact
@@ -834,19 +835,28 @@ async def recheck_claim(
         raise ClaimError(HTTPStatus.UNPROCESSABLE_ENTITY, ERROR_CLAIM_NOT_CLAIMABLE)
     event = await db.get(Event, es.event_id)
 
-    result = await _run_verification(
-        client,
-        kind=claim.kind,
-        organizer_email=organizer.email,
-        es=es,
-        event=event,
-        token=claim.proof_token,
-    )
-    claim.verification_mechanism = result.mechanism
-    claim.verification_domain = result.domain
-    claim.verification_contact = result.contact
+    auto_granted = False
+    try:
+        result = await _run_verification(
+            client,
+            kind=claim.kind,
+            organizer_email=organizer.email,
+            es=es,
+            event=event,
+            token=claim.proof_token,
+        )
+    except httpx.HTTPError:
+        # (#750) Says nothing about the proof: the claim stays recheckable.
+        log.warning(
+            "claim recheck fetch failed, claim left as it was: source=%s",
+            es.source.slug,
+        )
+    else:
+        claim.verification_mechanism = result.mechanism
+        claim.verification_domain = result.domain
+        claim.verification_contact = result.contact
+        auto_granted = result.outcome == CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT
     claim.last_checked_at = datetime.now(TALLINN_TZ)
-    auto_granted = result.outcome == CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT
     try:
         if auto_granted and not await transition_pending_claim(
             db, claim, CLAIM_STATUS_APPROVED, claim.last_checked_at

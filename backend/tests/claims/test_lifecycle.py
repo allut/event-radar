@@ -2,11 +2,13 @@
 wired to #412's verification engine via mocked db + httpx client."""
 
 from datetime import datetime, timedelta, timezone
+from itertools import product
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
 from sqlalchemy.exc import IntegrityError
+from tenacity import wait_none
 
 from app.claims.lifecycle import (
     ClaimError,
@@ -41,8 +43,11 @@ from app._generated.shared_constants import (
     CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
     CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
     CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
+    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
+    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
 )
 from app.constants.claims import (
+    CLAIM_DNS_DOH_URL,
     CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
     CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
     ERROR_CLAIM_NOT_CLAIMABLE,
@@ -58,7 +63,14 @@ from app.constants.ingestion import (
     SOURCE_SLUG_PILETILEVI,
 )
 from app.events.queries import event_series_key, serialize_event_series_key
-from tests.claims.conftest import fake_event_source
+from app.ingestion.http_client import http_get
+from tests.claims.conftest import (
+    PILETILEVI_EVENT_URL,
+    event_page_with_promoter,
+    fake_event_source,
+    promoter_page,
+)
+from tests.http_responses import json_response, text_response
 
 
 def _fake_claim(**overrides) -> MagicMock:
@@ -627,23 +639,43 @@ class TestRunVerificationSsrfGuard:
         client.get.assert_not_called()
 
 
+def _time_out(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadTimeout("timed out", request=request)
+
+
+FAILED_CHECKS = {
+    "timeout": _time_out,
+    "error status": lambda request: httpx.Response(404),
+    "unreadable body": lambda request: httpx.Response(200, text="<html>busy</html>"),
+    "wrong JSON": lambda request: httpx.Response(200, json=[]),
+}
+
+
+@pytest.fixture
+def skip_retry_wait(monkeypatch):
+    monkeypatch.setattr(http_get.retry, "wait", wait_none())
+
+
+@pytest.mark.usefixtures("skip_retry_wait")
+@pytest.mark.parametrize("handler", FAILED_CHECKS.values(), ids=FAILED_CHECKS)
 @pytest.mark.parametrize("source_slug", [SOURCE_SLUG_KUMU, SOURCE_SLUG_FIENTA])
-@pytest.mark.parametrize("body", ["<html>Bad gateway</html>", "[]"])
-async def test_an_unreadable_verification_reply_falls_back_to_admin_review(
-    make_event, source_slug, body
+async def test_a_failed_check_at_creation_falls_back_to_admin_review(
+    mock_db, make_organizer, make_event, source_slug, handler
 ):
-    es = fake_event_source(publisher_id=33, source_slug=source_slug)
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, text=body))
-    async with httpx.AsyncClient(transport=transport) as client:
-        result = await _run_verification(
-            client,
-            kind=CLAIM_KIND_PUBLISHER,
-            organizer_email="org@example.com",
-            es=es,
-            event=make_event(),
-            token="tok",
+    es = fake_event_source(publisher_id=99, source_slug=source_slug)
+    publisher_lookup = [MagicMock(id=99)] if source_slug == SOURCE_SLUG_KUMU else []
+    mock_db.scalar = AsyncMock(side_effect=[0, es, *publisher_lookup, None, None])
+    mock_db.get.return_value = make_event()
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        claim, created = await create_claim(
+            mock_db, client, make_organizer(organizer_id=5), event_id=10
         )
-    assert result == series_claim_result()
+
+    assert created is True
+    assert claim.kind == CLAIM_KIND_PUBLISHER
+    assert claim.status == CLAIM_STATUS_PENDING
+    assert claim.verification_mechanism == CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW
 
 
 class TestGetOwnClaim:
@@ -1086,6 +1118,181 @@ class TestRecheckClaim:
         args, kwargs = send_mock.call_args
         assert args == (organizer.email, "Jazz Night", "", organizer.locale)
         assert "http_client" in kwargs
+
+
+@pytest.fixture
+def recheck(mock_db, make_organizer, make_event, skip_retry_wait):
+    """Recheck `claim` against `es`, every request answered by `handler`."""
+
+    async def _recheck(claim, es, handler, event=None):
+        mock_db.scalar = AsyncMock(side_effect=[claim, es])
+        mock_db.get.return_value = event or make_event()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await recheck_claim(
+                mock_db, client, make_organizer(organizer_id=5), claim_id=1
+            )
+
+    return _recheck
+
+
+class TestRecheckThatCannotBeCompleted:
+    """(#750) A check nobody could complete says nothing about the proof, so the
+    claim stays as it was and the organizer can press "Check now" again."""
+
+    @pytest.mark.parametrize("handler", FAILED_CHECKS.values(), ids=FAILED_CHECKS)
+    async def test_a_fienta_claim_stays_recheckable(self, mock_db, recheck, handler):
+        claim = _fake_claim(verification_domain=None, verification_contact=None)
+        checked_before = claim.last_checked_at
+
+        await recheck(claim, fake_event_source(publisher_id=99), handler)
+
+        assert claim.status == CLAIM_STATUS_PENDING
+        assert claim.verification_mechanism == CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN
+        assert claim.verification_domain is None
+        assert claim.verification_contact is None
+        assert claim.last_checked_at > checked_before
+        mock_db.commit.assert_awaited_once()
+
+    @pytest.mark.parametrize("handler", FAILED_CHECKS.values(), ids=FAILED_CHECKS)
+    async def test_a_dns_claim_keeps_its_domain(self, recheck, handler):
+        claim = _fake_claim(
+            verification_mechanism=CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
+            verification_domain=KUMU_VERIFICATION_DOMAIN,
+            verification_contact=None,
+        )
+        es = fake_event_source(publisher_id=99, source_slug=SOURCE_SLUG_KUMU)
+
+        await recheck(claim, es, handler)
+
+        assert claim.status == CLAIM_STATUS_PENDING
+        assert claim.verification_mechanism == CLAIM_VERIFICATION_MECHANISM_DNS_TXT
+        assert claim.verification_domain == KUMU_VERIFICATION_DOMAIN
+
+    @pytest.mark.parametrize("handler", FAILED_CHECKS.values(), ids=FAILED_CHECKS)
+    async def test_the_next_recheck_grants_the_claim_once_the_proof_is_read(
+        self, recheck, handler
+    ):
+        claim = _fake_claim()
+        es = fake_event_source(publisher_id=99)
+        listing = {"events": [{"id": es.external_id, "description": claim.proof_token}]}
+
+        await recheck(claim, es, handler)
+        with patch(
+            "app.claims.lifecycle.send_claim_granted_email", new_callable=AsyncMock
+        ):
+            await recheck(claim, es, lambda request: json_response(listing))
+
+        assert claim.status == CLAIM_STATUS_APPROVED
+
+    async def test_a_listing_with_no_event_id_still_goes_to_admin_review(self, recheck):
+        """No recheck could ever check it, unlike a fetch that failed."""
+        claim = _fake_claim()
+        es = fake_event_source(publisher_id=99, external_id=None)
+
+        await recheck(claim, es, FAILED_CHECKS["timeout"])
+
+        assert claim.verification_mechanism == CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW
+
+
+class TestRecheckOfAPiletileviClaim:
+    """A Piletilevi check reads the event page, the promoter page, then DNS."""
+
+    PROMOTER_DOMAIN = "own-domain.example"
+
+    @pytest.fixture(autouse=True)
+    def _offline(self, monkeypatch):
+        monkeypatch.setattr(
+            "app.ingestion.http_client.resolves_to_private_ip", lambda hostname: False
+        )
+
+    @pytest.fixture
+    def claim(self):
+        return _fake_claim(
+            verification_mechanism=CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
+            verification_domain=self.PROMOTER_DOMAIN,
+            verification_contact=None,
+        )
+
+    @pytest.fixture
+    def recheck_piletilevi(self, recheck, make_event, claim):
+        """Recheck `claim`, with `replies` in place of the default ones by step."""
+
+        async def _recheck(**replies):
+            def handler(request):
+                if request.url.host == httpx.URL(CLAIM_DNS_DOH_URL).host:
+                    step, default = "dns", json_response({"Status": 0})
+                elif "/promoters/" in request.url.path:
+                    page = promoter_page(f"mailto:info@{self.PROMOTER_DOMAIN}")
+                    step, default = "promoter_page", text_response(page)
+                else:
+                    step, default = (
+                        "event_page",
+                        text_response(event_page_with_promoter()),
+                    )
+                asked.append(step)
+                return replies[step](request) if step in replies else default
+
+            asked: list[str] = []
+            es = fake_event_source(publisher_id=99, source_slug=SOURCE_SLUG_PILETILEVI)
+            event = make_event()
+            event.url = PILETILEVI_EVENT_URL
+            await recheck(claim, es, handler, event)
+            return asked
+
+        return _recheck
+
+    @pytest.mark.parametrize(
+        ("failing", "failure"),
+        [
+            *product(
+                ("event_page", "promoter_page", "dns"), ("timeout", "error status")
+            ),
+            # Any HTML is a readable page, so only the DNS reply can be unreadable.
+            ("dns", "unreadable body"),
+            ("dns", "wrong JSON"),
+        ],
+    )
+    async def test_whichever_fetch_fails_the_claim_stays_recheckable(
+        self, claim, recheck_piletilevi, failing, failure
+    ):
+        checked_before = claim.last_checked_at
+
+        asked = await recheck_piletilevi(**{failing: FAILED_CHECKS[failure]})
+
+        assert asked[-1] == failing
+        assert claim.status == CLAIM_STATUS_PENDING
+        assert (
+            claim.verification_mechanism
+            == CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER
+        )
+        assert claim.verification_domain == self.PROMOTER_DOMAIN
+        assert claim.verification_contact is None
+        assert claim.last_checked_at > checked_before
+
+    async def test_a_promoter_that_no_longer_resolves_goes_to_admin_review(
+        self, claim, recheck_piletilevi
+    ):
+        await recheck_piletilevi(
+            event_page=lambda request: text_response("<html></html>")
+        )
+
+        assert claim.verification_mechanism == CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW
+        assert claim.verification_domain is None
+
+    async def test_a_promoter_now_showing_only_a_mailbox_becomes_a_mailbox_claim(
+        self, claim, recheck_piletilevi
+    ):
+        page = promoter_page("mailto:promoter@gmail.com")
+
+        await recheck_piletilevi(promoter_page=lambda request: text_response(page))
+
+        assert claim.status == CLAIM_STATUS_PENDING
+        assert (
+            claim.verification_mechanism
+            == CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX
+        )
+        assert claim.verification_domain is None
+        assert claim.verification_contact == "promoter@gmail.com"
 
 
 class TestClaimStatusFromClaim:

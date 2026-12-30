@@ -15,37 +15,11 @@ from app.claims.piletilevi_promoter import (
     resolve_promoter_contact,
     resolve_promoter_url,
 )
-
-_EVENT_URL = "https://www.piletilevi.ee/en/tickets/VG7HG4DQLY/some-event"
-
-
-def _event_page_with_promoter(
-    promoter_url="/en/promoters/00-00-0001/example-circus-ou",
-):
-    graph = {
-        "@context": "https://schema.org",
-        "@graph": [
-            {
-                "@id": f"{_EVENT_URL}#event",
-                "@type": "Event",
-                "name": "Some Event",
-                "organizer": {
-                    "@id": "https://www.piletilevi.ee/#/schema/organization/1"
-                },
-            },
-            {
-                "@id": "https://www.piletilevi.ee/#/schema/organization/1",
-                "@type": "Organization",
-                "name": "Example Circus OÜ",
-                "url": promoter_url,
-            },
-        ],
-    }
-    return (
-        "<html><body>"
-        f'<script type="application/ld+json">{json.dumps(graph)}</script>'
-        "</body></html>"
-    )
+from tests.claims.conftest import (
+    PILETILEVI_EVENT_URL,
+    event_page_with_promoter,
+    promoter_page,
+)
 
 
 def _event_page_no_specific_promoter():
@@ -54,7 +28,7 @@ def _event_page_no_specific_promoter():
     graph = {
         "@graph": [
             {
-                "@id": f"{_EVENT_URL}#event",
+                "@id": f"{PILETILEVI_EVENT_URL}#event",
                 "@type": "Event",
                 "name": "Some Event",
                 "organizer": {"@id": "https://www.piletilevi.ee/#identity"},
@@ -74,21 +48,11 @@ def _event_page_no_specific_promoter():
     )
 
 
-def _promoter_page(mailto="mailto:examplecircus@own-domain.example"):
-    return (
-        "<html><body>"
-        "<h3>Contacts and additional details</h3>"
-        "<div><span>Example Circus OÜ</span>"
-        f'<a href="{mailto}">contact</a></div>'
-        "</body></html>"
-    )
-
-
 class TestResolvePromoterUrl:
     def test_resolves_organizer_ref_to_absolute_promoter_url(self):
-        html = _event_page_with_promoter()
+        html = event_page_with_promoter()
 
-        result = resolve_promoter_url(html, _EVENT_URL)
+        result = resolve_promoter_url(html, PILETILEVI_EVENT_URL)
 
         assert (
             result
@@ -98,26 +62,26 @@ class TestResolvePromoterUrl:
     def test_organizer_resolving_to_site_identity_returns_none(self):
         html = _event_page_no_specific_promoter()
 
-        assert resolve_promoter_url(html, _EVENT_URL) is None
+        assert resolve_promoter_url(html, PILETILEVI_EVENT_URL) is None
 
     def test_no_organizer_field_returns_none(self):
         html = "<html><body>no jsonld here</body></html>"
 
-        assert resolve_promoter_url(html, _EVENT_URL) is None
+        assert resolve_promoter_url(html, PILETILEVI_EVENT_URL) is None
 
     def test_off_host_promoter_url_is_rejected(self):
         """SSRF guard: an organizer node's `url` is untrusted page content —
         an absolute off-host URL must never be handed to http_get()."""
-        html = _event_page_with_promoter(
+        html = event_page_with_promoter(
             promoter_url="https://attacker.example/x/promoters/1"
         )
 
-        assert resolve_promoter_url(html, _EVENT_URL) is None
+        assert resolve_promoter_url(html, PILETILEVI_EVENT_URL) is None
 
 
 class TestExtractContactEmail:
     def test_extracts_raw_mailto_address(self):
-        html = _promoter_page("mailto:Examplecircus@Own-Domain.example")
+        html = promoter_page("mailto:Examplecircus@Own-Domain.example")
 
         assert extract_contact_email(html) == "examplecircus@own-domain.example"
 
@@ -125,7 +89,7 @@ class TestExtractContactEmail:
         """Unlike extract_contact_domain, the raw mailbox is kept even on a
         free/shared provider (#428) — the mailbox-match path checks exact
         account-email identity, not DNS control."""
-        html = _promoter_page("mailto:examplecircus@gmail.com")
+        html = promoter_page("mailto:examplecircus@gmail.com")
 
         assert extract_contact_email(html) == "examplecircus@gmail.com"
 
@@ -137,12 +101,12 @@ class TestExtractContactEmail:
 
 class TestExtractContactDomain:
     def test_extracts_domain_from_mailto(self):
-        html = _promoter_page("mailto:examplecircus@own-domain.example")
+        html = promoter_page("mailto:examplecircus@own-domain.example")
 
         assert extract_contact_domain(html) == "own-domain.example"
 
     def test_free_email_provider_domain_is_excluded(self):
-        html = _promoter_page("mailto:examplecircus@mail.ee")
+        html = promoter_page("mailto:examplecircus@mail.ee")
 
         assert extract_contact_domain(html) is None
 
@@ -157,12 +121,12 @@ class TestResolvePromoterContact:
     async def test_resolving_promoter_returns_controllable_domain(self):
         async def handler(request):
             return httpx.Response(
-                200, text=_promoter_page("mailto:info@own-domain.example")
+                200, text=promoter_page("mailto:info@own-domain.example")
             )
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             result = await resolve_promoter_contact(
-                client, _event_page_with_promoter(), _EVENT_URL
+                client, event_page_with_promoter(), PILETILEVI_EVENT_URL
             )
 
         assert result.domain == "own-domain.example"
@@ -179,7 +143,7 @@ class TestResolvePromoterContact:
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             result = await resolve_promoter_contact(
-                client, _event_page_no_specific_promoter(), _EVENT_URL
+                client, _event_page_no_specific_promoter(), PILETILEVI_EVENT_URL
             )
 
         assert result is None
@@ -191,11 +155,11 @@ class TestResolvePromoterContact:
         the raw address survives as mailbox-match evidence."""
 
         async def handler(request):
-            return httpx.Response(200, text=_promoter_page("mailto:info@gmail.com"))
+            return httpx.Response(200, text=promoter_page("mailto:info@gmail.com"))
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             result = await resolve_promoter_contact(
-                client, _event_page_with_promoter(), _EVENT_URL
+                client, event_page_with_promoter(), PILETILEVI_EVENT_URL
             )
 
         assert result.domain is None
@@ -208,7 +172,7 @@ class TestResolvePromoterContact:
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             result = await resolve_promoter_contact(
-                client, _event_page_with_promoter(), _EVENT_URL
+                client, event_page_with_promoter(), PILETILEVI_EVENT_URL
             )
 
         assert result.domain is None

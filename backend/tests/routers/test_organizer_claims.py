@@ -5,6 +5,7 @@ calling the endpoint functions directly against a mocked db."""
 import http
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 from fastapi import HTTPException
 
@@ -27,6 +28,7 @@ from app.constants.claims import (
     ERROR_DAILY_CLAIM_LIMIT,
 )
 from app.constants.events import ERROR_EVENT_NOT_FOUND
+from tests.claims.conftest import fake_event_source
 
 
 def _fake_claim(**overrides) -> MagicMock:
@@ -285,6 +287,38 @@ class TestRecheckOwnClaim:
             )
 
         assert result["status"] == CLAIM_STATUS_APPROVED
+
+    async def test_a_failed_check_leaves_the_recheck_button(
+        self, mock_db, make_request, make_organizer, make_event, monkeypatch
+    ):
+        """(#750) It used to move the claim to admin review for good."""
+        from app.routers.organizer_claims import recheck_own_claim
+
+        claim = _fake_claim()
+        mock_db.scalar = AsyncMock(
+            side_effect=[claim, fake_event_source(publisher_id=99)]
+        )
+        mock_db.get.return_value = make_event()
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda request: httpx.Response(404))
+        )
+        monkeypatch.setattr(
+            "app.routers.organizer_claims.httpx.AsyncClient", lambda **kwargs: client
+        )
+
+        result = await recheck_own_claim(
+            1,
+            make_request(method="POST", path="/organizer/claims/1/recheck"),
+            current_organizer=make_organizer(organizer_id=5),
+            db=mock_db,
+        )
+
+        assert result["status"] == CLAIM_STATUS_PENDING
+        assert (
+            result["verification_mechanism"]
+            == CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN
+        )
+        assert result["can_recheck"] is True
 
 
 class TestGetClaimForEvent:
