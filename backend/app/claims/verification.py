@@ -1,8 +1,7 @@
 """Claim-proof verification engine (#412, two-tier Piletilevi path added by
 #428): decides, per source, whether a claim auto-grants or falls back to
-admin review. Standalone service with its own test coverage — not yet wired
-into a claim lifecycle (#413 selects the right function below by the claim's
-Publisher.source.slug / Claim.kind and persists the outcome).
+admin review. app/claims/lifecycle.py selects the right function below by the
+claim's Publisher.source.slug / Claim.kind and persists the outcome.
 
 Google Workspace ``hd`` domain claims and Estonian Business Register/Smart-ID
 auto-verification are deliberately not implemented here — ruled out per the

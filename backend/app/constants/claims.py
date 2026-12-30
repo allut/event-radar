@@ -43,8 +43,7 @@ VALID_CLAIM_STATUSES = frozenset({
 # migration 0043 that reject a duplicate/racing claim at insert time.
 CLAIM_ACTIVE_STATUSES = frozenset({CLAIM_STATUS_PENDING, CLAIM_STATUS_APPROVED})
 
-# Claim-proof verification mechanisms (#412) — app/claims/. Standalone
-# verification engine, not yet wired into a claim lifecycle (#413).
+# Claim-proof verification mechanisms (#412) — app/claims/.
 CLAIM_TOKEN_BYTE_LENGTH = 16  # secrets.token_hex(16) -> 32 lowercase hex chars
 CLAIM_TOKEN_PREFIX = "er-verify-"
 
