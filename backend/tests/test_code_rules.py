@@ -120,8 +120,8 @@ def _fakes_a_response(node: ast.AST) -> bool:
 
 
 def test_tests_build_real_http_responses() -> None:
-    """A response whose JSON is read, or an `HTTPStatusError`, comes from
-    tests/http_responses.py.
+    """A response whose JSON is read is a real `httpx.Response`, and
+    tests/http_responses.py builds every `HTTPStatusError`.
 
     A mock's `.json()` answers whatever the test says, so the suite stayed green while
     a real error body could not be read (#674) and while an HTML page sent with a 200
