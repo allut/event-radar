@@ -10,16 +10,16 @@ The backend is one FastAPI process with an embedded APScheduler, so there is no 
 
 ## Features
 
-- **Daily 5:** five events picked for you each morning, in the app and as an email digest.
-- **Personas:** rank up to three of nine personas at onboarding. Likes, dislikes and bookmarks keep retuning your ranking.
+- **Daily 5:** five events picked for you each morning, in the app and as an opt-in email digest.
+- **Personas:** rank up to three of nine personas at onboarding. Likes and dislikes keep retuning your ranking.
 - **Explore:** search, filter and sort every upcoming event, signed in or not.
 - **Saved events:** revisit everything you bookmarked, liked or disliked.
-- **Three languages:** every screen, email and event summary in Estonian, English or Russian.
+- **Three languages:** every consumer and organizer screen, email and event summary in Estonian, English or Russian. The admin console is English-only.
 - **Passwordless sign-in:** a magic link by email, or Google.
 - **Organizer portal:** venues and promoters submit and edit their own events, with images, saved venues and rich text.
 - **Event claiming:** an organizer proves they are an event's Publisher, then edits the ingested event directly.
-- **Promotions:** an organizer buys labelled Sponsored slots for an event they own, paid by card through Stripe. Organic ranking never changes.
-- **Reports:** report an event's inappropriate content. An admin resolves it and emails you the outcome.
+- **Promotions:** an organizer buys labelled Sponsored slots for an event they own, paid by card through Stripe. Organic ranking never changes. Built but not live: the `PROMOTIONS_*_ENABLED` flags in `backend/app/config.py` are off by default.
+- **Reports:** signed-in users report an event, such as a scam, offensive content or wrong details. An admin resolves it and emails you the outcome.
 - **One-click unsubscribe:** stop the digest from the email itself, without signing in.
 - **Admin console:** operators run the pipeline and work the dedup, submission, claim, report and promotion queues, and edit runtime config.
 - **Light and dark themes:** follows your device theme, with a per-browser override.
@@ -72,8 +72,9 @@ You need Python 3.12, Node.js 24 (`NODE_VERSION` in `frontend/wrangler.toml`) an
 
 4. **Start the frontend** in a second terminal: `cd frontend && npm install && npm run dev`, then open http://localhost:5173.
 
-- **Migrate before the first `uvicorn` start.** Startup seeds sources, personas and publishers but never migrates, so it crashes on missing tables.
-- **A native Postgres needs contrib, and migrations need a superuser.** `alembic upgrade head` runs `CREATE EXTENSION` for `citext` and `pg_trgm`. Drop `?ssl=require` from a local `DATABASE_URL`. The Compose `postgres:16` image already covers all of this.
+- **Migrate before the first `uvicorn` start.** Startup seeds sources, personas and publishers but never migrates, so it refuses to start on an unmigrated database.
+- **A native Postgres needs contrib, and the migrating role must own the database.** `alembic upgrade head` runs `CREATE EXTENSION` for `citext` and `pg_trgm`, which needs no superuser. Drop `?ssl=require` from a local `DATABASE_URL`. The Compose `postgres:16` image already covers all of this.
+- **The scheduler starts with the backend.** It scrapes live sites, calls the LLM and sends digests on a timer. Set `ENABLE_SCHEDULER=false` in `backend/.env` to turn it off in development.
 - **The backend serves `/health`, and `/docs` in development only.**
 
 ### First sign-in
@@ -89,7 +90,7 @@ event-radar/
 ├── shared/             cross-stack i18n, personas and config
 ├── scripts/            repo-wide dev scripts, including the shared/ codegen
 ├── .github/workflows/  CI and the dependency CVE audit
-├── .githooks/          pre-commit checks and commit-message trimming
+├── .githooks/          pre-commit checks, commit-message trimming and a pre-push guard
 ├── .claude/            Claude Code settings and hooks
 ├── docker-compose.yml  local Postgres 16
 ├── LICENSE             MIT
@@ -106,13 +107,15 @@ python -m ruff check . ../scripts            # lint
 python -m mypy app ../scripts                # type-check
 ```
 
+`scratch-test.sh` needs the `psql` client and a role that can create databases.
+
 The frontend's commands are the `frontend/package.json` scripts: `dev`, `build`, `type-check`, `lint`, `test` and `test:coverage`.
 
-- **CI runs ruff, mypy, eslint and type-check.** `bash scripts/check.sh` runs them on what you changed, and `.githooks/pre-commit` on what you stage.
+- **CI runs ruff, mypy, eslint, type-check, a Vite build, both test suites and a migration round trip.** `bash scripts/check.sh` runs the linters, type checks and a few guard tests on what you changed, and `.githooks/pre-commit` on what you stage.
 - **CI scans the full history for secrets with [gitleaks](https://github.com/gitleaks/gitleaks).** The pre-commit hook scans what you stage if gitleaks is installed. A false positive gets a narrow allowlist entry in `.gitleaks.toml`.
 - **Shared values and translations live in `shared/`.** After an edit, run `python scripts/generate_shared.py` and commit the JSON and the regenerated `_generated/` files together.
-- **Bump the version with `python scripts/bump_version.py [patch|minor|major]`** on `master`. The version lives in `frontend/package.json`. The script commits, tags `vX.Y.Z` and pushes `master` with the tag. It refuses until `master` is pushed and CI has passed on it. `--help` lists the dry-run and no-push flags.
-- **Running the pipeline locally:** with the scheduler off, the feed stays empty until you trigger the stages yourself. Sign in at `/admin/login` and run them from `/admin/pipeline`. Locally, either set `ADMIN_PASSWORD` and `ADMIN_TOTP_SECRET`, or set `ALLOW_INSECURE_DEV=true` and leave both unset.
+- **Bump the version with `python scripts/bump_version.py [patch|minor|major]`** on `master`. The version lives in `frontend/package.json`. The script commits, tags `vX.Y.Z` and pushes `master` with the tag. It refuses until `master` is pushed and CI has passed on it, which it reads through the `gh` CLI. `--help` lists the dry-run and no-push flags.
+- **Running the pipeline locally:** with the scheduler off, the feed stays empty until you trigger the stages yourself. With it on, the first events take hours. Sign in at `/admin/login` and run them from `/admin/pipeline`. Locally, either set `ADMIN_PASSWORD` and `ADMIN_TOTP_SECRET`, or set `ALLOW_INSECURE_DEV=true` and leave both unset.
 - **Resetting event data:** `backend/scripts/reset_events.py` wipes events and pipeline state, dry run by default.
 
 ## Deployment
