@@ -39,6 +39,7 @@ def _event(
     e.title_orig = title
     e.starts_at = starts_at
     e.venue_name = venue_name
+    e.venue_id = None
     e.status = status
     e.price_min = price_min
     e.venue_address = venue_address

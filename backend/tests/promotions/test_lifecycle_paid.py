@@ -10,9 +10,11 @@ from app.constants.promotions import (
     PROMOTION_STATUS_PAID,
     PROMOTION_STATUS_UNPAID,
 )
-from app.models.promotions import PromotionSnapshot
+from app.models.organizers import Organizer
+from app.models.promotions import Promotion, PromotionSnapshot
 from app.promotions.grant import GrantRequest, PromotionRefused, grant_promotion
 from app.promotions.lifecycle import mark_paid
+from app.promotions.views import promotion_detail
 from tests.promotions.conftest import NOW, at_tallinn, d
 
 
@@ -66,6 +68,26 @@ async def test_mark_paid_sets_paid_and_takes_a_snapshot(db, make) -> None:
     assert snap.net_price_cents == 2500
     assert snap.label_text == "REKLAAM · Acme OÜ"
     assert snap.trigger == "mark_paid"
+
+
+@pytest.mark.asyncio
+async def test_snapshot_and_detail_name_a_saved_venue(db, make) -> None:
+    ev, promo = await unpaid(db, make)
+    owner = await db.get(Organizer, promo.organizer_id)
+    venue = await make.venue(owner, name="Kultuurikatel")
+    ev.venue_id, ev.venue_name = venue.id, None
+    await db.commit()
+    event_id, promotion_id = ev.id, promo.id
+    db.expunge_all()  # as in a request: the venue is not loaded yet
+
+    await mark_paid(db, promotion_id, NOW)
+
+    promo = await db.get(Promotion, promotion_id)
+    (snap,) = await snapshots(db, promo)
+    assert snap.event_id == event_id
+    assert snap.venue_name == "Kultuurikatel"
+    detail = await promotion_detail(db, promo, NOW)
+    assert detail["event"]["venue_name"] == "Kultuurikatel"
 
 
 @pytest.mark.asyncio

@@ -12,6 +12,7 @@ from app.constants.promotions import (
     PROMOTION_SNAPSHOT_DESCRIPTION_MAX_CHARS,
 )
 from app.events.localize import resolve_description, resolve_title
+from app.events.venue import load_venue_name
 from app.models.events import Event
 from app.models.promotions import Promotion, PromotionSnapshot
 
@@ -41,7 +42,7 @@ async def take_snapshot(
         title_ru=resolve_title(event, LOCALE_RU),
         description_excerpt=description_excerpt(event),
         image_url=event.image_url,
-        venue_name=event.venue_name,
+        venue_name=await load_venue_name(db, event),
         event_starts_at=event.starts_at,
         event_ends_at=event.ends_at,
         start_date=promotion.start_date,

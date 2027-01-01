@@ -26,6 +26,7 @@ def _event(eid, title, venue=None, status="draft"):
     e.title_orig = title
     e.starts_at = _BASE
     e.venue_name = venue
+    e.venue_id = None
     e.status = status
     e.price_min = None
     e.venue_address = None

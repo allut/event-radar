@@ -35,6 +35,7 @@ from app.constants.events import (
 from app.events.venue import (
     resolve_venue_address,
     resolve_venue_coords,
+    resolve_venue_name,
 )
 from app.models.events import Event
 from app.events.queries import (
@@ -59,7 +60,7 @@ LoweredText = dict[int, tuple[str, str | None]]
 
 
 def _lower_text(event: Event) -> tuple[str, str | None]:
-    venue = event.venue_name
+    venue = resolve_venue_name(event)
     return event.title_orig.lower(), venue.lower() if venue is not None else None
 
 
@@ -214,7 +215,7 @@ def _union_by_venue_group(parent: dict[int, int], members: list[Event]) -> None:
     """Union a same-day-title bucket's members using ``_venue_compatible``, without
     comparing every member pair directly (see ``apply_same_day_title_unions``).
 
-    1. Group members by exact ``venue_name`` (a dedicated ``None`` group holds every
+    1. Group members by exact resolved venue name (a dedicated ``None`` group holds every
        "unknown venue" member — trivially compatible with everything, same as
        ``_venue_compatible``'s own `a is None or b is None` rule) and union each
        group's members together linearly (exact-string members are always mutually
@@ -229,7 +230,7 @@ def _union_by_venue_group(parent: dict[int, int], members: list[Event]) -> None:
     """
     groups: dict[str | None, list[Event]] = {}
     for m in members:
-        groups.setdefault(m.venue_name, []).append(m)
+        groups.setdefault(resolve_venue_name(m), []).append(m)
 
     for group_members in groups.values():
         first_id = group_members[0].id

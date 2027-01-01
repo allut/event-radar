@@ -27,6 +27,7 @@ from app.constants.promotions import (
     PROMOTION_STATE_LIVE,
     PROMOTION_STATE_SCHEDULED,
 )
+from app.events.venue import load_venue_name
 from app.models.events import Event
 from app.models.audit import AdminAction
 from app.models.promotions import Promotion, PromotionDailyStat
@@ -336,7 +337,7 @@ async def promotion_detail(
         "starts_at": event.starts_at.isoformat(),
         "ends_at": event.ends_at.isoformat() if event.ends_at else None,
         "last_day": event_last_day(event).isoformat(),
-        "venue_name": event.venue_name,
+        "venue_name": await load_venue_name(db, event),
         "promotion_restriction": event.promotion_restriction,
     }
     payload["actions"] = available_actions(promotion, today)

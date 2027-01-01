@@ -2,6 +2,8 @@
 ``venue_address``/lat/lng NULL (#176), so every reader resolves them through
 these helpers instead of reading the columns."""
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app._generated.shared_constants import DEFAULT_USER_LOCALE, LOCALE_EN, LOCALE_RU
 from app.models.events import Event
 from app.models.organizers import Venue
@@ -33,6 +35,14 @@ def resolve_venue_name(event: Event, locale: str = DEFAULT_USER_LOCALE) -> str |
     if venue is not None:
         return _pick_locale(locale, venue.name, venue.name_en, venue.name_ru)
     return event.venue_name
+
+
+async def load_venue_name(db: AsyncSession, event: Event) -> str | None:
+    """``resolve_venue_name`` for an event whose ``venue`` may not be loaded: an
+    async session can't lazy-load it (MissingGreenlet)."""
+    if event.venue_id is not None:
+        await db.refresh(event, attribute_names=["venue"])
+    return resolve_venue_name(event)
 
 
 def resolve_venue_name_from_row(
