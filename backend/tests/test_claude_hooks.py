@@ -11,9 +11,10 @@ REPO = Path(__file__).resolve().parents[2]
 SETTINGS = REPO / ".claude" / "settings.json"
 
 
-def _denied(command: str, project: Path = REPO) -> bool:
-    """Whether the command Claude Code is configured to run denies `command`. Running a
-    hook any other way would hide a configured command that fails."""
+def _denial(command: str, project: Path = REPO) -> str | None:
+    """The reason the command Claude Code is configured to run gives for denying
+    `command`, or None when it passes. Running a hook any other way would hide a
+    configured command that fails."""
     [group] = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
     [hook] = group["hooks"]
     result = subprocess.run(
@@ -29,9 +30,14 @@ def _denied(command: str, project: Path = REPO) -> bool:
     )
     if not result.stdout:
         assert result.returncode == 0, result.stderr
-        return False
-    decision = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
-    return bool(decision == "deny")
+        return None
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    return str(output.get("permissionDecisionReason", ""))
+
+
+def _denied(command: str, project: Path = REPO) -> bool:
+    return _denial(command, project) is not None
 
 
 DENY = (
@@ -105,6 +111,8 @@ def test_other_gh_commands_pass(command: str) -> None:
         "git status; grep -R needle frontend/src | head",
         "grep -r needle backend/*.py",
         "grep -rn needle backend/app/constants/http.py backend/app/rout*",
+        "git status\ngrep -rn needle backend",
+        "grep -rn needle \\\n  backend 2>/dev/null",
     ],
 )
 def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
@@ -119,10 +127,39 @@ def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
         "grep -rn needle /tmp",
         "grep -rn needle backend/app/constants/ops.py backend/app/constants/http*.py",
         "git grep -n needle -- backend",
+        "grep -rn needle /tmp 2>/dev/null",
+        "grep -rn needle /tmp 2>&1 | head",
+        "grep -rn needle \\\n  /tmp",
+        "grep -n needle README.md\nsort -r backend",
+        "cat > /tmp/notes.txt <<'EOF'\ngrep -rn needle backend\nEOF",
     ],
 )
 def test_other_greps_pass(command: str) -> None:
     assert not _denied(command)
+
+
+@pytest.mark.parametrize(
+    ("command", "instead"),
+    [
+        ("grep -rn needle backend", "git grep -n needle -- backend"),
+        ("ls; grep -r 'a b' backend docs | head", "git grep 'a b' -- backend docs"),
+        ("grep -rniE -A 2 needle", "git grep -niE -A 2 needle"),
+        ("grep -rn -e one -e two backend", "git grep -n -e one -e two -- backend"),
+        ("egrep -rl needle backend", "git grep -E -l needle -- backend"),
+        ("grep -rn needle backend /tmp", "git grep -n <pattern> -- <pathspec>"),
+        (
+            "grep -rn --include='*.py' needle backend",
+            "git grep -n <pattern> -- <pathspec>",
+        ),
+    ],
+)
+def test_a_denied_grep_says_what_to_run(command: str, instead: str) -> None:
+    """The denial stops every command in the call, so the message says so and gives the
+    replacement, or its shape when the flags don't carry over."""
+    reason = _denial(command)
+    assert reason is not None
+    assert "Nothing in this call ran" in reason
+    assert f"`{instead}`" in reason
 
 
 @pytest.mark.parametrize(
