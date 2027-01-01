@@ -27,7 +27,11 @@ from app.constants.promotions import (
     PROMOTION_WITHDRAWN_REFUND_NOTE,
 )
 from app.models.promotions import Promotion
-from app.promotions.grant import PromotionRefused, vat_cents
+from app.promotions.grant import (
+    PromotionRefused,
+    gross_price_cents,
+    vat_cents,
+)
 from app.integrations.payments import PaymentGateway, PaymentProviderError
 from app.promotions.lifecycle import PromotionNotFound, end_early, record_refund
 from app.promotions.windows import tallinn_today
@@ -61,9 +65,7 @@ def refund_for_unused(promotion: Promotion, unused: int) -> int:
     refundable. The whole window refunds the exact amount charged."""
     if promotion.is_complimentary or unused <= 0:
         return 0
-    gross = promotion.net_price_cents + vat_cents(
-        promotion.net_price_cents, promotion.vat_rate_percent
-    )
+    gross = gross_price_cents(promotion)
     if unused >= promotion.days:
         owed = gross
     else:

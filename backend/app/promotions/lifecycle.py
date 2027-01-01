@@ -59,6 +59,7 @@ from app.constants.promotions import (
     PROMOTION_STATUS_VOID,
 )
 from app.config import settings
+from app.events.queries import dedup_group_key
 from app.integrations.payments import PaymentGateway, RefundRequest
 from app.models.events import Event
 from app.models.promotions import Promotion
@@ -66,10 +67,10 @@ from app.promotions.cap import lock_cap
 from app.promotions.restriction import clear_existing
 from app.promotions.grant import (
     PromotionRefused,
+    gross_price_cents,
     net_price_cents,
     split_vat_cents,
     validate_grant,
-    vat_cents,
 )
 from app.promotions.owners import resolve_owner_ids
 from app.promotions.snapshots import take_snapshot
@@ -262,10 +263,6 @@ async def edit_promotion(
     return promotion
 
 
-def _dedup_group_key(event: Event) -> int:
-    return event.dedup_group_id if event.dedup_group_id is not None else event.id
-
-
 async def repoint_promotion(
     db: AsyncSession, promotion_id: int, target_event_id: int, now: datetime
 ) -> Promotion:
@@ -285,7 +282,9 @@ async def repoint_promotion(
     violations: list[RuleViolation] = []
     if (await resolve_owner_ids(db, [target])).get(target.id) != promotion.organizer_id:
         violations.append(RuleViolation(PROMOTION_ERROR_REPOINT_NOT_OWNER))
-    if _dedup_group_key(target) != _dedup_group_key(source):
+    if dedup_group_key(target.id, target.dedup_group_id) != dedup_group_key(
+        source.id, source.dedup_group_id
+    ):
         violations.append(RuleViolation(PROMOTION_ERROR_REPOINT_NOT_SAME_GROUP))
     if violations:
         raise PromotionRefused(violations)
@@ -390,9 +389,7 @@ async def record_refund(
         PROMOTION_STATUS_ENDED_EARLY,
     ):
         raise _refuse(PROMOTION_ERROR_REFUND_NOT_PAID)
-    gross = promotion.net_price_cents + vat_cents(
-        promotion.net_price_cents, promotion.vat_rate_percent
-    )
+    gross = gross_price_cents(promotion)
     if promotion.refunded_cents + amount_cents > gross:
         raise _refuse(PROMOTION_ERROR_REFUND_EXCEEDS_PAID)
     recorded = cleaned

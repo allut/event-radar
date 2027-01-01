@@ -25,7 +25,6 @@ from app.constants.ranking import (
 from app.constants.promotions import (
     PROMOTION_LIVE_CAP,
     ADMIN_PROMOTIONS_MAX_PAGE_SIZE,
-    ERROR_PROMOTION_ADVERTISER_LEGAL_NAME_REQUIRED,
     ERROR_PROMOTION_INVALID_STATE,
     ERROR_PROMOTION_NOT_FOUND,
     ERROR_PROMOTION_NOTE_REQUIRED,
@@ -47,7 +46,6 @@ from app.integrations.payments import PaymentGateway
 from app.integrations.providers import get_payment_gateway
 from app.promotions.cap import cap_strip
 from app.promotions.grant import (
-    GrantRequest,
     PromotionRefused,
     grant_promotion,
     validate_grant,
@@ -71,6 +69,7 @@ from app.rate_limit import limiter
 from app.routers.utils.promotions import (
     PromotionGrantBody,
     audit_withdrawals,
+    grant_request_from_body,
     notify_promotion_ended,
     promotion_refusal,
     withdraw_guard,
@@ -328,23 +327,7 @@ async def admin_grant_promotion(
     cap_exceeded, 422 for window and field rules) with `detail.errors` listing
     every rule broken. The cap check and insert run under one advisory lock,
     and the PROMOTION_GRANT audit row rides the same transaction."""
-    grant_request = GrantRequest(
-        start_date=body.start_date,
-        end_date=body.end_date,
-        advertiser_legal_name=body.advertiser_legal_name.strip(),
-        advertiser_registry_code=body.advertiser_registry_code.strip(),
-        billing_email=str(body.billing_email) if body.billing_email else None,
-        is_complimentary=body.is_complimentary,
-        complimentary_note=body.complimentary_note,
-        invoice_reference=(body.invoice_reference or "").strip() or None,
-        restriction_clearance_confirmed=body.restriction_clearance_confirmed,
-        restriction_clearance_note=body.restriction_clearance_note,
-    )
-    if not grant_request.advertiser_legal_name:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=ERROR_PROMOTION_ADVERTISER_LEGAL_NAME_REQUIRED,
-        )
+    grant_request = grant_request_from_body(body)
 
     async def _run() -> dict:
         now = now_tallinn()

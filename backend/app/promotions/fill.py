@@ -27,7 +27,7 @@ orders a Promotion; rotation is a seeded hash of the Promotion id.
 
 import hashlib
 import secrets
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -56,6 +56,7 @@ from app.constants.promotions import (
 )
 from app.events.queries import (
     canonical_event_filter,
+    dedup_group_key,
     event_not_ended_filter,
     public_event_filter,
     select_events_with_classification,
@@ -63,6 +64,7 @@ from app.events.queries import (
 from app.models.events import Event, EventReport
 from app.models.feeds import UserEventFeedback
 from app.models.promotions import Promotion
+from app.promotions.live import load_live_promotions
 from app.promotions.owners import resolve_owner_ids
 from app.promotions.windows import tallinn_today
 
@@ -183,18 +185,7 @@ async def explore_eligible(
 ) -> list[GateResult]:
     """Every live Promotion whose event passes the gate and the Explore facets,
     ordered by id (rotation orders them per viewer)."""
-    today = tallinn_today(now)
-    promotions = (
-        await db.scalars(
-            select(Promotion)
-            .where(
-                Promotion.status == PROMOTION_STATUS_PAID,
-                Promotion.start_date <= today,
-                Promotion.end_date >= today,
-            )
-            .order_by(Promotion.id)
-        )
-    ).all()
+    promotions = await load_live_promotions(db, tallinn_today(now))
     results = await evaluate_gate(db, promotions, now, facet_conds)
     return [r for r in results if r.reason is None]
 
@@ -226,7 +217,7 @@ class VisibleSet:
     series_keys: frozenset[str]
 
     def covers(self, event: Event) -> bool:
-        group = event.dedup_group_id if event.dedup_group_id is not None else event.id
+        group = dedup_group_key(event.id, event.dedup_group_id)
         return (
             event.id in self.event_ids
             or group in self.group_ids
@@ -244,19 +235,21 @@ async def load_visible(db: AsyncSession, event_ids: Sequence[int]) -> VisibleSet
             )
         )
     ).all()
+    return visible_set((r[0], r[1], r[2]) for r in rows)
+
+
+def visible_set(rows: Iterable[tuple[int, int | None, str | None]]) -> VisibleSet:
+    """From rows of event id, dedup group id and series key."""
+    rows = list(rows)
     return VisibleSet(
-        frozenset(r[0] for r in rows),
-        frozenset(r[1] if r[1] is not None else r[0] for r in rows),
-        frozenset(r[2] for r in rows if r[2] is not None),
+        frozenset(event_id for event_id, _, _ in rows),
+        frozenset(dedup_group_key(event_id, group) for event_id, group, _ in rows),
+        frozenset(series for _, _, series in rows if series is not None),
     )
 
 
 def surviving(results: Sequence[GateResult], visible: VisibleSet) -> list[GateResult]:
     return [r for r in results if not visible.covers(r.event)]
-
-
-def _group(event_id: int, dedup_group_id: int | None) -> int:
-    return dedup_group_id if dedup_group_id is not None else event_id
 
 
 async def viewer_excluded_promotions(
@@ -270,7 +263,9 @@ async def viewer_excluded_promotions(
     if not user_ids or not results:
         return excluded
     event_ids = sorted({r.event.id for r in results})
-    groups = sorted({_group(r.event.id, r.event.dedup_group_id) for r in results})
+    groups = sorted({
+        dedup_group_key(r.event.id, r.event.dedup_group_id) for r in results
+    })
     group_col = func.coalesce(Event.dedup_group_id, Event.id)
     feedback = (
         await db.execute(
@@ -318,7 +313,8 @@ async def viewer_excluded_promotions(
         for r in results:
             if (
                 r.event.id in user_events[uid]
-                or _group(r.event.id, r.event.dedup_group_id) in user_groups[uid]
+                or dedup_group_key(r.event.id, r.event.dedup_group_id)
+                in user_groups[uid]
             ):
                 excluded[uid].add(r.promotion.id)
     return excluded

@@ -26,6 +26,7 @@ from app.models.events import EventReport
 from app.models.audit import AdminAction
 from app.models.promotions import EmailAdConsentLog, Promotion, PromotionDailyStat
 from app.models.users import User
+from app.promotions.live import live_promotion_filter
 from app.promotions.windows import tallinn_today
 
 
@@ -228,11 +229,7 @@ async def trust_panel(db: AsyncSession, now: datetime) -> dict[str, Any]:
             select(
                 select(func.count())
                 .select_from(Promotion)
-                .where(
-                    Promotion.status == PROMOTION_STATUS_PAID,
-                    Promotion.start_date <= today,
-                    Promotion.end_date >= today,
-                )
+                .where(live_promotion_filter(today))
                 .scalar_subquery(),
                 select(func.count())
                 .select_from(User)

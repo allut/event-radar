@@ -96,6 +96,12 @@ def net_price_cents(days: int, is_complimentary: bool) -> int:
     return 0 if is_complimentary else days * PROMOTION_DAY_PRICE_CENTS
 
 
+def gross_price_cents(promotion: Promotion) -> int:
+    """What the Organizer pays for a Promotion, VAT included."""
+    net = promotion.net_price_cents
+    return net + vat_cents(net, promotion.vat_rate_percent)
+
+
 def request_violations(request: GrantRequest) -> list[RuleViolation]:
     found: list[RuleViolation] = []
     if request.is_complimentary and not (request.complimentary_note or "").strip():

@@ -12,7 +12,7 @@ from app.constants.promotions import (
     PROMOTION_STATUS_PAID,
 )
 from app.models.promotions import Promotion, PromotionDailyStat
-from app.promotions.grant import vat_cents
+from app.promotions.grant import gross_price_cents
 from app.promotions.windows import window_days
 
 
@@ -40,9 +40,7 @@ def refund_prefill(
         PROMOTION_STATUS_ENDED_EARLY,
     ):
         return None
-    gross = promotion.net_price_cents + vat_cents(
-        promotion.net_price_cents, promotion.vat_rate_percent
-    )
+    gross = gross_price_cents(promotion)
     remaining = max(gross - promotion.refunded_cents, 0)
     through = used_through(promotion, today)
     unused = max(promotion.end_date.toordinal() - through.toordinal(), 0)

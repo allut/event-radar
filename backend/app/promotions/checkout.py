@@ -46,11 +46,6 @@ from app.constants.promotions import (
     STRIPE_PRODUCT_NAME_TEMPLATE,
 )
 from app.events.localize import resolve_title
-from app.events.queries import (
-    canonical_event_filter,
-    event_not_ended_filter,
-    public_event_filter,
-)
 from app.integrations.payments import (
     CheckoutSessionRequest,
     CustomerRequest,
@@ -65,6 +60,7 @@ from app.promotions.cap import lock_cap
 from app.promotions.grant import PromotionRefused, net_price_cents, validate_grant
 from app.promotions.owners import resolve_owner_ids
 from app.promotions.registry_check import verified_legal_name
+from app.promotions.requests import promotable_event_ids
 from app.promotions.windows import window_days
 
 log = logging.getLogger(__name__)
@@ -103,19 +99,6 @@ class CheckoutInput:
 class CheckoutStarted:
     promotion: Promotion
     checkout_url: str
-
-
-async def _promotable(db: AsyncSession, event: Event, now: datetime) -> bool:
-    row = (
-        await db.execute(
-            select(
-                public_event_filter(),
-                canonical_event_filter(),
-                event_not_ended_filter(now),
-            ).where(Event.id == event.id)
-        )
-    ).one_or_none()
-    return row is not None and all(bool(flag) for flag in row)
 
 
 async def _stripe_customer(
@@ -204,7 +187,7 @@ async def start_checkout(
         raise CheckoutRefused(PROMOTION_ERROR_CHECKOUT_NOT_OWNER)
     if event.promotion_restriction != PROMOTION_RESTRICTION_NONE:
         raise CheckoutRefused(PROMOTION_ERROR_CHECKOUT_NEEDS_REVIEW)
-    if not await _promotable(db, event, now):
+    if not await promotable_event_ids(db, [event], now):
         raise CheckoutRefused(PROMOTION_ERROR_CHECKOUT_NOT_PROMOTABLE)
     if not data.content_policy_attested:
         raise CheckoutRefused(PROMOTION_ERROR_CHECKOUT_ATTESTATION)

@@ -31,7 +31,6 @@ from app.constants.promotions import (
     PROMOTION_GATE_OUTCOME_SHOWN,
     PROMOTION_NOT_SHOWING_OUTSIDE_DAILY5_WINDOW,
     PROMOTION_STAT_DAILY5_PLACED,
-    PROMOTION_STATUS_PAID,
 )
 from app.constants.ranking import DAILY_5_COUNT, DAILY_5_LOOKAHEAD_DAYS
 from app.models.events import Event
@@ -46,7 +45,9 @@ from app.promotions.fill import (
     rotation_pick,
     surviving,
     viewer_excluded_promotions,
+    visible_set,
 )
+from app.promotions.live import load_live_promotions
 
 
 def daily5_reason(result: GateResult, now: datetime) -> str | None:
@@ -57,24 +58,6 @@ def daily5_reason(result: GateResult, now: datetime) -> str | None:
     if result.event.starts_at > now + timedelta(days=DAILY_5_LOOKAHEAD_DAYS):
         return PROMOTION_NOT_SHOWING_OUTSIDE_DAILY5_WINDOW
     return None
-
-
-async def load_live_promotions(db: AsyncSession, today: date) -> list[Promotion]:
-    """Paid Promotions whose window covers today, ordered by id (the cap keeps
-    this to a handful)."""
-    return list(
-        (
-            await db.scalars(
-                select(Promotion)
-                .where(
-                    Promotion.status == PROMOTION_STATUS_PAID,
-                    Promotion.start_date <= today,
-                    Promotion.end_date >= today,
-                )
-                .order_by(Promotion.id)
-            )
-        ).all()
-    )
 
 
 async def _cooldown(
@@ -105,7 +88,7 @@ async def _visible_by_user(
 ) -> dict[int, VisibleSet]:
     """Each user's five as a VisibleSet, from one events query."""
     all_ids = sorted({eid for ids in five_by_user.values() for eid in ids})
-    rows: dict[int, tuple] = {}
+    rows: dict[int, tuple[int, int | None, str | None]] = {}
     if all_ids:
         for r in (
             await db.execute(
@@ -114,15 +97,10 @@ async def _visible_by_user(
                 )
             )
         ).all():
-            rows[r[0]] = tuple(r)
+            rows[r[0]] = (r[0], r[1], r[2])
     out: dict[int, VisibleSet] = {}
     for uid, ids in five_by_user.items():
-        picked = [rows[i] for i in ids if i in rows]
-        out[uid] = VisibleSet(
-            frozenset(r[0] for r in picked),
-            frozenset(r[1] if r[1] is not None else r[0] for r in picked),
-            frozenset(r[2] for r in picked if r[2] is not None),
-        )
+        out[uid] = visible_set(rows[i] for i in ids if i in rows)
     return out
 
 

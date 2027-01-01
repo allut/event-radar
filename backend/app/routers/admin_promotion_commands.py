@@ -1,7 +1,8 @@
 """Admin promotion lifecycle commands: mark paid, edit, re-point, clear a restriction, end, withdraw, void and refund."""
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -30,6 +31,7 @@ from app.constants.promotions import (
     PROMOTION_NOTE_MAX_CHARS,
     PROMOTION_NULLABLE_TEXT_FIELDS,
     PROMOTION_REGISTRY_CODE_MAX_LEN,
+    PROMOTION_END_REASON_FEATURE_WITHDRAWN,
 )
 from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
@@ -118,6 +120,29 @@ class _PromotionRefundBody(BaseModel):
     note: str = Field(max_length=PROMOTION_NOTE_MAX_CHARS)
 
 
+@asynccontextmanager
+async def _refusals_as_http(db: AsyncSession, action: str) -> AsyncIterator[None]:
+    """Roll back and answer 404, 409/422 or 502 when a command is refused."""
+    try:
+        yield
+    except PromotionNotFound:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_PROMOTION_NOT_FOUND,
+        ) from None
+    except PromotionRefused as refused:
+        await db.rollback()
+        raise promotion_refusal(refused) from None
+    except PaymentProviderError:
+        await db.rollback()
+        log.error("Stripe refused a Promotion command (%s)", action, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=PROMOTION_CHECKOUT_ERROR_MESSAGES[PROMOTION_ERROR_REFUND_PROVIDER],
+        ) from None
+
+
 async def _run_promotion_command(
     promotion_id: int,
     action: str,
@@ -129,28 +154,8 @@ async def _run_promotion_command(
     async def _run() -> dict:
         now = now_tallinn()
         async with AsyncSessionLocal() as db:
-            try:
+            async with _refusals_as_http(db, action):
                 promotion = await command(db, now)
-            except PromotionNotFound:
-                await db.rollback()
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=ERROR_PROMOTION_NOT_FOUND,
-                ) from None
-            except PromotionRefused as refused:
-                await db.rollback()
-                raise promotion_refusal(refused) from None
-            except PaymentProviderError:
-                await db.rollback()
-                log.error(
-                    "Stripe refused a Promotion command (%s)", action, exc_info=True
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail=PROMOTION_CHECKOUT_ERROR_MESSAGES[
-                        PROMOTION_ERROR_REFUND_PROVIDER
-                    ],
-                ) from None
             emit_admin_log = log_admin_action(
                 db,
                 action,
@@ -293,26 +298,8 @@ async def admin_withdraw_promotion(
     async def _run() -> dict:
         now = now_tallinn()
         async with AsyncSessionLocal() as db:
-            try:
+            async with _refusals_as_http(db, PROMOTION_END_REASON_FEATURE_WITHDRAWN):
                 item = await withdraw_promotion(db, promotion_id, now, gateway)
-            except PromotionNotFound:
-                await db.rollback()
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=ERROR_PROMOTION_NOT_FOUND,
-                ) from None
-            except PromotionRefused as refused:
-                await db.rollback()
-                raise promotion_refusal(refused) from None
-            except PaymentProviderError:
-                await db.rollback()
-                log.error("Stripe refused a Promotion withdraw refund", exc_info=True)
-                raise HTTPException(
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail=PROMOTION_CHECKOUT_ERROR_MESSAGES[
-                        PROMOTION_ERROR_REFUND_PROVIDER
-                    ],
-                ) from None
             emits = await audit_withdrawals(db, [item])
             payload = await promotion_detail(db, item.promotion, now)
             organizer = await db.get(Organizer, item.promotion.organizer_id)

@@ -22,7 +22,6 @@ from app.constants.ranking import (
 )
 from app.constants.promotions import (
     ADMIN_PROMOTIONS_MAX_PAGE_SIZE,
-    ERROR_PROMOTION_ADVERTISER_LEGAL_NAME_REQUIRED,
     ERROR_PROMOTION_REQUEST_INVALID_STATUS,
     ERROR_PROMOTION_REQUEST_NOT_FOUND,
     PROMOTION_ERROR_MESSAGES,
@@ -47,7 +46,6 @@ from app.promotions.requests import (
     grant_request as grant_promotion_request,
 )
 from app.promotions.grant import (
-    GrantRequest,
     PromotionRefused,
 )
 from app.promotions.views import (
@@ -57,7 +55,11 @@ from app.promotions.windows import now_tallinn, tallinn_today
 from app.models.events import Event
 from app.models.organizers import Organizer
 from app.rate_limit import limiter
-from app.routers.utils.promotions import PromotionGrantBody, promotion_refusal
+from app.routers.utils.promotions import (
+    PromotionGrantBody,
+    grant_request_from_body,
+    promotion_refusal,
+)
 from app.routers.utils.admin import log_admin_action, run_admin_job
 from app.events.localize import (
     resolve_title,
@@ -129,23 +131,7 @@ async def admin_grant_promotion_request(
     one transaction, audited as promotion_request_grant. Same refusals as a
     direct grant, plus 409 request_not_pending / request_owner_changed. The
     Organizer is not emailed."""
-    grant_request = GrantRequest(
-        start_date=body.start_date,
-        end_date=body.end_date,
-        advertiser_legal_name=body.advertiser_legal_name.strip(),
-        advertiser_registry_code=body.advertiser_registry_code.strip(),
-        billing_email=str(body.billing_email) if body.billing_email else None,
-        is_complimentary=body.is_complimentary,
-        complimentary_note=body.complimentary_note,
-        invoice_reference=(body.invoice_reference or "").strip() or None,
-        restriction_clearance_confirmed=body.restriction_clearance_confirmed,
-        restriction_clearance_note=body.restriction_clearance_note,
-    )
-    if not grant_request.advertiser_legal_name:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=ERROR_PROMOTION_ADVERTISER_LEGAL_NAME_REQUIRED,
-        )
+    grant_request = grant_request_from_body(body)
 
     async def _run() -> dict:
         now = now_tallinn()

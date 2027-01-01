@@ -79,6 +79,7 @@ from app.routers.utils.serializers import (
     load_user_signals,
     resolve_locale_param,
     serialize_event,
+    serialize_sponsored_slot,
 )
 from app.promotions.counters import bump
 from app.promotions.fill import (
@@ -642,17 +643,14 @@ async def explore_events(
             db, user_id, [picked.event.id]
         )
         response["sponsored_slot"] = {
-            **serialize_event(
-                picked.event,
+            **serialize_sponsored_slot(
+                picked,
+                PROMOTION_EXPLANATION_FILTERS
+                if (categories or vibes or free or q or date_from or date_to)
+                else PROMOTION_EXPLANATION_NONE,
                 locale=effective_locale,
                 feedback_by_event=sigs,
                 reported_event_ids=reported,
-            ),
-            "advertiser": picked.promotion.advertiser_legal_name,
-            "explanation": (
-                PROMOTION_EXPLANATION_FILTERS
-                if (categories or vibes or free or q or date_from or date_to)
-                else PROMOTION_EXPLANATION_NONE
             ),
             "tile": PROMOTION_EXPLORE_SLOT_TILE,
         }

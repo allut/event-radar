@@ -385,7 +385,6 @@ PROMOTION_LIST_FINISHED = "finished"
 PROMOTION_LIST_ENDED_EARLY = "ended_early"
 PROMOTION_LIST_CANCELLED = "cancelled"
 ERROR_PROMOTION_REQUEST_NOT_FOUND = "promotion request not found"
-ERROR_PROMOTION_OFFER_DISABLED = "Not Found"
 ERROR_PROMOTION_REQUEST_INVALID_STATUS = (
     "status must be one of pending, granted, declined, withdrawn, expired"
 )

@@ -28,6 +28,8 @@ from app.constants.promotions import (
     PROMOTION_INVOICE_REFERENCE_MAX_LEN,
     PROMOTION_NOTE_MAX_CHARS,
     PROMOTION_REGISTRY_CODE_MAX_LEN,
+    ERROR_PROMOTION_ADVERTISER_LEGAL_NAME_REQUIRED,
+    PROMOTION_ERROR_OFFER_DISABLED,
 )
 from app.email.promotion_notice import (
     send_promotion_ended_email,
@@ -37,11 +39,24 @@ from app.events.localize import resolve_title
 from app.models.events import Event
 from app.models.organizers import Organizer
 from app.models.promotions import Promotion
-from app.promotions.grant import PromotionRefused
+from app.promotions.flags import offer_enabled
+from app.promotions.grant import (
+    GrantRequest,
+    PromotionRefused,
+)
 from app.promotions.withdraw import WithdrawResult
 from app.routers.utils.admin import log_admin_action
 
 log = logging.getLogger(__name__)
+
+
+async def require_offer_enabled() -> None:
+    """Router dependency: 404 while the offer flag is off, so the feature does
+    not exist until launch."""
+    if not offer_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=PROMOTION_ERROR_OFFER_DISABLED
+        )
 
 
 def promotion_refusal(refused: PromotionRefused) -> HTTPException:
@@ -85,6 +100,28 @@ class PromotionGrantBody(BaseModel):
     restriction_clearance_note: str | None = Field(
         default=None, max_length=PROMOTION_NOTE_MAX_CHARS
     )
+
+
+def grant_request_from_body(body: PromotionGrantBody) -> GrantRequest:
+    """The trimmed grant form, or 422 when the legal name is blank."""
+    grant_request = GrantRequest(
+        start_date=body.start_date,
+        end_date=body.end_date,
+        advertiser_legal_name=body.advertiser_legal_name.strip(),
+        advertiser_registry_code=body.advertiser_registry_code.strip(),
+        billing_email=str(body.billing_email) if body.billing_email else None,
+        is_complimentary=body.is_complimentary,
+        complimentary_note=body.complimentary_note,
+        invoice_reference=(body.invoice_reference or "").strip() or None,
+        restriction_clearance_confirmed=body.restriction_clearance_confirmed,
+        restriction_clearance_note=body.restriction_clearance_note,
+    )
+    if not grant_request.advertiser_legal_name:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=ERROR_PROMOTION_ADVERTISER_LEGAL_NAME_REQUIRED,
+        )
+    return grant_request
 
 
 def promotion_audit_summary(promotion: Promotion) -> dict:

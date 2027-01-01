@@ -21,6 +21,7 @@ from app.routers.utils.serializers import (
     load_user_signals,
     resolve_locale_param,
     serialize_event,
+    serialize_sponsored_slot,
 )
 from app.events.queries import public_event_filter, select_events_with_classification
 from app.promotions.daily5 import resolve_feed_slot
@@ -128,14 +129,11 @@ async def get_feed(
     }
 
     if picked is not None:
-        response["sponsored_slot"] = {
-            **serialize_event(
-                picked.event,
-                locale=effective_locale,
-                feedback_by_event=sigs,
-                reported_event_ids=reported,
-            ),
-            "advertiser": picked.promotion.advertiser_legal_name,
-            "explanation": PROMOTION_EXPLANATION_DAILY5,
-        }
+        response["sponsored_slot"] = serialize_sponsored_slot(
+            picked,
+            PROMOTION_EXPLANATION_DAILY5,
+            locale=effective_locale,
+            feedback_by_event=sigs,
+            reported_event_ids=reported,
+        )
     return response

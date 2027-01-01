@@ -30,6 +30,7 @@ from app.events.venue import (
 from app.models.events import Event, EventReport
 from app.models.feeds import UserEventFeedback
 from app.models.users import User
+from app.promotions.fill import GateResult
 
 log = logging.getLogger(__name__)
 
@@ -167,3 +168,24 @@ async def load_user_reported_events(
         )
     ).all()
     return {row.event_id for row in rows}
+
+
+def serialize_sponsored_slot(
+    picked: GateResult,
+    explanation: str,
+    *,
+    locale: str,
+    feedback_by_event: dict[int, str] | None,
+    reported_event_ids: set[int] | None,
+) -> dict:
+    """The Sponsored slot on any surface: its event, who pays and why it shows."""
+    return {
+        **serialize_event(
+            picked.event,
+            locale=locale,
+            feedback_by_event=feedback_by_event,
+            reported_event_ids=reported_event_ids,
+        ),
+        "advertiser": picked.promotion.advertiser_legal_name,
+        "explanation": explanation,
+    }

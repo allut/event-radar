@@ -27,6 +27,7 @@ from app.constants.promotions import (
     PROMOTION_STATE_LIVE,
     PROMOTION_STATE_SCHEDULED,
 )
+from app.events.queries import dedup_group_key
 from app.events.venue import load_venue_name
 from app.models.events import Event
 from app.models.audit import AdminAction
@@ -43,6 +44,7 @@ from app.promotions.windows import (
     promotion_state,
     tallinn_today,
     window_dates,
+    window_days,
 )
 
 
@@ -231,7 +233,7 @@ async def grant_context(db: AsyncSession, event: Event, now: datetime) -> dict:
 def validation_payload(
     start: date, end: date, violations: list, is_complimentary: bool
 ) -> dict:
-    days = (end - start).days + 1 if end >= start else 0
+    days = window_days(start, end) if end >= start else 0
     net = net_price_cents(days, is_complimentary)
     return {
         "valid": not violations,
@@ -280,7 +282,7 @@ async def repoint_candidates(
     db: AsyncSession, promotion: Promotion, source: Event
 ) -> list[dict]:
     """Events the Promotion could move to: same dedup group, same owner."""
-    group = source.dedup_group_id if source.dedup_group_id is not None else source.id
+    group = dedup_group_key(source.id, source.dedup_group_id)
     events = (
         await db.scalars(
             select(Event)

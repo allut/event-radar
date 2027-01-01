@@ -7,7 +7,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app._generated.shared_constants import (
-    PROMOTION_DAY_PRICE_CENTS,
     PROMOTION_ERROR_NOT_PROMOTABLE,
     PROMOTION_NOT_SHOWING_NOT_OWNED,
     PROMOTION_VAT_RATE_PERCENT,
@@ -16,10 +15,14 @@ from app.constants.promotions import PROMOTION_REQUEST_STATUS_PENDING
 from app.models.events import Event
 from app.models.promotions import PromotionRequest
 from app.models.organizers import Organizer
-from app.promotions.grant import validate_grants
+from app.promotions.grant import (
+    net_price_cents,
+    validate_grants,
+)
 from app.promotions.owners import resolve_owner_ids
 from app.promotions.requests import promotable_event_ids
 from app.promotions.views import price_breakdown
+from app.promotions.windows import window_days
 
 
 async def pending_count(db: AsyncSession) -> int:
@@ -84,7 +87,7 @@ async def list_requests(
     items: list[dict] = []
     for request, event, organizer in rows:
         reason = reasons.get(request.id)
-        days = (request.end_date - request.start_date).days + 1
+        days = window_days(request.start_date, request.end_date)
         items.append({
             "id": request.id,
             "event_id": event.id,
@@ -97,7 +100,7 @@ async def list_requests(
             "end_date": request.end_date.isoformat(),
             "days": days,
             "price": price_breakdown(
-                days * PROMOTION_DAY_PRICE_CENTS, PROMOTION_VAT_RATE_PERCENT
+                net_price_cents(days, False), PROMOTION_VAT_RATE_PERCENT
             ),
             "advertiser_legal_name": request.advertiser_legal_name,
             "advertiser_registry_code": request.advertiser_registry_code,

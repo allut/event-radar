@@ -54,6 +54,7 @@ from app.models.promotions import Promotion, PromotionRequest
 from app.models.organizers import Organizer
 from app.promotions.cap import full_days
 from app.promotions.flags import checkout_enabled
+from app.promotions.grant import net_price_cents
 from app.promotions.owners import resolve_owner_ids
 from app.promotions.requests import promotable_event_ids
 from app.promotions.views import (
@@ -67,6 +68,7 @@ from app.promotions.windows import (
     now_tallinn,
     promotion_state,
     tallinn_today,
+    window_days,
 )
 
 # The organizer report leaves out viewer-sentiment (slot dislikes): the ticket
@@ -250,13 +252,13 @@ async def promotions_list(
                 "note": r.note,
                 "start_date": r.start_date.isoformat(),
                 "end_date": r.end_date.isoformat(),
-                "days": (r.end_date - r.start_date).days + 1,
+                "days": window_days(r.start_date, r.end_date),
                 "advertiser_legal_name": r.advertiser_legal_name,
                 "advertiser_registry_code": r.advertiser_registry_code,
                 "billing_email": r.billing_email,
                 "invoice_url": None,
                 "price": price_breakdown(
-                    ((r.end_date - r.start_date).days + 1) * PROMOTION_DAY_PRICE_CENTS,
+                    net_price_cents(window_days(r.start_date, r.end_date), False),
                     PROMOTION_VAT_RATE_PERCENT,
                 ),
                 "can_withdraw": r.status == PROMOTION_REQUEST_STATUS_PENDING,
@@ -297,7 +299,7 @@ async def promotions_list(
 
 
 def serialize_request(request: PromotionRequest, event_title: str) -> dict:
-    days = (request.end_date - request.start_date).days + 1
+    days = window_days(request.start_date, request.end_date)
     return {
         "kind": "request",
         "id": request.id,
@@ -315,7 +317,7 @@ def serialize_request(request: PromotionRequest, event_title: str) -> dict:
         "note": request.note,
         "terms_version": request.terms_version,
         "price": price_breakdown(
-            days * PROMOTION_DAY_PRICE_CENTS, PROMOTION_VAT_RATE_PERCENT
+            net_price_cents(days, False), PROMOTION_VAT_RATE_PERCENT
         ),
         "can_withdraw": request.status == PROMOTION_REQUEST_STATUS_PENDING,
         "created_at": request.created_at.isoformat() if request.created_at else None,

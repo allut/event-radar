@@ -231,6 +231,11 @@ def select_events_with_classification() -> Select[tuple[Event]]:
     )
 
 
+def dedup_group_key(event_id: int, dedup_group_id: int | None) -> int:
+    """The id of an event's dedup group: its own id while it is ungrouped."""
+    return dedup_group_id if dedup_group_id is not None else event_id
+
+
 def no_live_dedup_sibling_clause(now: datetime) -> ColumnElement[bool]:
     """True when no other, still-live member points its ``dedup_group_id`` at
     this event's id.

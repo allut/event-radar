@@ -15,7 +15,6 @@ import logging
 from collections import Counter
 from datetime import date
 
-from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,9 +22,9 @@ from app.constants.log_events import LOG_EVENT_PROMOTION_REF_SEEN_FULL
 from app.constants.promotions import (
     PROMOTION_COUNTER_COLUMNS,
     PROMOTION_REF_SEEN_MAX_ENTRIES,
-    PROMOTION_STATUS_PAID,
 )
-from app.models.promotions import Promotion, PromotionDailyStat
+from app.models.promotions import PromotionDailyStat
+from app.promotions.live import live_promotion_id
 from app.promotions.windows import now_tallinn, tallinn_today
 
 log = logging.getLogger(__name__)
@@ -73,21 +72,6 @@ def reset() -> None:
     _pending.clear()
     _ref_seen.clear()
     _ref_seen_full_logged.clear()
-
-
-async def live_promotion_id(db: AsyncSession, event_id: int, today: date) -> int | None:
-    """The paid Promotion whose window covers ``today`` for this event, if any."""
-    return await db.scalar(
-        select(Promotion.id)
-        .where(
-            Promotion.event_id == event_id,
-            Promotion.status == PROMOTION_STATUS_PAID,
-            Promotion.start_date <= today,
-            Promotion.end_date >= today,
-        )
-        .order_by(Promotion.id)
-        .limit(1)
-    )
 
 
 async def record_ref_hit(

@@ -19,7 +19,6 @@ from app._generated.shared_constants import (
 from app.constants.promotions import (
     PROMOTION_BILLING_EMAIL_MAX_CHARS,
     PROMOTION_CHECKOUT_ERROR_MESSAGES,
-    PROMOTION_CONFLICT_ERROR_CODES,
     PROMOTION_ERROR_CHECKOUT_NOT_OWNER,
     PROMOTION_ERROR_OFFER_DISABLED,
     PROMOTION_REGISTRY_CODE_MAX_LEN,
@@ -34,24 +33,22 @@ from app.integrations.providers import get_payment_gateway, get_registry_lookup
 from app.integrations.registry import RegistryLookup
 from app.models.organizers import Organizer
 from app.promotions.checkout import CheckoutInput, CheckoutRefused, start_checkout
-from app.promotions.flags import checkout_enabled, offer_enabled
+from app.promotions.flags import checkout_enabled
 from app.promotions.grant import PromotionRefused
 from app.promotions.registry_check import RegistryRefused, verified_legal_name
 from app.promotions.windows import now_tallinn
 from app.rate_limit import limiter
+from app.routers.utils.promotions import promotion_refusal, require_offer_enabled
 
 # Must stay under /organizer/*: the organizer session cookie is scoped to /api/organizer.
-router = APIRouter(prefix="/organizer/promotions", tags=["organizer-promotions"])
+router = APIRouter(
+    prefix="/organizer/promotions",
+    tags=["organizer-promotions"],
+    dependencies=[Depends(require_offer_enabled)],
+)
 
 
-def _require_offer() -> None:
-    if not offer_enabled():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=PROMOTION_ERROR_OFFER_DISABLED
-        )
-
-
-def _require_checkout() -> None:
+async def _require_checkout() -> None:
     if not checkout_enabled():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=PROMOTION_ERROR_OFFER_DISABLED
@@ -105,7 +102,6 @@ async def registry_lookup(
     422 `registry_invalid_code` / `registry_company_deleted` /
     `registry_company_not_found`, 503 `registry_unavailable` (fail closed: offer
     the bank-transfer request instead)."""
-    _require_offer()
     try:
         legal_name = await verified_legal_name(registry, body.registry_code)
     except RegistryRefused as refused:
@@ -113,7 +109,11 @@ async def registry_lookup(
     return {"registry_code": body.registry_code.strip(), "legal_name": legal_name}
 
 
-@router.post("/checkout", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/checkout",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(_require_checkout)],
+)
 @limiter.limit(RATE_LIMIT_PROMOTION_CHECKOUT)
 async def start_promotion_checkout(
     body: CheckoutBody,
@@ -130,7 +130,6 @@ async def start_promotion_checkout(
     `overlap` / `cap_exceeded`, with `detail.errors`), 422 for the other window
     rules, the attestation and terms, and the registry codes (503
     `registry_unavailable`), 502 `checkout_unavailable`."""
-    _require_checkout()
     data = CheckoutInput(
         event_id=body.event_id,
         start_date=body.start_date,
@@ -158,19 +157,7 @@ async def start_promotion_checkout(
             },
         ) from None
     except PromotionRefused as refused:
-        conflict = any(
-            v.code in PROMOTION_CONFLICT_ERROR_CODES for v in refused.violations
-        )
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT
-            if conflict
-            else status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail={
-                "code": refused.violations[0].code,
-                "message": refused.violations[0].message,
-                "errors": [v.as_dict() for v in refused.violations],
-            },
-        ) from None
+        raise promotion_refusal(refused) from None
     promotion = started.promotion
     return {
         "promotion_id": promotion.id,

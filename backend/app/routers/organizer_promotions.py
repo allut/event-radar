@@ -14,12 +14,10 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_organizer
-from app.config import settings
 from app.constants.events import ERROR_EVENT_NOT_FOUND
 from app.constants.log_events import LOG_EVENT_EMAIL_SEND_FAILED
 from app.constants.promotions import (
     ERROR_PROMOTION_NOT_FOUND,
-    ERROR_PROMOTION_OFFER_DISABLED,
     ERROR_PROMOTION_REQUEST_NOT_FOUND,
     PROMOTION_ADVERTISER_NAME_MAX_CHARS,
     PROMOTION_BILLING_EMAIL_MAX_CHARS,
@@ -50,16 +48,9 @@ from app.promotions.views import validation_payload
 from app.promotions.windows import now_tallinn
 from app.events.localize import resolve_title
 from app.rate_limit import limiter
-from app.routers.utils.promotions import promotion_refusal
+from app.routers.utils.promotions import promotion_refusal, require_offer_enabled
 
 log = logging.getLogger(__name__)
-
-
-async def require_offer_enabled() -> None:
-    if not settings.PROMOTIONS_OFFER_ENABLED:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_PROMOTION_OFFER_DISABLED
-        )
 
 
 # Stays under /organizer/* deliberately (see organizer_events.py).
