@@ -2,13 +2,16 @@
 normalization/masking and the fail-closed secret gate."""
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Protocol
 
 from fastapi import HTTPException, status
 
 from app.constants.auth import EMAIL_MASK_VISIBLE_CHARS
-from app.constants.core import APP_ENV_DEVELOPMENT
+from app.constants.core import (
+    APP_ENV_DEVELOPMENT,
+    TALLINN_TZ,
+)
 from app.constants.security import ERROR_FEATURE_DISABLED
 
 log = logging.getLogger(__name__)
@@ -26,7 +29,7 @@ def mark_organizer_verified(organizer: _VerifiableOrganizer) -> bool:
     are pruned."""
     if organizer.email_verified_at is not None:
         return False
-    organizer.email_verified_at = datetime.now(timezone.utc)
+    organizer.email_verified_at = datetime.now(TALLINN_TZ)
     return True
 
 

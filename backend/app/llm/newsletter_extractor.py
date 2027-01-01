@@ -1,13 +1,14 @@
 """LLM extractor: inbound newsletter email → raw events."""
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.constants.core import TALLINN_TZ
 from app.constants.ingestion import SOURCE_KIND_INBOUND_EMAIL, SOURCE_SLUG_NEWSLETTER
 from app.constants.llm import (
     LLM_TASK_NEWSLETTER,
@@ -117,4 +118,4 @@ async def extract_events_from_email(
 async def _mark_processed(db: AsyncSession, email_id: int) -> None:
     email = await db.get(RawInboundEmail, email_id)
     if email:
-        email.processed_at = datetime.now(timezone.utc)
+        email.processed_at = datetime.now(TALLINN_TZ)
