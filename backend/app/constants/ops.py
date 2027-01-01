@@ -39,6 +39,11 @@ ERROR_SCHEMA_DRIFT = (
     "Database schema drift: DB is at revision {db_revision!r}, code expects "
     "head {head_revision!r}. Run `alembic upgrade head`."
 )
+# Raised in development when the database was never migrated at all.
+ERROR_SCHEMA_MISSING = (
+    "The database has no schema yet. Run `alembic upgrade head` in backend/, "
+    "then start the server again."
+)
 
 # Logging — configure_logging() in app.logging_config wires these into the root
 # logger. Format/date strings render UTC ISO 8601 timestamps on every line (app,

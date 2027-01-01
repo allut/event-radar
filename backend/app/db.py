@@ -1,5 +1,6 @@
 import logging
 import re
+import sys
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from app.constants.ops import (
     ALEMBIC_DIR_NAME,
     DB_POOL_RECYCLE_SECONDS,
     ERROR_SCHEMA_DRIFT,
+    ERROR_SCHEMA_MISSING,
     PG_SQLSTATE_DEADLOCK_DETECTED,
 )
 
@@ -49,7 +51,8 @@ async def assert_schema_at_head() -> None:
     (the admin_actions/0030 incident: prod code shipped ahead of a DB still
     on an older revision, and every audited admin action 500'd instead of
     failing loudly at boot). Development only warns, so a local setup with
-    a half-migrated DB still boots."""
+    a half-migrated DB still boots. A never-migrated one can't, so it stops
+    with the fix."""
     alembic_cfg = Config(str(_ALEMBIC_INI_PATH))
     # script_location ("alembic") in alembic.ini is cwd-relative by alembic's
     # own resolution — pin it absolute so this guard doesn't depend on the
@@ -79,6 +82,11 @@ async def assert_schema_at_head() -> None:
     if settings.APP_ENV != APP_ENV_DEVELOPMENT:
         log.error(message, extra=log_extra)
         raise RuntimeError(message)
+    if current_revision is None:
+        # uvicorn logs a failed startup's whole traceback, which buries the message.
+        # The process exits next, so dropping the frames hides nothing else.
+        sys.tracebacklimit = 0
+        raise RuntimeError(ERROR_SCHEMA_MISSING)
     log.warning(message, extra=log_extra)
 
 
