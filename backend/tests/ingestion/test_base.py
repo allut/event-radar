@@ -774,6 +774,14 @@ class TestExtractJsonldEventOffers:
         )
         assert extract_jsonld_event_offers(_soup(html)) == (15.0, 15.0, "EUR", False)
 
+    @pytest.mark.parametrize("bad", ["€", "XYZ", "EUROS"])
+    def test_unknown_currency_is_dropped(self, bad):
+        html = ld_script(
+            '{"@type":"Event","offers":{"@type":"Offer","price":"15",'
+            f'"priceCurrency":"{bad}"}}}}'
+        )
+        assert extract_jsonld_event_offers(_soup(html)) == (15.0, 15.0, None, False)
+
     def test_multiple_offers_min_max(self):
         html = ld_script(
             '{"@type":"Event","offers":['

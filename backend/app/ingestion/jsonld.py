@@ -10,12 +10,11 @@ from typing import Any
 
 from bs4 import BeautifulSoup
 
-from app.constants.events import CURRENCY_CODE_MAX_LEN
 from app.constants.ingestion import (
     LOCALIZED_TEXT_MAX_DESC_CHARS,
     LOCALIZED_TEXT_MAX_TITLE_CHARS,
 )
-from app.ingestion.pricing import parse_bounded_price
+from app.ingestion.pricing import normalize_currency, parse_bounded_price
 from app.ingestion.site_config import (
     JSONLD_ADDRESS_FIELDS,
     JSONLD_EVENT_TYPE,
@@ -173,14 +172,11 @@ def offers_from_jsonld_items(
             if price > 0:
                 paid_prices.append(price)
                 if currency is None:
-                    cur_raw = offer.get("priceCurrency")
-                    if cur_raw:
-                        cur_upper = str(cur_raw).upper()
-                        # Bad data (e.g. "EUROS") is dropped, not truncated — a
-                        # 4+-char value isn't a real code, and Event.currency
-                        # is String(3) so an unbounded value aborts the write.
-                        if len(cur_upper) <= CURRENCY_CODE_MAX_LEN:
-                            currency = cur_upper
+                    # An unknown code ("€", "EUROS") is dropped, so a bad page never
+                    # overwrites a stored currency.
+                    currency = normalize_currency(
+                        offer.get("priceCurrency"), has_price=False
+                    )
             else:
                 has_free_offer = True
         if paid_prices:
