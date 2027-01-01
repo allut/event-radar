@@ -45,8 +45,8 @@ interface Env {
 }
 
 /** Fetches the current tip commit message of PRERENDER_CADENCE_GIT_BRANCH.
- * `allut/event-radar` is private, so this must be an authenticated request —
- * uses the shared `githubRequest` helper (also used by seoAuditIssue.ts).
+ * Authenticated for GitHub's higher rate limit, through the shared
+ * `githubRequest` helper (also used by seoAuditIssue.ts).
  * Reuses `GH_PRERENDER_CHAIN_TOKEN` (already provisioned with
  * `contents: write` on this repo for commitRoundMarker's git-data-API push
  * in scripts/prerender.ts) rather than `GH_ISSUE_TOKEN`, whose documented

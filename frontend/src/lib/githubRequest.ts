@@ -1,7 +1,8 @@
 import { GITHUB_API_BASE_URL, GITHUB_API_VERSION } from '../constants/seo.js';
 
 /** Authenticated GitHub REST API request, shared by every caller that reads
- * or writes `allut/event-radar` (private, so unauthenticated calls 404).
+ * or writes `allut/event-radar`. The repo is public, but writes need a token
+ * and an authenticated read gets a higher rate limit.
  * GitHub rejects any request with no User-Agent (403 "Request forbidden by
  * administrative rules") — Node's built-in fetch (undici) sets no default,
  * unlike a browser — so callers must supply one identifying their use case. */

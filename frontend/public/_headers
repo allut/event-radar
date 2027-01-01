@@ -11,7 +11,7 @@
 # none of the document-oriented headers above. Cloudflare's `_headers` has no
 # negative-lookahead syntax, so instead of excluding `/api/*` from the block
 # above, this strips the headers back off; the backend's own
-# add_security_headers middleware (app/main.py) sets its own headers on
+# add_security_headers middleware (app/middleware.py) sets its own headers on
 # these responses, and this file must not layer a second, document-shaped
 # CSP/HSTS/Permissions-Policy on top of a JSON API response.
 /api/*
