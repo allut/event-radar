@@ -226,6 +226,8 @@ async def inbound_mail(
 
     try:
         payload = json.loads(body)
+        if not isinstance(payload, dict):
+            raise ValueError("body is not a JSON object")
     except Exception:
         log.warning(
             "inbound-mail: invalid JSON body",

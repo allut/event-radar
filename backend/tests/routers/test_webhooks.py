@@ -369,7 +369,8 @@ async def test_inbound_mail_rejects_replayed_svix_id(mock_db):
 
 
 @pytest.mark.asyncio
-async def test_inbound_mail_rejects_non_json_body(mock_db):
+@pytest.mark.parametrize("body", [b"this is not json", b"[1]", b'"text"', b"null"])
+async def test_inbound_mail_rejects_non_json_body(mock_db, body):
     app = _build_app()
 
     async def override_db():
@@ -388,7 +389,7 @@ async def test_inbound_mail_rejects_non_json_body(mock_db):
         ) as client:
             resp = await client.post(
                 "/webhooks/inbound-mail",
-                content=b"this is not json",
+                content=body,
                 headers={"Content-Type": "application/json"},
             )
 
