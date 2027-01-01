@@ -14,7 +14,6 @@ from app.constants.core import SQL_REGEX_DIGIT, TALLINN_TZ
 from app.constants.ingestion import GEOCODE_MAX_PER_RUN, VENUE_NAME_MAX_LEN
 from app.constants.llm import (
     LLM_BATCH_FANOUT_CONCURRENCY,
-    LLM_DEDUP_HASH_QUERY_CHUNK_SIZE,
     LLM_TASK_VENUE_EXTRACT,
     VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN,
     VENUE_EXTRACT_RETRY_INTERVAL_DAYS,
@@ -25,14 +24,13 @@ from app.constants.llm import (
 from app.llm.prompts import escape_prompt_delimiters, prompt_template
 from app.llm.router import (
     LLMError,
-    cached_answer_filter,
     content_hash,
     llm_available,
     llm_http_client,
     llm_json,
+    prefetch_llm_cache,
 )
 from app.models.events import Event
-from app.models.llm import LlmCall
 from app.ingestion.patterns import alternation_pattern, sql_alternation_pattern
 from app.job_health import log_left_behind
 
@@ -116,37 +114,6 @@ def read_venue_answer(
     return new_name, new_address
 
 
-async def _prefetch_venue_extract_cache(
-    db: AsyncSession, hashes: list[str]
-) -> dict[str, dict]:
-    """Bulk-fetch cached venue-extract decisions for the given content hashes.
-
-    One query per chunk (bounded by LLM_DEDUP_HASH_QUERY_CHUNK_SIZE), newest row
-    per hash wins (dict overwrite with ascending order). Returns a map of
-    content_hash → response_json dict. A row whose response_json is falsy is omitted
-    so callers can treat absence as a cache miss.
-    """
-    cached: dict[str, dict] = {}
-    unique_hashes = list(dict.fromkeys(hashes))
-    for i in range(0, len(unique_hashes), LLM_DEDUP_HASH_QUERY_CHUNK_SIZE):
-        chunk = unique_hashes[i : i + LLM_DEDUP_HASH_QUERY_CHUNK_SIZE]
-        rows = (
-            await db.execute(
-                select(LlmCall.content_hash, LlmCall.response_json)
-                .where(
-                    LlmCall.task == LLM_TASK_VENUE_EXTRACT,
-                    LlmCall.content_hash.in_(chunk),
-                    cached_answer_filter(),
-                )
-                .order_by(LlmCall.created_at)
-            )
-        ).all()
-        for row_hash, response_json in rows:
-            if response_json:
-                cached[row_hash] = response_json
-    return cached
-
-
 async def extract_address_from_venue_name(db: AsyncSession) -> int:
     """Mine street addresses out of venue_name into venue_address.
 
@@ -203,11 +170,16 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
         return 0
 
     # For the bulk prefetch only: each call builds its prompt again.
-    hashes: dict[str, str] = {
-        name: content_hash(_build_prompt(name)) for name in by_name
+    prompts = {name: _build_prompt(name) for name in by_name}
+    hashes = {name: content_hash(prompt) for name, prompt in prompts.items()}
+    # An empty stored answer counts as a miss.
+    cached_decisions = {
+        prompt_hash: answer
+        for prompt_hash, (answer, _) in (
+            await prefetch_llm_cache(db, prompts.values())
+        ).items()
+        if answer
     }
-
-    cached_decisions = await _prefetch_venue_extract_cache(db, list(hashes.values()))
     mutated = 0
     mutated_names = 0
 

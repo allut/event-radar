@@ -84,7 +84,11 @@ from app.rate_limit import limiter
 from app.auth.dependencies import get_current_organizer
 from app.promotions.organizer_view import promotion_flags_for
 from app.claims.dns_txt import claim_dns_record_name
-from app.routers.utils.serializers import resolve_locale_param, serialize_event
+from app.routers.utils.serializers import (
+    resolve_locale_param,
+    serialize_event,
+    serialize_organizer,
+)
 from app.routers.utils.auth import (
     get_or_create_organizer,
     recent_unused_link_exists,
@@ -99,7 +103,8 @@ from app.events.queries import (
     public_event_filter,
     select_events_with_classification,
 )
-from app.auth.utils import mark_organizer_verified, mask_email
+from app.auth.utils import mark_organizer_verified, mask_email, normalize_email
+from app.routers.utils.claims import claim_http_error
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/organizer/claims", tags=["organizer-claims"])
@@ -213,9 +218,7 @@ async def _get_own_claim_or_tombstone(
             admin_action is None
             or admin_action.result.get("organizer_id") != organizer.id
         ):
-            raise HTTPException(
-                status_code=exc.status_code, detail=exc.http_detail
-            ) from exc
+            raise claim_http_error(exc) from exc
         return _revoked_tombstone(claim_id, admin_action)
     return _serialize(claim)
 
@@ -235,9 +238,7 @@ async def create_own_claim(
                 db, client, current_organizer, body.event_id, body.justification
             )
         except ClaimError as exc:
-            raise HTTPException(
-                status_code=exc.status_code, detail=exc.http_detail
-            ) from exc
+            raise claim_http_error(exc) from exc
     if not created:
         # (#448) Re-claiming your own already-pending target returns that
         # existing claim rather than a new row — 200, not 201, since nothing
@@ -258,9 +259,7 @@ async def cancel_own_claim(
     try:
         claim = await cancel_claim(db, current_organizer, claim_id)
     except ClaimError as exc:
-        raise HTTPException(
-            status_code=exc.status_code, detail=exc.http_detail
-        ) from exc
+        raise claim_http_error(exc) from exc
     return _serialize(claim)
 
 
@@ -276,9 +275,7 @@ async def recheck_own_claim(
         try:
             claim = await recheck_claim(db, client, current_organizer, claim_id)
         except ClaimError as exc:
-            raise HTTPException(
-                status_code=exc.status_code, detail=exc.http_detail
-            ) from exc
+            raise claim_http_error(exc) from exc
     return _serialize(claim)
 
 
@@ -295,7 +292,7 @@ async def request_claim_link(
     sessionStorage, so it round-trips even when the link is opened on a
     different device/session. Always returns 200 (anti-enumeration), mirrors
     organizer_auth.py::request_organizer_magic_link."""
-    email = body.email.lower()
+    email = normalize_email(body.email)
     requested_locale = body.locale if body.locale in VALID_LOCALES else None
     organizer = await get_or_create_organizer(db, email, requested_locale)
     email_locale = requested_locale or organizer.locale
@@ -430,24 +427,14 @@ async def verify_claim_link(
                 # again and claim it with a justification via
                 # ClaimEventPicker.
                 return {
-                    "organizer": {
-                        "id": organizer.id,
-                        "email": organizer.email,
-                        "locale": organizer.locale,
-                    },
+                    "organizer": serialize_organizer(organizer),
                     "claim": None,
                     "needs_justification": True,
                 }
-            raise HTTPException(
-                status_code=exc.status_code, detail=exc.http_detail
-            ) from exc
+            raise claim_http_error(exc) from exc
 
     return {
-        "organizer": {
-            "id": organizer.id,
-            "email": organizer.email,
-            "locale": organizer.locale,
-        },
+        "organizer": serialize_organizer(organizer),
         "claim": _serialize(claim),
     }
 
@@ -609,9 +596,7 @@ async def _own_publisher_claim_or_404(
     try:
         claim = await own_claim_or_404(db, claim_id, organizer_id)
     except ClaimError as exc:
-        raise HTTPException(
-            status_code=exc.status_code, detail=exc.http_detail
-        ) from exc
+        raise claim_http_error(exc) from exc
     if (
         claim.kind != CLAIM_KIND_PUBLISHER
         or claim.publisher_id is None

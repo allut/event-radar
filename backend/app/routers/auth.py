@@ -106,7 +106,7 @@ from app.routers.utils.auth import (
     set_oauth_state_cookie,
     set_session_cookie,
 )
-from app.auth.utils import mask_email
+from app.auth.utils import mask_email, normalize_email
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -164,7 +164,7 @@ async def request_magic_link(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Request a magic sign-in link. Always returns 200 to prevent user enumeration."""
-    email = body.email.lower()
+    email = normalize_email(body.email)
     requested_locale = body.locale if body.locale in VALID_LOCALES else None
     user = await _get_or_create_user(db, email, request, requested_locale)
     email_locale = requested_locale or user.locale

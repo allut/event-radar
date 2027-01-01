@@ -85,6 +85,8 @@ from app.routers.utils.organizer_content import (
 from app.routers.utils.serializers import serialize_event
 from app.events.queries import select_events_with_classification
 from app.events.venue import resolve_venue_name
+from app.routers.utils.claims import claim_http_error
+from app.tallinn_time import tallinn_day_start
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/organizer/claims", tags=["organizer-claims"])
@@ -161,9 +163,7 @@ async def _own_granted_claim_or_404(db: AsyncSession, claim_id: int, organizer_i
     try:
         claim = await own_claim_or_404(db, claim_id, organizer_id)
     except ClaimError as exc:
-        raise HTTPException(
-            status_code=exc.status_code, detail=exc.http_detail
-        ) from exc
+        raise claim_http_error(exc) from exc
     if claim.status != CLAIM_STATUS_APPROVED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -263,9 +263,7 @@ async def get_claim_event_by_id(
 
 
 async def _claims_edited_today(db: AsyncSession, organizer_id: int) -> int:
-    day_start = datetime.now(TALLINN_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    day_start = tallinn_day_start(datetime.now(TALLINN_TZ))
     return (
         await db.scalar(
             select(func.count())

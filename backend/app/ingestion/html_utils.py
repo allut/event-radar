@@ -57,6 +57,13 @@ def localized_description(soup: BeautifulSoup, selector: str) -> str | None:
     return (html_to_text(html) or "")[:LOCALIZED_TEXT_MAX_DESC_CHARS] or None
 
 
+def is_site_level_title(title: str, site_name: str) -> bool:
+    """True when a title names the site (its homepage) and not an event. The name
+    must be the whole title or stand before " -", so an event title in the genitive
+    ("Kumu kunstimuuseumi 100. aastapäeva näitus") passes."""
+    return title == site_name or title.startswith(f"{site_name} -")
+
+
 def og_title_localized_text(
     soup: BeautifulSoup, *, site_name: str, title_suffix: str, desc_selector: str
 ) -> tuple[str | None, str | None]:
@@ -64,8 +71,7 @@ def og_title_localized_text(
     block — og:title with the site suffix stripped, <h1> fallback."""
     raw_title = og_title(soup)
     if raw_title:
-        if raw_title == site_name or raw_title.startswith(site_name + " -"):
-            # Site-level page (homepage) — og:title is the venue/site name, not an event
+        if is_site_level_title(raw_title, site_name):
             title = None
         else:
             title = raw_title.removesuffix(title_suffix).strip() or None

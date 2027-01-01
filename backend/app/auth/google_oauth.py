@@ -23,6 +23,7 @@ import httpx
 import jwt
 from jwt import PyJWKClient
 
+from app.auth.utils import normalize_email
 from app.config import settings
 from app.constants.auth import (
     GOOGLE_AUTHORITATIVE_EMAIL_DOMAINS,
@@ -143,7 +144,7 @@ def verify_google_id_token(id_token: str) -> GoogleIdentity:
     )
     return {
         "sub": str(claims["sub"]),
-        "email": str(claims["email"]).lower(),
+        "email": normalize_email(str(claims["email"])),
         "email_verified": bool(claims.get("email_verified", False)),
         "hd": claims.get("hd"),
     }

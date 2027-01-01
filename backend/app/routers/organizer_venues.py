@@ -40,6 +40,7 @@ from app.routers.utils.organizer_content import (
     remoderate_venue_linked_events,
     validate_price_ordering,
 )
+from app.tallinn_time import tallinn_day_start
 
 router = APIRouter(prefix="/organizer/venues", tags=["organizer-venues"])
 
@@ -139,9 +140,7 @@ async def create_venue(
     independent of ORGANIZER_DAILY_SUBMISSION_CAP/ORGANIZER_DAILY_IMAGE_UPLOAD_CAP)
     — same best-effort soft ceiling as those, not a hard guarantee under
     concurrent requests."""
-    day_start = datetime.now(TALLINN_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    day_start = tallinn_day_start(datetime.now(TALLINN_TZ))
     created_today = (
         await db.scalar(
             select(func.count())

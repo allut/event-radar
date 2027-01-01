@@ -17,7 +17,7 @@ from typing import cast
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy import CursorResult, select, update
+from sqlalchemy import ColumnElement, CursorResult, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -42,12 +42,8 @@ from app.events.queries import event_not_ended_filter
 log = logging.getLogger(__name__)
 
 
-def _claimable_event_filter(now: datetime):
-    return (
-        EventSource.publisher_id.is_(None),
-        Event.status == EVENT_STATUS_PUBLISHED,
-        event_not_ended_filter(now),
-    )
+def _claimable_event_filter(now: datetime) -> tuple[ColumnElement[bool], ...]:
+    return (Event.status == EVENT_STATUS_PUBLISHED, event_not_ended_filter(now))
 
 
 async def _claimable_event_sources(
@@ -57,7 +53,11 @@ async def _claimable_event_sources(
         await db.scalars(
             select(EventSource)
             .join(Event, Event.id == EventSource.event_id)
-            .where(EventSource.source_id == source_id, *_claimable_event_filter(now))
+            .where(
+                EventSource.source_id == source_id,
+                EventSource.publisher_id.is_(None),
+                *_claimable_event_filter(now),
+            )
         )
     ).all()
     return list(rows)
@@ -209,11 +209,7 @@ async def _backfill_constant_publisher(
     claimable_event_ids = (
         select(EventSource.event_id)
         .join(Event, Event.id == EventSource.event_id)
-        .where(
-            EventSource.source_id == source.id,
-            Event.status == EVENT_STATUS_PUBLISHED,
-            event_not_ended_filter(now),
-        )
+        .where(EventSource.source_id == source.id, *_claimable_event_filter(now))
     )
     result = await db.execute(
         update(EventSource)

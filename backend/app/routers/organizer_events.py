@@ -123,6 +123,7 @@ from app.routers.utils.organizer_content import (
 )
 from app.routers.utils.serializers import resolve_locale_param, serialize_event
 from app.events.queries import select_events_with_classification
+from app.tallinn_time import tallinn_day_start
 
 log = logging.getLogger(__name__)
 # Stays under /organizer/* deliberately: ORGANIZER_SESSION_COOKIE_PATH (app/
@@ -295,9 +296,7 @@ async def submit_event(
     best-effort: the count-then-insert has no row lock, so concurrent
     requests from the same organizer could exceed the cap by a small margin.
     Accepted as an anti-abuse soft ceiling, not a hard guarantee."""
-    day_start = datetime.now(TALLINN_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    day_start = tallinn_day_start(datetime.now(TALLINN_TZ))
     submitted_today = (
         await db.scalar(
             select(func.count())
@@ -740,9 +739,7 @@ async def upload_event_image(
     # submission. Same count-then-act soft ceiling (no row lock): concurrent
     # requests from one organizer could overshoot slightly. Protects Cloudinary
     # free-tier quota, not the request itself.
-    day_start = datetime.now(TALLINN_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    day_start = tallinn_day_start(datetime.now(TALLINN_TZ))
     uploaded_today = (
         await db.scalar(
             select(func.count())

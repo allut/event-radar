@@ -30,6 +30,7 @@ from app.promotions.flags import offer_enabled
 from app.rate_limit import limiter
 from app.auth.dependencies import get_current_organizer
 from app.routers.utils.auth import is_identity_linked, set_session_cookie
+from app.routers.utils.serializers import serialize_organizer
 
 log = logging.getLogger(__name__)
 
@@ -42,9 +43,7 @@ class OrganizerProfilePatchBody(BaseModel):
 
 def _serialize(organizer: Organizer, *, google_linked: bool) -> dict:
     return {
-        "id": organizer.id,
-        "email": organizer.email,
-        "locale": organizer.locale,
+        **serialize_organizer(organizer),
         "verified": organizer.verified,
         "name": organizer.name,
         "google_linked": google_linked,

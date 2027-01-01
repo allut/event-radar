@@ -13,7 +13,6 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.constants.core import TALLINN_TZ
 from app.constants.events import EVENT_STATUS_CANCELLED
 from app._generated.shared_constants import (
     ORGANIZER_TERMS_VERSION,
@@ -54,6 +53,7 @@ from app.promotions.grant import (
 from app.promotions.owners import resolve_owner_ids
 from app.promotions.registry import is_valid_registry_checksum
 from app.promotions.windows import RuleViolation, tallinn_today
+from app.tallinn_time import tallinn_day_start
 
 
 @dataclass(frozen=True)
@@ -123,9 +123,7 @@ async def create_request(
         )
     ):
         violations.append(RuleViolation(PROMOTION_ERROR_REQUEST_PENDING))
-    day_start = now.astimezone(TALLINN_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    day_start = tallinn_day_start(now)
     today_count = (
         await db.scalar(
             select(func.count())

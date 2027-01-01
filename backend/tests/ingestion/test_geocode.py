@@ -1353,7 +1353,9 @@ class TestExtractAddressFromVenueName:
         event = self._make_event(1, name)
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))
         mock_db.execute.return_value = MagicMock(
-            all=MagicMock(return_value=[(cached_hash, cached_response)])
+            all=MagicMock(
+                return_value=[(cached_hash, cached_response, "groq", "llama")]
+            )
         )
 
         with (

@@ -104,6 +104,7 @@ from app.ingestion.sanitize import sanitize_html
 from app.ingestion.source_switch import sources_switched_off
 from app.ingestion.adapter import coords_in_event_area
 from app.ingestion.geocode import is_suspect_venue_name
+from app.ingestion.html_utils import is_site_level_title
 from app.ingestion.sources.estonia_concert_hall import (
     estonia_concert_hall_localized_text,
 )
@@ -139,16 +140,11 @@ _LOCALE_TEXT_EXTRACTORS: dict[str, _LocaleTextExtractor] = {
 def _is_suspect_locale_title(title: str, normalized_host: str) -> bool:
     """True when a stored localized title looks like site-level (homepage) content.
 
-    Detects garbage written by a broken hreflang link to the venue's own
-    homepage instead of the event page — these are re-fetchable on the next run.
-    The prefix must be followed by a separator (" -") or be the entire title to
-    avoid rejecting legitimate event titles in the genitive form (e.g.
-    "Kumu kunstimuuseumi 100. aastapäeva näitus").
+    A broken hreflang link to the venue's own homepage wrote it; it is re-fetchable
+    on the next run.
     """
     prefix = SUSPECT_LOCALE_TITLE_PREFIXES.get(normalized_host)
-    if prefix is None:
-        return False
-    return title == prefix or title.startswith(prefix + " -")
+    return prefix is not None and is_site_level_title(title, prefix)
 
 
 def _is_empty_venue_name(name: str | None) -> bool:

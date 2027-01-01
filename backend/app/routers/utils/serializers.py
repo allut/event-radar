@@ -29,6 +29,7 @@ from app.events.venue import (
 )
 from app.models.events import Event, EventReport
 from app.models.feeds import UserEventFeedback
+from app.models.organizers import Organizer
 from app.models.users import User
 from app.promotions.fill import GateResult
 
@@ -168,6 +169,15 @@ async def load_user_reported_events(
         )
     ).all()
     return {row.event_id for row in rows}
+
+
+def serialize_organizer(organizer: Organizer) -> dict:
+    """The signed-in Organizer, as every sign-in answer carries it."""
+    return {
+        "id": organizer.id,
+        "email": organizer.email,
+        "locale": organizer.locale,
+    }
 
 
 def serialize_sponsored_slot(

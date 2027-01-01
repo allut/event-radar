@@ -53,6 +53,7 @@ from app.events.queries import (
 )
 from app.events.localize import resolve_title
 from app.events.venue import resolve_venue_name, resolve_venue_name_from_row
+from app.tallinn_time import tallinn_day_start
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -258,7 +259,7 @@ def _tonight_stmt(now: datetime) -> Select[tuple[Event]]:
     """Published events starting today (Europe/Tallinn), earliest first. Bounded
     by PUBLIC_COUNTS_TONIGHT_CAP — the ticker/hero panel are teasers, not a full
     listing."""
-    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = tallinn_day_start(now)
     today_end = today_start + timedelta(days=1)
     return (
         select_events_with_classification()

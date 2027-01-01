@@ -114,7 +114,8 @@ from app.routers.utils.auth import (
     set_oauth_state_cookie,
     set_session_cookie,
 )
-from app.auth.utils import mark_organizer_verified, mask_email
+from app.auth.utils import mark_organizer_verified, mask_email, normalize_email
+from app.routers.utils.serializers import serialize_organizer
 
 log = logging.getLogger(__name__)
 # Every organizer endpoint must live under this /organizer/* prefix (or the
@@ -132,7 +133,7 @@ async def request_organizer_magic_link(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Request an organizer sign-in link. Always returns 200 (anti-enumeration)."""
-    email = body.email.lower()
+    email = normalize_email(body.email)
     requested_locale = body.locale if body.locale in VALID_LOCALES else None
     organizer = await get_or_create_organizer(db, email, requested_locale)
     email_locale = requested_locale or organizer.locale
@@ -311,11 +312,7 @@ async def verify_organizer_magic_link(
         ttl_seconds=ORGANIZER_SESSION_TTL_DAYS * SECONDS_PER_DAY,
     )
     return {
-        "organizer": {
-            "id": organizer.id,
-            "email": organizer.email,
-            "locale": organizer.locale,
-        },
+        "organizer": serialize_organizer(organizer),
     }
 
 

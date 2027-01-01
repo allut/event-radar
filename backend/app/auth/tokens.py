@@ -52,7 +52,7 @@ def _serializer() -> URLSafeTimedSerializer:
 def generate_magic_token(user_id: int) -> tuple[str, str, datetime]:
     """Return (signed_token, sha256_hex_hash, expires_at)."""
     token = _serializer().dumps({"uid": user_id}, salt=AUTH_MAGIC_SALT)
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    token_hash = hash_token(token)
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=magic_ttl_seconds())
     return token, token_hash, expires_at
 
@@ -99,7 +99,7 @@ def generate_organizer_magic_token(organizer_id: int) -> tuple[str, str, datetim
     magic-link — same shape as generate_magic_token, distinct salt (see
     AUTH_ORGANIZER_MAGIC_SALT) so a user token can never verify as one."""
     token = _serializer().dumps({"oid": organizer_id}, salt=AUTH_ORGANIZER_MAGIC_SALT)
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    token_hash = hash_token(token)
     expires_at = datetime.now(timezone.utc) + timedelta(
         seconds=organizer_magic_ttl_seconds()
     )
@@ -146,7 +146,7 @@ def generate_organizer_claim_link_token(
     token = _serializer().dumps(
         {"oid": organizer_id, "eid": event_id}, salt=AUTH_ORGANIZER_MAGIC_SALT
     )
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    token_hash = hash_token(token)
     expires_at = datetime.now(timezone.utc) + timedelta(
         seconds=organizer_magic_ttl_seconds()
     )

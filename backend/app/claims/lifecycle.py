@@ -83,6 +83,7 @@ from app.models.organizers import Organizer
 from app.events.localize import resolve_title
 from app.events.venue import resolve_venue_name
 from app.events.queries import event_series_key, serialize_event_series_key
+from app.tallinn_time import tallinn_day_start
 
 log = logging.getLogger(__name__)
 
@@ -386,9 +387,7 @@ async def _run_verification(
 
 
 async def _claims_created_today(db: AsyncSession, organizer_id: int) -> int:
-    day_start = datetime.now(TALLINN_TZ).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
+    day_start = tallinn_day_start(datetime.now(TALLINN_TZ))
     return (
         await db.scalar(
             select(func.count())
