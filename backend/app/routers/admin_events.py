@@ -30,6 +30,7 @@ from app.constants.ranking import (
 from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
     RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN,
     RATE_LIMIT_SCOPE_ADMIN_READ,
 )
 from app.db import AsyncSessionLocal
@@ -276,7 +277,7 @@ def _serialize_event_detail(event: Event) -> dict:
 
 
 @router.get("/events/{event_id}", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_get_event(event_id: int, request: Request) -> dict:
     """Full-detail inspector payload for one event, any status (issue #157,
     part of #153). Curated projection, not a raw ORM dump — mirrors

@@ -13,6 +13,7 @@ from app.constants.events import (
 from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
     RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN,
     RATE_LIMIT_SCOPE_ADMIN_READ,
 )
 from app.constants.reports import (
@@ -70,7 +71,7 @@ async def admin_counts(request: Request) -> dict:
 
 
 @router.get("/stats", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_stats(request: Request) -> dict:
     """Aggregate counts used by checkpoint tests and manual monitoring."""
     async with AsyncSessionLocal() as db:

@@ -1,17 +1,8 @@
 """Organizer claiming: claim kinds/statuses, verification mechanisms, DNS checks, search, caps, and claim errors."""
 
 from app._generated.shared_constants import (
-    CLAIM_DISCOVERY_STATUS_CLAIMED,
-    CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE,
-    CLAIM_DISCOVERY_STATUS_PENDING,
-    CLAIM_DISCOVERY_STATUS_UNCLAIMED,
-    CLAIM_KIND_PUBLISHER,
-    CLAIM_KIND_SERIES,
     CLAIM_STATUS_APPROVED,
-    CLAIM_STATUS_CANCELLED,
-    CLAIM_STATUS_EXPIRED,
     CLAIM_STATUS_PENDING,
-    CLAIM_STATUS_REVOKED,
     CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
     CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
     CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
@@ -20,24 +11,16 @@ from app._generated.shared_constants import (
     ORGANIZER_MAX_CATEGORIES,
 )
 
-VALID_CLAIM_KINDS = frozenset({CLAIM_KIND_PUBLISHER, CLAIM_KIND_SERIES})
 
-# CLAIM_STATUS_DECLINED is API-facing only (#447), never stored, so this set
-# leaves it out. A DB row's CLAIM_STATUS_REVOKED always means
-# admin_decline_claim/auto_decline_other_pending_claims flipped a *pending*
-# claim, since a real admin revoke of a *granted* claim (admin_revoke_claim)
-# deletes the row outright rather than leaving it with this status.
-# organizer_claims.py's serializers translate the stored value to
-# CLAIM_STATUS_DECLINED for any row that still exists; the one case that
-# legitimately reports CLAIM_STATUS_REVOKED is the tombstone built from the
-# deleted claim's AdminAction audit row.
-VALID_CLAIM_STATUSES = frozenset({
-    CLAIM_STATUS_PENDING,
-    CLAIM_STATUS_APPROVED,
-    CLAIM_STATUS_REVOKED,
-    CLAIM_STATUS_CANCELLED,
-    CLAIM_STATUS_EXPIRED,
-})
+# CLAIM_STATUS_DECLINED is API-facing only (#447), never stored. A DB row's
+# CLAIM_STATUS_REVOKED always means
+# admin_decline_claim/auto_decline_other_pending_claims flipped a *pending* claim, since
+# a real admin revoke of a *granted* claim (admin_revoke_claim) deletes the row outright
+# rather than leaving it with this status. organizer_claims.py's serializers translate
+# the stored value to CLAIM_STATUS_DECLINED for any row that still exists; the one case
+# that legitimately reports CLAIM_STATUS_REVOKED is the tombstone built from the deleted
+# claim's AdminAction audit row.
+
 # A Publisher/Series key is free to claim again only once every prior claim
 # against it has left this set (#413) — backs the partial unique indexes in
 # migration 0043 that reject a duplicate/racing claim at insert time.
@@ -81,10 +64,6 @@ CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT = "auto_grant"
 # Not auto-granted. The claim's mechanism says who acts next: the organizer for
 # CLAIM_AUTOMATED_VERIFICATION_MECHANISMS, the admin for the rest.
 CLAIM_VERIFICATION_OUTCOME_UNPROVEN = "unproven"
-VALID_CLAIM_VERIFICATION_OUTCOMES = frozenset({
-    CLAIM_VERIFICATION_OUTCOME_AUTO_GRANT,
-    CLAIM_VERIFICATION_OUTCOME_UNPROVEN,
-})
 # CLAIM_EXPIRY_DAYS (inactivity window before an unverified automated-mechanism
 # claim expires, #413, resets on every POST /organizer/claims/{id}/recheck)
 # and CLAIM_ADMIN_REVIEW_EXPIRY_DAYS (the longer window for a pending claim
@@ -107,12 +86,6 @@ CLAIM_EMAIL_SEND_CONCURRENCY: int = 8
 # CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE (#445): a direct organizer submission
 # has no ingested EventSource, so it can never be claimed — distinct from
 # "unclaimed" (claimable, nobody has yet).
-VALID_CLAIM_DISCOVERY_STATUSES = frozenset({
-    CLAIM_DISCOVERY_STATUS_UNCLAIMED,
-    CLAIM_DISCOVERY_STATUS_PENDING,
-    CLAIM_DISCOVERY_STATUS_CLAIMED,
-    CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE,
-})
 
 # GET /organizer/claims/search and .../suggestions (#414) result caps —
 # small, human-browsable lists, not paginated collections. Candidates are

@@ -35,11 +35,6 @@ from app.constants.promotions import (
     PROMOTION_REQUEST_STATUS_DECLINED,
     PROMOTION_REQUEST_STATUS_PENDING,
     PROMOTION_RESTRICTION_NONE,
-    PROMOTION_STAT_DIGEST_OPENS,
-    PROMOTION_STAT_DIGEST_SENT,
-    PROMOTION_STAT_EXPLORE_SERVED,
-    PROMOTION_STAT_DAILY5_PLACED,
-    PROMOTION_STAT_WEB_OPENS,
     PROMOTION_STATE_FINISHED,
     PROMOTION_STATE_LIVE,
     PROMOTION_STATE_SCHEDULED,
@@ -47,6 +42,8 @@ from app.constants.promotions import (
     PROMOTION_STATUS_UNPAID,
     PROMOTION_STATUS_VOID,
     PROMOTION_UNAVAILABLE_HORIZON_DAYS,
+    PROMOTION_ORGANIZER_REPORT_COLUMNS,
+    PROMOTION_LIST_BADGE_STATUSES,
 )
 from app.events.localize import resolve_title
 from app.models.events import Event
@@ -69,16 +66,6 @@ from app.promotions.windows import (
     promotion_state,
     tallinn_today,
     window_days,
-)
-
-# The organizer report leaves out viewer-sentiment (slot dislikes): the ticket
-# lists shown/paused, Explore, Daily 5, digest sent and opens.
-REPORT_COLUMNS = (
-    PROMOTION_STAT_EXPLORE_SERVED,
-    PROMOTION_STAT_DAILY5_PLACED,
-    PROMOTION_STAT_DIGEST_SENT,
-    PROMOTION_STAT_WEB_OPENS,
-    PROMOTION_STAT_DIGEST_OPENS,
 )
 
 
@@ -106,16 +93,6 @@ def list_status(promotion: Promotion, today: date, paused_reason: str | None) ->
     if state == PROMOTION_STATE_LIVE:
         return PROMOTION_LIST_PAUSED if paused_reason else PROMOTION_LIST_LIVE
     return PROMOTION_LIST_SCHEDULED
-
-
-# Statuses that replace the "Promote" action with a badge on the event row.
-_BADGE_STATUSES = frozenset({
-    PROMOTION_LIST_AWAITING_CHECKOUT,
-    PROMOTION_LIST_AWAITING_PAYMENT,
-    PROMOTION_LIST_SCHEDULED,
-    PROMOTION_LIST_LIVE,
-    PROMOTION_LIST_PAUSED,
-})
 
 
 def _can_fit_window(event: Event, today: date) -> bool:
@@ -161,7 +138,7 @@ async def event_promotion_flags(
     badges: dict[int, str] = {}
     for promotion in promotions:
         status = list_status(promotion, today, paused.get(promotion.id))
-        if status in _BADGE_STATUSES:
+        if status in PROMOTION_LIST_BADGE_STATUSES:
             badges[promotion.event_id] = status
     for event_id in pending:
         badges.setdefault(event_id, PROMOTION_LIST_REQUESTED)
@@ -379,7 +356,7 @@ async def promotion_report(
             "paused_reason": row["gate_reason"]
             if row["gate_outcome"] == PROMOTION_GATE_OUTCOME_PAUSED
             else None,
-            **{col: row[col] for col in REPORT_COLUMNS},
+            **{col: row[col] for col in PROMOTION_ORGANIZER_REPORT_COLUMNS},
         }
         for row in daily_stats_table(promotion, stored, today)
     ]

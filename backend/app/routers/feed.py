@@ -16,6 +16,7 @@ from app.models.feeds import DailyFeed
 from app.models.users import User
 from app.rate_limit import limiter
 from app.auth.dependencies import get_current_user
+from app.constants.http import HEADER_USER_AGENT
 from app.routers.utils.serializers import (
     load_user_reported_events,
     load_user_signals,
@@ -103,7 +104,7 @@ async def get_feed(
     picked = None
     if settings.PROMOTIONS_SLOTS_ENABLED and not is_stale:
         slot = await resolve_feed_slot(
-            db, current_user.id, now, event_ids, request.headers.get("user-agent")
+            db, current_user.id, now, event_ids, request.headers.get(HEADER_USER_AGENT)
         )
         if slot.swapped:
             await db.commit()

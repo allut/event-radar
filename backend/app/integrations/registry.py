@@ -63,7 +63,7 @@ class AriregisterLookup:
             ) as client:
                 response = await http_get(client, f"{base}/{registry_code}")
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 404:
+            if exc.response.status_code == httpx.codes.NOT_FOUND:
                 return RegistryResult(REGISTRY_LOOKUP_NOT_FOUND, registry_code)
             raise RegistryUnavailable(
                 f"Äriregister answered {exc.response.status_code}"

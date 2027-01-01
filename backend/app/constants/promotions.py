@@ -32,6 +32,12 @@ from app._generated.shared_constants import (
     PROMOTION_MAX_DAYS,
     PROMOTION_REGISTRY_CODE_PATTERN,
 )
+from app.constants.events import (
+    EVENT_CANCELLATION_REASON_ADMIN_RETRACT,
+    EVENT_CANCELLATION_REASON_ORGANIZER_RETRACT,
+    EVENT_CANCELLATION_REASON_REPORT_TAKEDOWN,
+    EVENT_CANCELLATION_REASON_SOURCE_GONE,
+)
 
 # Stored statuses are commercial only. Scheduled, live and finished are
 # computed from the window and today's Tallinn date, never stored.
@@ -39,12 +45,6 @@ PROMOTION_STATUS_UNPAID = "unpaid"
 PROMOTION_STATUS_PAID = "paid"
 PROMOTION_STATUS_ENDED_EARLY = "ended_early"
 PROMOTION_STATUS_VOID = "void"
-VALID_PROMOTION_STATUSES = frozenset({
-    PROMOTION_STATUS_UNPAID,
-    PROMOTION_STATUS_PAID,
-    PROMOTION_STATUS_ENDED_EARLY,
-    PROMOTION_STATUS_VOID,
-})
 # Statuses whose window holds cap days and blocks an overlapping window.
 PROMOTION_HOLDING_STATUSES = frozenset({PROMOTION_STATUS_UNPAID, PROMOTION_STATUS_PAID})
 
@@ -288,13 +288,13 @@ PROMOTION_END_REASON_CHECKOUT_EXPIRED = "checkout_expired"
 PROMOTION_END_REASON_UNPAID_AT_START = "unpaid_at_start"
 # Cancellation causes are carried over verbatim as `end_reason`; an event
 # cancelled with no recorded cause counts as an admin retract.
-PROMOTION_END_REASON_CANCELLATION_FALLBACK = "admin_retract"
+PROMOTION_END_REASON_CANCELLATION_FALLBACK = EVENT_CANCELLATION_REASON_ADMIN_RETRACT
 # `end_note` for each automatic end; it is the reason in the Organizer's email.
 PROMOTION_AUTO_END_NOTES = {
-    "organizer_retract": "The event was retracted, so its Promotion ended.",
-    "admin_retract": "The event was taken down, so its Promotion ended.",
-    "report_takedown": "The event was taken down after a report, so its Promotion ended.",
-    "source_gone": "The event is no longer listed by its source, so its Promotion ended.",
+    EVENT_CANCELLATION_REASON_ORGANIZER_RETRACT: "The event was retracted, so its Promotion ended.",
+    EVENT_CANCELLATION_REASON_ADMIN_RETRACT: "The event was taken down, so its Promotion ended.",
+    EVENT_CANCELLATION_REASON_REPORT_TAKEDOWN: "The event was taken down after a report, so its Promotion ended.",
+    EVENT_CANCELLATION_REASON_SOURCE_GONE: "The event is no longer listed by its source, so its Promotion ended.",
     PROMOTION_END_REASON_CLAIM_REVOKED: (
         "Your claim over the event was revoked, so its Promotion ended."
     ),
@@ -455,13 +455,10 @@ PROMOTION_CHECKOUT_ERROR_MESSAGES = {
     PROMOTION_ERROR_CHECKOUT_PROVIDER: "Card checkout could not be opened. Try again or send a request.",
     PROMOTION_ERROR_REFUND_PROVIDER: "The card refund could not be issued. Nothing was recorded.",
 }
-# Refusals that mean "the register could not confirm this business" (HTTP 422),
-# except an outage, which is a 503.
-PROMOTION_REGISTRY_REFUSAL_CODES = frozenset({
-    PROMOTION_ERROR_REGISTRY_INVALID_CODE,
-    PROMOTION_ERROR_REGISTRY_DELETED,
-    PROMOTION_ERROR_REGISTRY_NOT_FOUND,
-})
+
+# How an admin refunds a Promotion: through Stripe, or by hand for an invoice.
+PROMOTION_REFUND_MODE_STRIPE = "stripe"
+PROMOTION_REFUND_MODE_MANUAL = "manual"
 
 # Late payment and refund wording (the Organizer email reason, the audit note).
 PROMOTION_LATE_PAYMENT_REASON = (
@@ -500,3 +497,55 @@ PAYMENT_NOTICE_DISPUTE_DETAIL = (
 )
 PAYMENT_NOTICE_DISPUTE_MATCHED = "It belongs to Promotion #{promotion_id}."
 PAYMENT_NOTICE_DISPUTE_UNMATCHED = "No Promotion matched."
+
+# Fields an edit may change.
+PROMOTION_EDITABLE_FIELDS = frozenset({
+    "start_date",
+    "end_date",
+    "advertiser_legal_name",
+    "advertiser_registry_code",
+    "billing_email",
+    "invoice_reference",
+})
+
+# Edits to these re-run the Promotion restriction assessment (#612).
+PROMOTION_RESTRICTION_REASSESS_FIELDS = frozenset({
+    "title",
+    "title_en",
+    "title_ru",
+    "description",
+    "description_en",
+    "description_ru",
+    "important_info",
+    "important_info_en",
+    "important_info_ru",
+    "venue_name",
+    "venue_id",
+})
+
+# The check digit is the 8th digit. It is the mod-11 of the first seven digits
+# weighted 1..7; a remainder of 10 retries with weights 3..9, and a second 10
+# means the check digit is 0 (the same scheme as the personal identity code).
+PROMOTION_REGISTRY_FIRST_PASS_WEIGHTS = (1, 2, 3, 4, 5, 6, 7)
+PROMOTION_REGISTRY_SECOND_PASS_WEIGHTS = (3, 4, 5, 6, 7, 8, 9)
+PROMOTION_REGISTRY_MODULUS = 11
+PROMOTION_REGISTRY_REMAINDER_RETRY = 10
+
+# The organizer report leaves out viewer-sentiment (slot dislikes): the ticket
+# lists shown/paused, Explore, Daily 5, digest sent and opens.
+PROMOTION_ORGANIZER_REPORT_COLUMNS = (
+    PROMOTION_STAT_EXPLORE_SERVED,
+    PROMOTION_STAT_DAILY5_PLACED,
+    PROMOTION_STAT_DIGEST_SENT,
+    PROMOTION_STAT_WEB_OPENS,
+    PROMOTION_STAT_DIGEST_OPENS,
+)
+
+# Statuses that replace the "Promote" action with a badge on the event row.
+PROMOTION_LIST_BADGE_STATUSES = frozenset({
+    PROMOTION_LIST_AWAITING_CHECKOUT,
+    PROMOTION_LIST_AWAITING_PAYMENT,
+    PROMOTION_LIST_SCHEDULED,
+    PROMOTION_LIST_LIVE,
+    PROMOTION_LIST_PAUSED,
+})

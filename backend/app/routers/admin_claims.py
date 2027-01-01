@@ -42,6 +42,7 @@ from app.constants.ranking import (
 from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
     RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN,
     RATE_LIMIT_SCOPE_ADMIN_READ,
 )
 from app.claims.lifecycle import (
@@ -216,7 +217,7 @@ async def _claim_or_404(db: AsyncSession, claim_id: int) -> Claim:
 
 
 @router.post("/claims/{claim_id}/grant", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_grant_claim(
     claim_id: int, body: ResolutionBody, request: Request
 ) -> dict:
@@ -300,7 +301,7 @@ async def admin_grant_claim(
 
 
 @router.post("/claims/{claim_id}/decline", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_decline_claim(
     claim_id: int, body: ResolutionBody, request: Request
 ) -> dict:
@@ -355,7 +356,7 @@ async def admin_decline_claim(
 
 
 @router.post("/claims/{claim_id}/revoke", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_revoke_claim(
     claim_id: int, body: ResolutionBody, request: Request
 ) -> dict:

@@ -1,15 +1,11 @@
 """Report-reason validation shared by the public and admin report routers."""
 
-import logging
-
 from fastapi import HTTPException, status
 
 from app.constants.reports import (
     ERROR_INVALID_REPORT_REASON,
     VALID_REPORT_REASONS,
 )
-
-log = logging.getLogger(__name__)
 
 
 def validate_report_reason(reason: str) -> None:

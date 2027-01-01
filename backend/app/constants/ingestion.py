@@ -185,10 +185,6 @@ SOURCE_STATUS_ERROR = "error"
 # Event claiming (#409/#410/#411).
 PUBLISHER_STATUS_ACTIVE = "active"
 PUBLISHER_STATUS_RETIRED = "retired"
-VALID_PUBLISHER_STATUSES = frozenset({
-    PUBLISHER_STATUS_ACTIVE,
-    PUBLISHER_STATUS_RETIRED,
-})
 # KUMU/Estonia Concert Hall are each a single institution — one Publisher row
 # per source (external_id NULL), named here rather than seeds.py per the
 # "backend constants" rule.

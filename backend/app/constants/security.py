@@ -1,5 +1,7 @@
 """Security gates: secret checks, host/SSRF allowlists, CORS/CSRF, security headers, HTML sanitization, feature/setting names."""
 
+from app.constants.http import HEADER_CACHE_CONTROL
+
 # require_configured_secret() call-site literals for the ADMIN_PASSWORD gate —
 # duplicated across get_current_admin (auth/dependencies.py) and
 # admin_login (routers/admin_auth.py); named so both stay in sync.
@@ -167,7 +169,7 @@ SECURITY_HEADERS: dict[str, str] = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     # Pure JSON API, nothing should ever be cached by an intermediary — most
     # importantly, POST /auth/verify sets the session cookie via Set-Cookie.
-    "Cache-Control": "no-store",
+    HEADER_CACHE_CONTROL: "no-store",
     # Denies browser-feature access outright rather than leaving it at
     # browser defaults — this API never needs camera/mic/geolocation/payment,
     # and interest-cohort opts out of FLoC-style tracking.

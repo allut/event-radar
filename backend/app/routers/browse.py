@@ -73,6 +73,7 @@ from app.ranking.score import (
 )
 from app.rate_limit import limiter
 from app.auth.dependencies import get_optional_user
+from app.constants.http import HEADER_USER_AGENT
 from app.runtime_config.store import runtime_value
 from app.routers.utils.serializers import (
     load_user_reported_events,
@@ -609,7 +610,7 @@ async def explore_events(
 
     if not sponsored_slot:
         return await serve(limit, offset)
-    if gate_closed_reason(request.headers.get("user-agent")):
+    if gate_closed_reason(request.headers.get(HEADER_USER_AGENT)):
         response = await serve(limit, offset)
         response["page1_has_slot"] = False
         return response

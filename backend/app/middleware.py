@@ -15,6 +15,7 @@ from app.constants.http import (
     ASGI_MESSAGE_TYPE_RESPONSE_BODY,
     ASGI_MESSAGE_TYPE_RESPONSE_START,
     ASGI_SCOPE_TYPE_HTTP,
+    HEADER_CONTENT_LENGTH,
     HEADER_HOST,
     HEADER_ORIGIN,
 )
@@ -186,7 +187,7 @@ class MaxBodySizeMiddleware:
             await self.app(scope, receive, send)
             return
 
-        content_length = Headers(scope=scope).get("content-length")
+        content_length = Headers(scope=scope).get(HEADER_CONTENT_LENGTH)
         if content_length is not None:
             try:
                 too_large = int(content_length) > self.max_bytes

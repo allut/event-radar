@@ -4,7 +4,6 @@ form has no vocabulary for the pinned/synced field split. Locked entirely
 until the claim is granted.
 """
 
-import logging
 from datetime import datetime
 from typing import Annotated, Any
 from urllib.parse import urlparse
@@ -55,7 +54,11 @@ from app.constants.organizer import (
     ORGANIZER_DESCRIPTION_MAX_LEN,
     ORGANIZER_TITLE_MAX_LEN,
 )
-from app.constants.rate_limits import RATE_LIMIT_SUBMIT
+from app.constants.rate_limits import (
+    RATE_LIMIT_SCOPE_CLAIM_EVENT_GET,
+    RATE_LIMIT_SCOPE_CLAIM_EVENT_PATCH,
+    RATE_LIMIT_SUBMIT,
+)
 from app.constants.security import URL_MAX_LEN
 from app.db import get_db
 from app.promotions.restriction import reassess_after_edit
@@ -88,7 +91,6 @@ from app.events.venue import resolve_venue_name
 from app.routers.utils.claims import claim_http_error
 from app.tallinn_time import tallinn_day_start
 
-log = logging.getLogger(__name__)
 router = APIRouter(prefix="/organizer/claims", tags=["organizer-claims"])
 
 
@@ -225,7 +227,7 @@ async def _load_claim_event(
 
 
 @router.get("/{claim_id}/event")
-@limiter.shared_limit(RATE_LIMIT_SUBMIT, scope="claim_event_get")
+@limiter.shared_limit(RATE_LIMIT_SUBMIT, scope=RATE_LIMIT_SCOPE_CLAIM_EVENT_GET)
 async def get_claim_event(
     claim_id: int,
     request: Request,
@@ -249,7 +251,7 @@ async def get_claim_event(
 
 
 @router.get("/{claim_id}/events/{event_id}")
-@limiter.shared_limit(RATE_LIMIT_SUBMIT, scope="claim_event_get")
+@limiter.shared_limit(RATE_LIMIT_SUBMIT, scope=RATE_LIMIT_SCOPE_CLAIM_EVENT_GET)
 async def get_claim_event_by_id(
     claim_id: int,
     event_id: int,
@@ -442,7 +444,7 @@ async def _save_claim_event(
 
 
 @router.patch("/{claim_id}/event")
-@limiter.shared_limit(RATE_LIMIT_SUBMIT, scope="claim_event_patch")
+@limiter.shared_limit(RATE_LIMIT_SUBMIT, scope=RATE_LIMIT_SCOPE_CLAIM_EVENT_PATCH)
 async def update_claim_event(
     claim_id: int,
     body: PatchClaimEventBody,
@@ -462,7 +464,7 @@ async def update_claim_event(
 
 
 @router.patch("/{claim_id}/events/{event_id}")
-@limiter.shared_limit(RATE_LIMIT_SUBMIT, scope="claim_event_patch")
+@limiter.shared_limit(RATE_LIMIT_SUBMIT, scope=RATE_LIMIT_SCOPE_CLAIM_EVENT_PATCH)
 async def update_claim_event_by_id(
     claim_id: int,
     event_id: int,

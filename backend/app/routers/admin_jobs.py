@@ -23,12 +23,13 @@ from app.constants.admin import (
     ADMIN_ACTION_SEND_DIGESTS,
     ADMIN_ACTION_SYNC_ORGANIZERS,
 )
-from app.constants.http import MIME_APPLICATION_NDJSON
+from app.constants.http import (
+    HEADER_CACHE_CONTROL,
+    MIME_APPLICATION_NDJSON,
+)
 from app.constants.ingestion import ERROR_UNKNOWN_SOURCE
 from app.constants.jobs import PIPELINE_RUN_OVERLAPPING_LOCK_KEYS
-from app.constants.rate_limits import (
-    RATE_LIMIT_ADMIN,
-)
+from app.constants.rate_limits import RATE_LIMIT_ADMIN, RATE_LIMIT_SCOPE_ADMIN
 from app.constants.security import SECURITY_HEADERS
 from app.db import AsyncSessionLocal, run_in_session
 from app.email.digest import send_daily_digests
@@ -64,12 +65,12 @@ def _ndjson_response(gen: AsyncIterator[bytes]) -> StreamingResponse:
     return StreamingResponse(
         gen,
         media_type=MIME_APPLICATION_NDJSON,
-        headers={"Cache-Control": SECURITY_HEADERS["Cache-Control"]},
+        headers={HEADER_CACHE_CONTROL: SECURITY_HEADERS[HEADER_CACHE_CONTROL]},
     )
 
 
 @router.post("/ingest", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_ingest_all(request: Request) -> StreamingResponse:
     """Trigger ingestion for all enabled sources."""
     acquire_admin_job_lock(ADMIN_ACTION_INGEST)
@@ -90,7 +91,7 @@ async def admin_ingest_all(request: Request) -> StreamingResponse:
 
 
 @router.post("/ingest/{slug}", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_ingest_source(slug: str, request: Request) -> StreamingResponse:
     """Trigger ingestion for a single source by slug."""
     if slug not in ADAPTER_REGISTRY:
@@ -115,7 +116,7 @@ async def admin_ingest_source(slug: str, request: Request) -> StreamingResponse:
 
 
 @router.post("/dedup", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_dedup_run(request: Request) -> StreamingResponse:
     """Trigger a dedup pass, draining the backlog until it clears or the cap is hit."""
     return _ndjson_response(
@@ -126,7 +127,7 @@ async def admin_dedup_run(request: Request) -> StreamingResponse:
 
 
 @router.post("/classify", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_classify(request: Request) -> StreamingResponse:
     """Trigger LLM classification, draining the backlog until it clears or the cap is hit."""
     acquire_admin_job_lock(ADMIN_ACTION_CLASSIFY)
@@ -143,7 +144,7 @@ async def admin_classify(request: Request) -> StreamingResponse:
 
 
 @router.post("/publish", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_publish(request: Request) -> StreamingResponse:
     """Promote qualifying classified events to published (one bulk UPDATE)."""
     return _ndjson_response(
@@ -154,7 +155,7 @@ async def admin_publish(request: Request) -> StreamingResponse:
 
 
 @router.post("/geocode", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_geocode(request: Request) -> StreamingResponse:
     """Backfill lat/lng for events with a venue_address but no coordinates (one batch)."""
     return _ndjson_response(
@@ -169,7 +170,7 @@ async def admin_geocode(request: Request) -> StreamingResponse:
 
 
 @router.post("/refetch", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_refetch(request: Request) -> StreamingResponse:
     """Re-fetch detail pages for all future events and reconcile stored fields (one batch).
 
@@ -189,7 +190,7 @@ async def admin_refetch(request: Request) -> StreamingResponse:
 
 
 @router.post("/sync-organizers", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_sync_organizers(request: Request) -> StreamingResponse:
     """Trigger Fienta organizer sync (discover new organizers, flag stale ones)."""
     return _ndjson_response(
@@ -204,7 +205,7 @@ async def admin_sync_organizers(request: Request) -> StreamingResponse:
 
 
 @router.post("/cleanup", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_cleanup(
     request: Request,
     dry_run: bool = Query(
@@ -236,7 +237,7 @@ async def admin_cleanup(
 
 
 @router.post("/build-feeds", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_build_feeds(request: Request) -> StreamingResponse:
     """Trigger daily feed builder for all active users (writes to daily_feeds)."""
     # build_daily_feeds commits internally (daily_feed.py); no second commit needed.
@@ -252,7 +253,7 @@ async def admin_build_feeds(request: Request) -> StreamingResponse:
 
 
 @router.post("/send-digests", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_send_digests(
     request: Request,
     dry_run: bool = Query(
@@ -374,7 +375,7 @@ async def _stream_pipeline_run(dry_run: bool) -> AsyncIterator[bytes]:
 
 
 @router.post("/pipeline/run", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_pipeline_run(
     request: Request,
     dry_run: bool = Query(

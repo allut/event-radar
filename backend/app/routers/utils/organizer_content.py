@@ -1,6 +1,5 @@
 """Validation, sanitising and edit helpers for organizer-authored event content."""
 
-import logging
 from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
@@ -41,8 +40,6 @@ from app.ingestion.pricing import normalize_currency
 from app.ingestion.sanitize import sanitize_html
 from app.models.events import Event, EventClassification
 from app.models.organizers import Venue
-
-log = logging.getLogger(__name__)
 
 
 PriceField = Annotated[float, Field(ge=0, lt=PRICE_MAX_VALUE, allow_inf_nan=False)]

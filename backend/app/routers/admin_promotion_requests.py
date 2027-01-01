@@ -32,6 +32,7 @@ from app.constants.promotions import (
 from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
     RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN,
     RATE_LIMIT_SCOPE_ADMIN_READ,
 )
 from app.db import AsyncSessionLocal
@@ -122,7 +123,7 @@ async def admin_list_promotion_requests(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(get_current_admin)],
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_grant_promotion_request(
     request_id: int, body: PromotionGrantBody, request: Request
 ) -> dict:
@@ -183,7 +184,7 @@ async def admin_grant_promotion_request(
     "/promotion-requests/{request_id}/decline",
     dependencies=[Depends(get_current_admin)],
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_decline_promotion_request(
     request_id: int, body: _PromotionRequestDeclineBody, request: Request
 ) -> dict:

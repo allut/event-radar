@@ -27,6 +27,7 @@ from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
     RATE_LIMIT_ADMIN_DRY_RUN,
     RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN,
     RATE_LIMIT_SCOPE_ADMIN_DRY_RUN,
     RATE_LIMIT_SCOPE_ADMIN_READ,
 )
@@ -177,7 +178,7 @@ async def _write_session(key: str, label: str) -> AsyncIterator[AsyncSession]:
 
 
 @router.put("/runtime-config/{key}", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_save_runtime_value(
     key: str, body: _SaveBody, request: Request
 ) -> dict[str, Any]:
@@ -204,7 +205,7 @@ async def admin_save_runtime_value(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(get_current_admin)],
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_remove_runtime_value(
     key: str, body: _RemoveBody, request: Request
 ) -> None:

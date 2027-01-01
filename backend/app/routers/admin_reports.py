@@ -27,6 +27,7 @@ from app.constants.ranking import (
 from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
     RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN,
     RATE_LIMIT_SCOPE_ADMIN_READ,
 )
 from app.constants.reports import (
@@ -234,7 +235,7 @@ async def admin_list_reports(
 
 
 @router.post("/reports/{event_id}/resolve", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_resolve_reports(
     event_id: int, body: ResolutionBody, request: Request
 ) -> dict:
@@ -261,7 +262,7 @@ async def admin_resolve_reports(
 
 
 @router.post("/reports/{event_id}/takedown", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_takedown_reported_event(
     event_id: int, body: ResolutionBody, request: Request
 ) -> dict:

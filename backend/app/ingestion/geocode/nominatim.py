@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.constants.http import HEADER_USER_AGENT
 from app.constants.ingestion import (
     CONTENT_FILTER_WHITESPACE_COLLAPSE_RE,
     ESTONIAN_STREET_TYPE_WORDS,
@@ -119,7 +120,7 @@ async def lookup_address(
         client,
         NOMINATIM_BASE_URL,
         params={"q": address, **NOMINATIM_QUERY_PARAMS},
-        headers={"User-Agent": NOMINATIM_USER_AGENT},
+        headers={HEADER_USER_AGENT: NOMINATIM_USER_AGENT},
     )
     try:
         results = read_json(response)

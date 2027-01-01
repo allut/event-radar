@@ -1,7 +1,5 @@
 """Event and user response serializers, plus the per-user signal loaders behind them."""
 
-import logging
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,8 +30,6 @@ from app.models.feeds import UserEventFeedback
 from app.models.organizers import Organizer
 from app.models.users import User
 from app.promotions.fill import GateResult
-
-log = logging.getLogger(__name__)
 
 
 def compute_preferred_taxonomy(

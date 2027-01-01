@@ -153,7 +153,7 @@ async def fetch_store_prices(
         data = read_json(resp)
     except httpx.HTTPStatusError as exc:
         outcome = None
-        if exc.response.status_code == 400:
+        if exc.response.status_code == httpx.codes.BAD_REQUEST:
             try:
                 outcome = classify_store_price_400(read_json(exc.response))
             except ValueError:

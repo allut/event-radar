@@ -39,6 +39,7 @@ from app.constants.promotions import (
 from app.constants.rate_limits import (
     RATE_LIMIT_ADMIN,
     RATE_LIMIT_BROWSE,
+    RATE_LIMIT_SCOPE_ADMIN,
     RATE_LIMIT_SCOPE_ADMIN_READ,
 )
 from app.db import AsyncSessionLocal
@@ -131,7 +132,7 @@ class _PromotionComplaintBody(BaseModel):
     dependencies=[Depends(get_current_admin)],
     status_code=status.HTTP_201_CREATED,
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_log_promotion_complaint(
     body: _PromotionComplaintBody, request: Request
 ) -> dict:
@@ -171,7 +172,7 @@ def _withdraw_summary(result: WithdrawResult) -> dict:
 
 
 @router.post("/promotions/withdraw-all", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_withdraw_all_promotions(
     request: Request, gateway: PaymentGateway = Depends(get_payment_gateway)
 ) -> dict:
@@ -319,7 +320,7 @@ async def admin_validate_promotion_dates(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(get_current_admin)],
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_grant_promotion(
     event_id: int, body: PromotionGrantBody, request: Request
 ) -> dict:

@@ -24,6 +24,7 @@ from app.constants.promotions import (
 )
 from app.constants.rate_limits import RATE_LIMIT_EVENTS_DETAIL
 from app.auth.dependencies import get_optional_user
+from app.constants.http import HEADER_USER_AGENT
 from app.db import get_db
 from app.models.events import Event
 from app.models.users import User
@@ -74,7 +75,7 @@ async def get_event(
     # counts reach paying advertisers, so bots don't count and a client counts
     # once a day.
     if ref in (PROMOTION_REF_AD, PROMOTION_REF_DIGEST_AD) and not is_bot_user_agent(
-        request.headers.get("user-agent")
+        request.headers.get(HEADER_USER_AGENT)
     ):
         column = (
             PROMOTION_STAT_WEB_OPENS

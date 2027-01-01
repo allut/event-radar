@@ -25,6 +25,7 @@ from app._generated.shared_constants import (
     PROMOTION_SNAPSHOT_TRIGGER_REPOINT,
 )
 from app.constants.promotions import (
+    PROMOTION_EDITABLE_FIELDS,
     PROMOTION_END_REASON_ADMIN,
     PROMOTION_ERROR_ADVERTISER_NAME_REQUIRED,
     PROMOTION_ERROR_ALREADY_STARTED,
@@ -80,16 +81,6 @@ from app.promotions.windows import (
     tallinn_today,
     window_days,
 )
-
-# Fields an edit may change, and the ones that clear to NULL when blank.
-PROMOTION_EDITABLE_FIELDS = frozenset({
-    "start_date",
-    "end_date",
-    "advertiser_legal_name",
-    "advertiser_registry_code",
-    "billing_email",
-    "invoice_reference",
-})
 
 
 class PromotionNotFound(Exception):

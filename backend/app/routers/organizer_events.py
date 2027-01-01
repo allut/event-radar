@@ -101,6 +101,7 @@ from app.models.organizers import Organizer, OrganizerImageUpload, Venue
 from app.publish import publish_pending
 from app.rate_limit import limiter
 from app.auth.dependencies import get_current_organizer
+from app.constants.promotions import PROMOTION_RESTRICTION_REASSESS_FIELDS
 from app.events.cancellation import (
     cancel_event_and_resolve_reports,
     send_report_resolution_emails,
@@ -181,22 +182,6 @@ class SubmitEventBody(BaseModel):
         validate_time_ordering(self.starts_at, self.ends_at)
         validate_price_ordering(self.price_min, self.price_max)
         return self
-
-
-# Edits to these re-run the Promotion restriction assessment (#612).
-_RESTRICTION_REASSESS_FIELDS = frozenset({
-    "title",
-    "title_en",
-    "title_ru",
-    "description",
-    "description_en",
-    "description_ru",
-    "important_info",
-    "important_info_en",
-    "important_info_ru",
-    "venue_name",
-    "venue_id",
-})
 
 
 class PatchEventBody(BaseModel):
@@ -572,7 +557,7 @@ async def update_own_event(
     ):
         event.status = EVENT_STATUS_CLASSIFIED
 
-    if fields_set & _RESTRICTION_REASSESS_FIELDS:
+    if fields_set & PROMOTION_RESTRICTION_REASSESS_FIELDS:
         await reassess_after_edit(db, event, now_tallinn())
 
     await db.commit()

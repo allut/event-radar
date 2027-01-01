@@ -22,6 +22,17 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.constants.promotions import (
+    PROMOTION_REQUEST_STATUS_DECLINED,
+    PROMOTION_REQUEST_STATUS_EXPIRED,
+    PROMOTION_REQUEST_STATUS_GRANTED,
+    PROMOTION_REQUEST_STATUS_PENDING,
+    PROMOTION_REQUEST_STATUS_WITHDRAWN,
+    PROMOTION_STATUS_ENDED_EARLY,
+    PROMOTION_STATUS_PAID,
+    PROMOTION_STATUS_UNPAID,
+    PROMOTION_STATUS_VOID,
+)
 from app.db import Base
 
 if TYPE_CHECKING:
@@ -38,7 +49,8 @@ class Promotion(Base):
     __tablename__ = "promotions"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('unpaid', 'paid', 'ended_early', 'void')",
+            f"status IN ('{PROMOTION_STATUS_UNPAID}', '{PROMOTION_STATUS_PAID}', "
+            f"'{PROMOTION_STATUS_ENDED_EARLY}', '{PROMOTION_STATUS_VOID}')",
             name="ck_promotions_status",
         ),
         CheckConstraint("end_date >= start_date", name="ck_promotions_window_order"),
@@ -171,7 +183,9 @@ class PromotionRequest(Base):
     __tablename__ = "promotion_requests"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('pending', 'granted', 'declined', 'withdrawn', 'expired')",
+            f"status IN ('{PROMOTION_REQUEST_STATUS_PENDING}', "
+            f"'{PROMOTION_REQUEST_STATUS_GRANTED}', '{PROMOTION_REQUEST_STATUS_DECLINED}', "
+            f"'{PROMOTION_REQUEST_STATUS_WITHDRAWN}', '{PROMOTION_REQUEST_STATUS_EXPIRED}')",
             name="ck_promotion_requests_status",
         ),
         CheckConstraint(
@@ -181,7 +195,7 @@ class PromotionRequest(Base):
             "uq_promotion_requests_one_pending_per_event",
             "event_id",
             unique=True,
-            postgresql_where=text("status = 'pending'"),
+            postgresql_where=text(f"status = '{PROMOTION_REQUEST_STATUS_PENDING}'"),
         ),
         Index("ix_promotion_requests_organizer_id", "organizer_id", "created_at"),
         Index("ix_promotion_requests_status", "status"),

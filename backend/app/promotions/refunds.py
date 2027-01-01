@@ -8,6 +8,8 @@ from app.constants.core import TALLINN_TZ
 from app._generated.shared_constants import PROMOTION_INVOICE_SOURCE_STRIPE
 from app.constants.promotions import (
     PROMOTION_GATE_OUTCOME_PAUSED,
+    PROMOTION_REFUND_MODE_MANUAL,
+    PROMOTION_REFUND_MODE_STRIPE,
     PROMOTION_STATUS_ENDED_EARLY,
     PROMOTION_STATUS_PAID,
 )
@@ -56,9 +58,9 @@ def refund_prefill(
     )
     per_day = int((Decimal(gross) / days).quantize(Decimal(1), ROUND_HALF_UP))
     return {
-        "mode": "stripe"
+        "mode": PROMOTION_REFUND_MODE_STRIPE
         if promotion.invoice_source == PROMOTION_INVOICE_SOURCE_STRIPE
-        else "manual",
+        else PROMOTION_REFUND_MODE_MANUAL,
         "unused_days": unused,
         "paused_days": paused,
         "gross_per_day_cents": per_day,

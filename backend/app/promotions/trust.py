@@ -16,6 +16,11 @@ from app.constants.email import CONSENT_SOURCE_EMAIL_LINK_UNDO, VALID_CONSENT_SO
 from app.constants.promotions import (
     PROMOTION_STATUS_ENDED_EARLY,
     PROMOTION_STATUS_PAID,
+    PROMOTION_STAT_DAILY5_PLACED,
+    PROMOTION_STAT_DIGEST_SENT,
+    PROMOTION_STAT_EXPLORE_SERVED,
+    PROMOTION_STAT_SLOT_DISLIKES,
+    PROMOTION_STAT_WEB_OPENS,
     PROMOTION_TRUST_PERIOD_LAUNCH,
     PROMOTION_TRUST_PERIOD_ROLLING,
     PROMOTION_TRUST_RECENT_COMPLAINTS,
@@ -151,11 +156,11 @@ async def _delivery(db: AsyncSession, window_start: date) -> dict[str, dict[str,
         )
     ).one()
     keys = (
-        "explore_served",
-        "daily5_placed",
-        "digest_sent",
-        "web_opens",
-        "slot_dislikes",
+        PROMOTION_STAT_EXPLORE_SERVED,
+        PROMOTION_STAT_DAILY5_PLACED,
+        PROMOTION_STAT_DIGEST_SENT,
+        PROMOTION_STAT_WEB_OPENS,
+        PROMOTION_STAT_SLOT_DISLIKES,
     )
     out: dict[str, dict[str, Any]] = {}
     for offset, period in (
@@ -164,16 +169,16 @@ async def _delivery(db: AsyncSession, window_start: date) -> dict[str, dict[str,
     ):
         values = {k: int(row[offset + i]) for i, k in enumerate(keys)}
         out[period] = {
-            "slots_served": values["explore_served"]
-            + values["daily5_placed"]
-            + values["digest_sent"],
+            "slots_served": values[PROMOTION_STAT_EXPLORE_SERVED]
+            + values[PROMOTION_STAT_DAILY5_PLACED]
+            + values[PROMOTION_STAT_DIGEST_SENT],
             "slots_served_by_surface": {
-                "explore": values["explore_served"],
-                "daily5": values["daily5_placed"],
-                "digest": values["digest_sent"],
+                "explore": values[PROMOTION_STAT_EXPLORE_SERVED],
+                "daily5": values[PROMOTION_STAT_DAILY5_PLACED],
+                "digest": values[PROMOTION_STAT_DIGEST_SENT],
             },
-            "web_opens": values["web_opens"],
-            "slot_dislikes": values["slot_dislikes"],
+            "web_opens": values[PROMOTION_STAT_WEB_OPENS],
+            "slot_dislikes": values[PROMOTION_STAT_SLOT_DISLIKES],
         }
     return out
 

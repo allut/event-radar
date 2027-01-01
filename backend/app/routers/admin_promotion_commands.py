@@ -33,9 +33,7 @@ from app.constants.promotions import (
     PROMOTION_REGISTRY_CODE_MAX_LEN,
     PROMOTION_END_REASON_FEATURE_WITHDRAWN,
 )
-from app.constants.rate_limits import (
-    RATE_LIMIT_ADMIN,
-)
+from app.constants.rate_limits import RATE_LIMIT_ADMIN, RATE_LIMIT_SCOPE_ADMIN
 from app.db import AsyncSessionLocal
 from app.integrations.payments import PaymentGateway, PaymentProviderError
 from app.integrations.providers import get_payment_gateway
@@ -183,7 +181,7 @@ async def _run_promotion_command(
 @router.post(
     "/promotions/{promotion_id}/mark-paid", dependencies=[Depends(get_current_admin)]
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_mark_promotion_paid(
     promotion_id: int, body: _PromotionMarkPaidBody, request: Request
 ) -> dict:
@@ -198,7 +196,7 @@ async def admin_mark_promotion_paid(
 
 
 @router.patch("/promotions/{promotion_id}", dependencies=[Depends(get_current_admin)])
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_edit_promotion(
     promotion_id: int, body: _PromotionEditBody, request: Request
 ) -> dict:
@@ -227,7 +225,7 @@ async def admin_edit_promotion(
 @router.post(
     "/promotions/{promotion_id}/repoint", dependencies=[Depends(get_current_admin)]
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_repoint_promotion(
     promotion_id: int, body: _PromotionRepointBody, request: Request
 ) -> dict:
@@ -245,7 +243,7 @@ async def admin_repoint_promotion(
     "/promotions/{promotion_id}/clear-restriction",
     dependencies=[Depends(get_current_admin)],
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_clear_promotion_restriction(
     promotion_id: int, body: _PromotionClearBody, request: Request
 ) -> dict:
@@ -263,7 +261,7 @@ async def admin_clear_promotion_restriction(
 @router.post(
     "/promotions/{promotion_id}/end", dependencies=[Depends(get_current_admin)]
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_end_promotion(
     promotion_id: int, body: _PromotionReasonBody, request: Request
 ) -> dict:
@@ -282,7 +280,7 @@ async def admin_end_promotion(
 @router.post(
     "/promotions/{promotion_id}/withdraw", dependencies=[Depends(get_current_admin)]
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_withdraw_promotion(
     promotion_id: int,
     request: Request,
@@ -319,7 +317,7 @@ async def admin_withdraw_promotion(
 @router.post(
     "/promotions/{promotion_id}/void", dependencies=[Depends(get_current_admin)]
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_void_promotion(
     promotion_id: int, body: _PromotionReasonBody, request: Request
 ) -> dict:
@@ -339,7 +337,7 @@ async def admin_void_promotion(
 @router.post(
     "/promotions/{promotion_id}/refund", dependencies=[Depends(get_current_admin)]
 )
-@limiter.shared_limit(RATE_LIMIT_ADMIN, scope="admin")
+@limiter.shared_limit(RATE_LIMIT_ADMIN, scope=RATE_LIMIT_SCOPE_ADMIN)
 async def admin_record_promotion_refund(
     promotion_id: int,
     body: _PromotionRefundBody,

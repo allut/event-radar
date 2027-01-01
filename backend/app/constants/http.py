@@ -48,6 +48,8 @@ BEARER_PREFIX = "Bearer "
 # named here rather than as bare string literals so a typo at any call site
 # fails loudly (constant not found) instead of silently missing the header.
 HEADER_ORIGIN = "origin"
+HEADER_USER_AGENT = "User-Agent"
+HEADER_CACHE_CONTROL = "Cache-Control"
 HEADER_HOST = "host"
 HEADER_X_FORWARDED_FOR = "x-forwarded-for"
 # Edge-authenticated real-client-IP handoff across the Cloudflare Pages proxy
@@ -58,6 +60,8 @@ HEADER_RETRY_AFTER = "Retry-After"
 HEADER_ACCEPT_LANGUAGE = "Accept-Language"
 
 HEADER_CONTENT_TYPE = "Content-Type"
+HEADER_CONTENT_ENCODING = "content-encoding"
+HEADER_CONTENT_LENGTH = "content-length"
 MIME_APPLICATION_JSON = "application/json"
 MIME_APPLICATION_NDJSON = "application/x-ndjson"
 

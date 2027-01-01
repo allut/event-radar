@@ -7,7 +7,6 @@ from app._generated.shared_constants import REPORT_REASONS
 VALID_REPORT_REASONS = frozenset(REPORT_REASONS)
 REPORT_STATUS_OPEN = "open"
 REPORT_STATUS_RESOLVED = "resolved"
-VALID_REPORT_STATUSES = frozenset({REPORT_STATUS_OPEN, REPORT_STATUS_RESOLVED})
 
 # Admin-authenticated but persisted to a Text column and emailed verbatim to
 # every reporter (see app/email/report_reporter.py) — bounded so validation

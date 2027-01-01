@@ -37,15 +37,21 @@ RATE_LIMIT_ORGANIZER_CONTACT = "3/minute"
 # I/O (Fienta/DNS-TXT/Piletilevi fetch), so keep it tight per-IP; the
 # DB-backed ORGANIZER_DAILY_CLAIM_CAP is the per-organizer ceiling.
 RATE_LIMIT_CLAIM = "10/minute"
+# One bucket for reading a claimed event and one for editing it, shared by each
+# verb's two routes (routers/organizer_claim_edits.py).
+RATE_LIMIT_SCOPE_CLAIM_EVENT_GET = "claim_event_get"
+RATE_LIMIT_SCOPE_CLAIM_EVENT_PATCH = "claim_event_patch"
 
 # Public read endpoint — generous enough for normal browsing while throttling
 # ID-enumeration / scraping abuse (GET /events/{id} takes no auth).
 RATE_LIMIT_EVENTS_DETAIL = "120/minute"
-# Admin Basic-auth surface — applied via limiter.shared_limit(..., scope="admin")
-# so every /admin/* action route shares ONE bucket per client, not one each
-# (a per-route @limiter.limit would let an attacker cycling all admin routes
-# attempt far more than this per minute). Pair with a strong ADMIN_PASSWORD.
+# Admin Basic-auth surface — applied via limiter.shared_limit(...,
+# scope=RATE_LIMIT_SCOPE_ADMIN) so every /admin/* action route shares ONE bucket per
+# client, not one each (a per-route @limiter.limit would let an attacker cycling all
+# admin routes attempt far more than this per minute). Pair with a strong
+# ADMIN_PASSWORD.
 RATE_LIMIT_ADMIN = "10/minute"
+RATE_LIMIT_SCOPE_ADMIN = "admin"
 # An admin's dry runs of a draft runtime value (keyed by admin_key): each one makes
 # several calls to an outside service, such as the LLM providers' free tiers.
 RATE_LIMIT_ADMIN_DRY_RUN = (

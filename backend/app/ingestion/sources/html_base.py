@@ -20,6 +20,7 @@ from bs4 import BeautifulSoup, Tag
 
 from app.constants.core import HTML_PARSER, TALLINN_TZ
 from app.constants.http import (
+    HEADER_USER_AGENT,
     HTTP_METHOD_GET,
     HTTP_METHOD_POST,
     HTTP_USER_AGENT,
@@ -208,7 +209,7 @@ class HtmlListingAdapter(SourceAdapter):
         base_host = urlsplit(str(self.source.config["url"])).hostname
         return source_client(
             frozenset({base_host}) | self.extra_allowed_hosts,
-            headers={"User-Agent": HTTP_USER_AGENT},
+            headers={HEADER_USER_AGENT: HTTP_USER_AGENT},
         )
 
     async def fetch_listing(

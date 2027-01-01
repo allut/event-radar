@@ -33,6 +33,8 @@ from tenacity import (
 from app._generated.shared_constants import SAFE_URL_SCHEMES
 from app.config import settings
 from app.constants.http import (
+    HEADER_CONTENT_ENCODING,
+    HEADER_CONTENT_LENGTH,
     HEADER_RETRY_AFTER,
     HOST_WWW_PREFIX,
     HTTPS_DEFAULT_PORT,
@@ -287,7 +289,7 @@ async def http_get(
     is instead truncated at the cap, so the HTTPStatusError still raises (and
     still retries on 429/5xx) carrying a readable, bounded body."""
     async with client.stream("GET", url, params=params, headers=headers) as r:
-        declared = r.headers.get("Content-Length", "")
+        declared = r.headers.get(HEADER_CONTENT_LENGTH, "")
         if (
             r.is_success
             and declared.isdigit()
@@ -305,7 +307,7 @@ async def http_get(
         # Rebuild with the decoded body so callers get a plain buffered
         # Response; drop the headers describing the original wire encoding.
         headers_out = httpx.Headers(r.headers)
-        for name in ("content-encoding", "content-length"):
+        for name in (HEADER_CONTENT_ENCODING, HEADER_CONTENT_LENGTH):
             headers_out.pop(name, None)
         buffered = httpx.Response(
             r.status_code,
