@@ -417,6 +417,27 @@ def _two_sources(mock_db, monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_ingest_all_keeps_other_sources_when_a_switch_read_fails(
+    mock_db, monkeypatch
+):
+    _two_sources(mock_db, monkeypatch)
+    monkeypatch.setattr(
+        jobs, "ADAPTER_REGISTRY", {"fienta": MagicMock(), "kumu": MagicMock()}
+    )
+    monkeypatch.setattr(
+        jobs, "source_enabled", MagicMock(side_effect=[RuntimeError("boom"), True])
+    )
+    monkeypatch.setattr(
+        jobs, "ingest_source", AsyncMock(return_value={"slug": "kumu", "new": 1})
+    )
+
+    assert await jobs.ingest_all_enabled() == [
+        {"slug": "fienta", "error": "boom"},
+        {"slug": "kumu", "new": 1},
+    ]
+
+
+@pytest.mark.asyncio
 async def test_ingest_all_skips_a_source_switched_off(
     mock_db, monkeypatch, override_runtime_value
 ):

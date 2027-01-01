@@ -62,7 +62,7 @@ def parse_dt(value: str) -> datetime | None:
         return None
 
 
-def error_text(exc: Exception) -> str:
+def error_text(exc: BaseException) -> str:
     """The exception's message, or its class name when it has none, as with
     httpx.ConnectTimeout."""
     return str(exc) or type(exc).__name__

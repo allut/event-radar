@@ -179,12 +179,17 @@ async def ingest_all_enabled(kind: str | None = None) -> list[dict]:
             # Read here, so a switch reaches the sources a running ingest hasn't.
             if not source_enabled(slug):
                 return {"slug": slug, "skipped": True, "reason": "disabled"}
-            try:
-                return await ingest_source(slug)
-            except Exception as exc:
-                return {"slug": slug, "error": error_text(exc)}
+            return await ingest_source(slug)
 
-    return list(await asyncio.gather(*(_one(slug) for slug in slugs)))
+    outcomes = await asyncio.gather(
+        *(_one(slug) for slug in slugs), return_exceptions=True
+    )
+    return [
+        {"slug": slug, "error": error_text(outcome)}
+        if isinstance(outcome, BaseException)
+        else outcome
+        for slug, outcome in zip(slugs, outcomes)
+    ]
 
 
 async def _run_db_job(
