@@ -77,6 +77,7 @@ from app.constants.core import HOME_PATH, LOGIN_PATH, ONBOARDING_PATH, SECONDS_P
 from app.constants.http import HEADER_ACCEPT_LANGUAGE
 from app.constants.log_events import (
     LOG_EVENT_AUTH_FAILED,
+    LOG_EVENT_EMAIL_SEND_FAILED,
     LOG_EVENT_GOOGLE_SIGNIN,
     LOG_EVENT_IDENTITY_LINKED,
 )
@@ -188,7 +189,11 @@ async def request_magic_link(
     try:
         await send_magic_link(email, signed_token, email_locale)
     except Exception:
-        log.exception("Failed to send magic link to %s", mask_email(email))
+        log.exception(
+            "Failed to send magic link to %s",
+            mask_email(email),
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
+        )
         # Do not surface email errors to caller — link is in DB, user can retry.
 
     return {"detail": DETAIL_MAGIC_LINK_SENT}
@@ -532,7 +537,9 @@ async def _send_google_confirmation_link(
         await send_google_link_confirmation(user.email, signed_token, user.locale)
     except Exception:
         log.exception(
-            "Failed to send Google-confirmation link to %s", mask_email(user.email)
+            "Failed to send Google-confirmation link to %s",
+            mask_email(user.email),
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
         )
 
 

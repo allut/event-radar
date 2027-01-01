@@ -66,7 +66,10 @@ from app.constants.claims import (
 from app.constants.core import SECONDS_PER_DAY
 from app.constants.events import ERROR_EVENT_NOT_FOUND
 from app.constants.http import HTTP_TIMEOUT_SECONDS
-from app.constants.log_events import LOG_EVENT_AUTH_FAILED
+from app.constants.log_events import (
+    LOG_EVENT_AUTH_FAILED,
+    LOG_EVENT_EMAIL_SEND_FAILED,
+)
 from app.constants.organizer import ERROR_ORGANIZER_NOT_FOUND
 from app.constants.ranking import PAGINATION_MIN_LIMIT, PAGINATION_MIN_OFFSET
 from app.constants.rate_limits import (
@@ -323,7 +326,11 @@ async def request_claim_link(
             email, signed_token, email_locale, verify_path=ORGANIZER_CLAIM_VERIFY_PATH
         )
     except Exception:
-        log.exception("Failed to send organizer claim link to %s", mask_email(email))
+        log.exception(
+            "Failed to send organizer claim link to %s",
+            mask_email(email),
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
+        )
         # Do not surface email errors to caller — link is in DB, organizer can retry.
 
     return {"detail": DETAIL_MAGIC_LINK_SENT}

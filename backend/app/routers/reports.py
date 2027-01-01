@@ -16,7 +16,10 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.constants.events import ERROR_EVENT_NOT_FOUND
-from app.constants.log_events import LOG_EVENT_REPORT_SUBMITTED
+from app.constants.log_events import (
+    LOG_EVENT_EMAIL_SEND_FAILED,
+    LOG_EVENT_REPORT_SUBMITTED,
+)
 from app.constants.rate_limits import RATE_LIMIT_REPORT
 from app._generated.shared_constants import REPORT_DETAIL_MAX_CHARS, REPORT_REASON_OTHER
 from app.constants.reports import (
@@ -149,7 +152,9 @@ async def submit_report(
             )
         except Exception:
             log.exception(
-                "Failed to send report notification for event_id=%s", body.event_id
+                "Failed to send report notification for event_id=%s",
+                body.event_id,
+                extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
             )
 
     log.info(

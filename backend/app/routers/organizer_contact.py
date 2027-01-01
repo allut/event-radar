@@ -21,6 +21,7 @@ from app.models.organizers import Organizer
 from app.rate_limit import limiter
 from app.auth.dependencies import get_current_organizer
 from app.auth.utils import mask_email
+from app.constants.log_events import LOG_EVENT_EMAIL_SEND_FAILED
 
 log = logging.getLogger(__name__)
 # Must stay under /organizer/* — ORGANIZER_SESSION_COOKIE_PATH scopes the
@@ -51,6 +52,7 @@ async def submit_organizer_contact(
         log.exception(
             "Failed to send organizer contact message from %s",
             mask_email(current_organizer.email),
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
         )
         # Do not surface email errors to caller.
 

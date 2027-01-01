@@ -57,6 +57,30 @@ def _call_name(node: ast.Call) -> str | None:
     return None
 
 
+def test_failed_sends_are_tagged() -> None:
+    """A handler that catches a failed `send_*` call logs LOG_EVENT_EMAIL_SEND_FAILED.
+
+    `send_resend_email` tags an error answer itself, but a timeout or a refused
+    connection raises, so an untagged handler hides it from the Axiom queries.
+    """
+    untagged = []
+    for path, tree in parse_files(_app_modules(), (b"send_",)).items():
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Try) or not any(
+                isinstance(call, ast.Await)
+                and isinstance(call.value, ast.Call)
+                and (_call_name(call.value) or "").startswith("send_")
+                for stmt in node.body
+                for call in ast.walk(stmt)
+            ):
+                continue
+            for handler in node.handlers:
+                names = {n.id for n in ast.walk(handler) if isinstance(n, ast.Name)}
+                if "log" in names and "LOG_EVENT_EMAIL_SEND_FAILED" not in names:
+                    untagged.append(f"{_rel(path)}:{handler.lineno}")
+    assert untagged == []
+
+
 def test_llm_calls_pass_a_prefetched_cache() -> None:
     """An `llm_json`/`llm_json_or_none` call names `prefetched_cache=`.
 

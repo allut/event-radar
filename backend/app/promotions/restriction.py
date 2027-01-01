@@ -26,6 +26,7 @@ from app.constants.llm import (
     LLM_MAX_PROMPT_CHARS,
     LLM_TASK_PROMOTION_RESTRICTION,
 )
+from app.constants.log_events import LOG_EVENT_EMAIL_SEND_FAILED
 from app.constants.promotions import (
     PROMOTION_EMAIL_SEND_CONCURRENCY,
     PROMOTION_ERROR_CLEARANCE_NOT_NEEDED,
@@ -165,7 +166,9 @@ async def notify_newly_restricted(
                 )
             except Exception:
                 log.exception(
-                    "restriction notice failed for promotion_id=%s", promotion.id
+                    "restriction notice failed for promotion_id=%s",
+                    promotion.id,
+                    extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
                 )
                 return False
         return True

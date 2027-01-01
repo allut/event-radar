@@ -12,7 +12,10 @@ from app.constants.email import (
     CONTACT_NAME_MAX_LEN,
     CONTACT_SUCCESS_DETAIL,
 )
-from app.constants.log_events import LOG_EVENT_CONTACT_HONEYPOT
+from app.constants.log_events import (
+    LOG_EVENT_CONTACT_HONEYPOT,
+    LOG_EVENT_EMAIL_SEND_FAILED,
+)
 from app.constants.rate_limits import RATE_LIMIT_CONTACT
 from app.email.contact import send_contact_message
 from app.rate_limit import limiter
@@ -49,7 +52,11 @@ async def submit_contact(body: ContactBody, request: Request) -> dict:
     try:
         await send_contact_message(body.name, body.email, body.message)
     except Exception:
-        log.exception("Failed to send contact message from %s", mask_email(body.email))
+        log.exception(
+            "Failed to send contact message from %s",
+            mask_email(body.email),
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
+        )
         # Do not surface email errors to caller.
 
     return {"detail": CONTACT_SUCCESS_DETAIL}

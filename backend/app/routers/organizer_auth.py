@@ -86,6 +86,7 @@ from app.constants.core import (
 )
 from app.constants.log_events import (
     LOG_EVENT_AUTH_FAILED,
+    LOG_EVENT_EMAIL_SEND_FAILED,
     LOG_EVENT_GOOGLE_SIGNIN,
     LOG_EVENT_IDENTITY_LINKED,
 )
@@ -166,7 +167,11 @@ async def request_organizer_magic_link(
             verify_path=ORGANIZER_AUTH_VERIFY_PATH,
         )
     except Exception:
-        log.exception("Failed to send organizer magic link to %s", mask_email(email))
+        log.exception(
+            "Failed to send organizer magic link to %s",
+            mask_email(email),
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
+        )
         # Do not surface email errors to caller — link is in DB, organizer can retry.
 
     return {"detail": DETAIL_MAGIC_LINK_SENT}
@@ -465,6 +470,7 @@ async def _send_google_confirmation_link(
         log.exception(
             "Failed to send organizer Google-confirmation link to %s",
             mask_email(organizer.email),
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
         )
 
 

@@ -20,6 +20,7 @@ from app.email.magic_link import build_magic_link_html, build_magic_link_text
 from app.email.resend import send_resend_email
 from app.i18n import t
 from app.auth.utils import mask_email
+from app.constants.log_events import LOG_EVENT_EMAIL_SEND_FAILED
 
 log = logging.getLogger(__name__)
 
@@ -138,4 +139,8 @@ async def notify_identity_linked(email: str, locale: str) -> None:
     try:
         await send_identity_linked_notice(email, locale)
     except Exception:
-        log.exception("Failed to send identity-linked notice to %s", mask_email(email))
+        log.exception(
+            "Failed to send identity-linked notice to %s",
+            mask_email(email),
+            extra={"event": LOG_EVENT_EMAIL_SEND_FAILED},
+        )
