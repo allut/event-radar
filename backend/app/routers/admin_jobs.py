@@ -50,6 +50,7 @@ from app.routers.utils.admin import (
     log_admin_action,
     ndjson_line,
     release_admin_job_lock,
+    start_background_task,
     stream_admin_job,
 )
 
@@ -364,7 +365,7 @@ async def _stream_pipeline_run(dry_run: bool) -> AsyncIterator[bytes]:
     stage off mid-run. Awaiting `queue.get()` instead means the run always
     finishes regardless of whether anyone is still listening."""
     queue: asyncio.Queue[bytes | None] = asyncio.Queue()
-    asyncio.ensure_future(_run_pipeline_stages(dry_run, queue))
+    start_background_task(_run_pipeline_stages(dry_run, queue))
     while True:
         line = await queue.get()
         if line is None:

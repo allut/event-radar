@@ -3,7 +3,7 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -81,6 +81,18 @@ def ndjson_line(stage: str, status_: str, result: Any, error: str | None) -> byt
     ).encode()
 
 
+# The event loop keeps only a weak reference to a task, so a run nobody awaits could
+# be garbage-collected midway, with its job lock still held.
+_background_tasks: set[asyncio.Task[None]] = set()
+
+
+def start_background_task(coro: Coroutine[Any, Any, None]) -> None:
+    """Run ``coro`` to its end, whether or not anyone still waits for it."""
+    task = asyncio.create_task(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+
 async def stream_admin_job(
     name: str,
     stage: str,
@@ -127,7 +139,7 @@ async def stream_admin_job(
                 release_admin_job_lock(lock_key)
             await queue.put(None)
 
-    asyncio.ensure_future(_runner())
+    start_background_task(_runner())
     while True:
         line = await queue.get()
         if line is None:
