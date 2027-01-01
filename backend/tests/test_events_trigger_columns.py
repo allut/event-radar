@@ -7,17 +7,10 @@ trg_events_set_updated_at with the new column and update the list there.
 
 from __future__ import annotations
 
-import importlib.util
-from pathlib import Path
-
 from app.models.events import Event
+from tests.conftest import load_migration
 
-MIGRATION = (
-    Path(__file__).parent.parent
-    / "alembic"
-    / "versions"
-    / "0050_events_trigger_row_compare.py"
-)
+MIGRATION = "0050_events_trigger_row_compare.py"
 UNTRACKED = {
     "updated_at",
     "detail_refetched_at",
@@ -34,20 +27,12 @@ UNTRACKED = {
 }
 
 
-def _load_migration():
-    spec = importlib.util.spec_from_file_location("mig_0050", MIGRATION)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def test_trigger_columns_match_event_model() -> None:
     model_cols = {c.name for c in Event.__table__.columns} - UNTRACKED
-    assert set(_load_migration().TRACKED_COLUMNS) == model_cols
+    assert set(load_migration(MIGRATION).TRACKED_COLUMNS) == model_cols
 
 
 def test_row_expression_lists_every_column_once() -> None:
-    module = _load_migration()
+    module = load_migration(MIGRATION)
     expr = module._row("NEW")
     assert expr.count("NEW.") == len(module.TRACKED_COLUMNS)

@@ -20,7 +20,7 @@ from app.email.consent import (
     withdraw_ad_consent,
 )
 from app.email.subscription import set_digest_subscription
-from app.models.promotions import EmailAdConsentLog
+from tests.conftest import added_rows
 
 
 def _user(consent: bool = False, version: int | None = None, opt_in: bool = True):
@@ -33,16 +33,12 @@ def _user(consent: bool = False, version: int | None = None, opt_in: bool = True
     )
 
 
-def _logged(db) -> list[EmailAdConsentLog]:
-    return [c.args[0] for c in db.add.call_args_list]
-
-
 def test_grant_sets_flag_version_and_logs(mock_db) -> None:
     user = _user()
     assert grant_ad_consent(user, mock_db, CONSENT_SOURCE_SETTINGS) is True
     assert user.email_ad_consent is True
     assert user.email_ad_consent_version == EMAIL_AD_CONSENT_WORDING_VERSION
-    (row,) = _logged(mock_db)
+    (row,) = added_rows(mock_db)
     assert (row.user_id, row.granted, row.source, row.locale) == (
         7,
         True,
@@ -55,13 +51,13 @@ def test_grant_sets_flag_version_and_logs(mock_db) -> None:
 def test_grant_is_idempotent(mock_db) -> None:
     user = _user(True, EMAIL_AD_CONSENT_WORDING_VERSION)
     assert grant_ad_consent(user, mock_db, CONSENT_SOURCE_SETTINGS) is False
-    assert _logged(mock_db) == []
+    assert added_rows(mock_db) == []
 
 
 def test_undo_logs_email_link_undo(mock_db) -> None:
     user = _user()
     grant_ad_consent(user, mock_db, CONSENT_SOURCE_EMAIL_LINK_UNDO)
-    assert _logged(mock_db)[0].source == "email_link_undo"
+    assert added_rows(mock_db)[0].source == "email_link_undo"
 
 
 def test_withdraw_clears_flag_and_logs(mock_db) -> None:
@@ -69,14 +65,14 @@ def test_withdraw_clears_flag_and_logs(mock_db) -> None:
     assert withdraw_ad_consent(user, mock_db, CONSENT_SOURCE_EMAIL_LINK) is True
     assert user.email_ad_consent is False
     assert user.email_ad_consent_version is None
-    (row,) = _logged(mock_db)
+    (row,) = added_rows(mock_db)
     assert (row.granted, row.source, row.wording_version) == (False, "email_link", 1)
 
 
 def test_withdraw_when_off_logs_nothing(mock_db) -> None:
     user = _user()
     assert withdraw_ad_consent(user, mock_db, CONSENT_SOURCE_SETTINGS) is False
-    assert _logged(mock_db) == []
+    assert added_rows(mock_db) == []
 
 
 def test_digest_unsubscribe_withdraws_consent(mock_db) -> None:
@@ -84,7 +80,7 @@ def test_digest_unsubscribe_withdraws_consent(mock_db) -> None:
     set_digest_subscription(user, False, mock_db)
     assert user.email_digest_opt_in is False
     assert user.email_ad_consent is False
-    assert _logged(mock_db)[0].source == CONSENT_SOURCE_DIGEST_UNSUBSCRIBE
+    assert added_rows(mock_db)[0].source == CONSENT_SOURCE_DIGEST_UNSUBSCRIBE
 
 
 def test_resubscribe_never_restores_consent(mock_db) -> None:
@@ -93,20 +89,20 @@ def test_resubscribe_never_restores_consent(mock_db) -> None:
     set_digest_subscription(user, True, mock_db)
     assert user.email_digest_opt_in is True
     assert user.email_ad_consent is False
-    assert len(_logged(mock_db)) == 1
+    assert len(added_rows(mock_db)) == 1
 
 
 def test_subscribe_without_consent_logs_nothing(mock_db) -> None:
     user = _user(opt_in=False)
     set_digest_subscription(user, True, mock_db)
     set_digest_subscription(user, False, mock_db)
-    assert _logged(mock_db) == []
+    assert added_rows(mock_db) == []
 
 
 def test_account_deletion_logs_withdrawal_when_consenting(mock_db) -> None:
     user = _user(True, 1)
     log_account_deletion(user, mock_db)
-    (row,) = _logged(mock_db)
+    (row,) = added_rows(mock_db)
     assert (row.granted, row.source) == (False, CONSENT_SOURCE_ACCOUNT_DELETION)
 
 

@@ -28,26 +28,11 @@ from app.constants.claims import (
     ERROR_DAILY_CLAIM_LIMIT,
 )
 from app.constants.events import ERROR_EVENT_NOT_FOUND
-from tests.claims.conftest import fake_event_source
-
-
-def _fake_claim(**overrides) -> MagicMock:
-    c = MagicMock()
-    c.id = 1
-    c.kind = CLAIM_KIND_PUBLISHER
-    c.publisher_id = 99
-    c.event_series_key = None
-    c.status = CLAIM_STATUS_PENDING
-    c.dormant = False
-    c.verification_mechanism = CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN
-    c.verification_domain = None
-    c.proof_token = "er-verify-abc"
-    c.created_at = "2026-09-20T06:00:00+00:00"
-    c.last_checked_at = "2026-09-20T06:00:00+00:00"
-    c.resolved_at = None
-    for k, v in overrides.items():
-        setattr(c, k, v)
-    return c
+from tests.claims.conftest import (
+    CLAIM_CREATED_AT,
+    fake_claim,
+    fake_event_source,
+)
 
 
 class TestCreateOwnClaim:
@@ -58,7 +43,7 @@ class TestCreateOwnClaim:
         from app.routers.organizer_claims import CreateClaimBody, create_own_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED)
 
         response = MagicMock()
         with patch(
@@ -87,7 +72,7 @@ class TestCreateOwnClaim:
         from app.routers.organizer_claims import CreateClaimBody, create_own_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status=CLAIM_STATUS_PENDING)
+        claim = fake_claim(status=CLAIM_STATUS_PENDING)
 
         response = MagicMock()
         with patch(
@@ -228,7 +213,7 @@ class TestCancelOwnClaim:
         from app.routers.organizer_claims import cancel_own_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status="cancelled")
+        claim = fake_claim(status="cancelled")
 
         with patch(
             "app.routers.organizer_claims.cancel_claim",
@@ -272,7 +257,7 @@ class TestRecheckOwnClaim:
         from app.routers.organizer_claims import recheck_own_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED)
 
         with patch(
             "app.routers.organizer_claims.recheck_claim",
@@ -294,7 +279,7 @@ class TestRecheckOwnClaim:
         """(#750) It used to move the claim to admin review for good."""
         from app.routers.organizer_claims import recheck_own_claim
 
-        claim = _fake_claim()
+        claim = fake_claim()
         mock_db.scalar = AsyncMock(
             side_effect=[claim, fake_event_source(publisher_id=99)]
         )
@@ -374,7 +359,7 @@ class TestGetClaimForEvent:
         from app.routers.organizer_claims import get_claim_for_event
 
         mock_db.scalar = AsyncMock(return_value=make_event())
-        claim = _fake_claim(status=CLAIM_STATUS_PENDING)
+        claim = fake_claim(status=CLAIM_STATUS_PENDING)
 
         with patch(
             "app.routers.organizer_claims.own_claim_for_event",
@@ -403,7 +388,7 @@ class TestGetClaim:
         from app.routers.organizer_claims import get_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(
+        claim = fake_claim(
             verification_mechanism=CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
             verification_domain="kumu.ekm.ee",
         )
@@ -432,7 +417,7 @@ class TestGetClaim:
         from app.routers.organizer_claims import get_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED, dormant=True)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED, dormant=True)
 
         with patch(
             "app.routers.organizer_claims.get_own_claim",
@@ -458,7 +443,7 @@ class TestGetClaim:
         from app.routers.organizer_claims import get_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(
+        claim = fake_claim(
             verification_mechanism=CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW
         )
 
@@ -517,7 +502,7 @@ class TestGetClaim:
         from app.routers.organizer_claims import get_claim
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status=CLAIM_STATUS_REVOKED)
+        claim = fake_claim(status=CLAIM_STATUS_REVOKED)
 
         with patch(
             "app.routers.organizer_claims.get_own_claim",
@@ -645,7 +630,7 @@ class TestListOwnClaims:
         """The numbered pager needs total/limit/offset/has_more on every
         request, not only the first page."""
         organizer = make_organizer(organizer_id=5)
-        rows = [_fake_claim(id=n, publisher=None) for n in (1, 2)]
+        rows = [fake_claim(id=n, publisher=None) for n in (1, 2)]
 
         first = await self._list_page(mock_db, make_request, organizer, 0, rows, 5)
         middle = await self._list_page(mock_db, make_request, organizer, 2, rows, 5)
@@ -679,7 +664,7 @@ class TestListOwnClaims:
         """The dashboard's "You have N claims (M pending)" summary reads
         `total` and `pending_count` — counted over every claim, not the page."""
         organizer = make_organizer(organizer_id=5)
-        rows = [_fake_claim(id=1, status=CLAIM_STATUS_APPROVED, publisher=None)]
+        rows = [fake_claim(id=1, status=CLAIM_STATUS_APPROVED, publisher=None)]
 
         result = await self._list_page(
             mock_db, make_request, organizer, 2, rows, 37, pending=3
@@ -751,7 +736,7 @@ class TestListOwnClaims:
         from app.routers.organizer_claims import list_own_claims
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED)
         claim.publisher = MagicMock(name="Jazzkaar")
         claim.publisher.name = "Jazzkaar"
 
@@ -786,7 +771,7 @@ class TestListOwnClaims:
                 "publisher_name": "Jazzkaar",
                 "event_id": 42,
                 "event_title": "Jazzkaar Festival Night",
-                "created_at": "2026-09-20T06:00:00+00:00",
+                "created_at": CLAIM_CREATED_AT,
                 "resolved_at": None,
             }
         ]
@@ -805,7 +790,7 @@ class TestListOwnClaims:
         from app.routers.organizer_claims import list_own_claims
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status=CLAIM_STATUS_REVOKED)
+        claim = fake_claim(status=CLAIM_STATUS_REVOKED)
         claim.publisher = None
 
         _mock_own_claims_page(mock_db, [claim])
@@ -833,7 +818,7 @@ class TestListOwnClaims:
         from app.routers.organizer_claims import list_own_claims
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(
+        claim = fake_claim(
             kind=CLAIM_KIND_SERIES, publisher_id=None, event_series_key="k"
         )
         claim.publisher = None
@@ -881,7 +866,7 @@ class TestListOwnClaims:
         from app.routers.organizer_claims import list_own_claims
 
         organizer = make_organizer(organizer_id=5, locale="en")
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED)
         claim.publisher = None
 
         _mock_own_claims_page(mock_db, [claim])
@@ -954,7 +939,7 @@ class TestVerifyClaimLink:
 
         organizer = make_organizer(organizer_id=5)
         token, _, _ = generate_organizer_claim_link_token(organizer_id=5, event_id=10)
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED)
 
         execute_result = MagicMock()
         execute_result.fetchone.return_value = (5,)
@@ -1068,7 +1053,7 @@ class TestListClaimEvents:
         from app.routers.organizer_claims import list_claim_events
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED, publisher_id=99)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED, publisher_id=99)
         events = [make_event(event_id=1), make_event(event_id=2)]
 
         scalars_result = MagicMock()
@@ -1107,7 +1092,7 @@ class TestListClaimEvents:
         from app.routers.organizer_claims import list_claim_events
 
         organizer = make_organizer(organizer_id=5, locale="en")
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED, publisher_id=99)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED, publisher_id=99)
         event = make_event(event_id=1, title="Jazz Night")
         event.title_localized = {"ru": "Джазовая ночь"}
 
@@ -1139,7 +1124,7 @@ class TestListClaimEvents:
         from the COUNT, for an approved Publisher claim on publisher 99."""
         from app.routers.organizer_claims import list_claim_events
 
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED, publisher_id=99)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED, publisher_id=99)
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=rows))
         mock_db.scalar = AsyncMock(return_value=total)
         with patch(
@@ -1239,7 +1224,7 @@ class TestListClaimEvents:
         from app.routers.organizer_claims import list_claim_events
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(
+        claim = fake_claim(
             kind=CLAIM_KIND_SERIES,
             publisher_id=None,
             event_series_key="the-show|the-venue",
@@ -1272,7 +1257,7 @@ class TestListClaimEvents:
         from app.routers.organizer_claims import list_claim_events
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(
+        claim = fake_claim(
             kind=CLAIM_KIND_PUBLISHER, publisher_id=None, status=CLAIM_STATUS_APPROVED
         )
 
@@ -1302,7 +1287,7 @@ class TestListClaimEvents:
         from app.routers.organizer_claims import list_claim_events
 
         organizer = make_organizer(organizer_id=5)
-        claim = _fake_claim(
+        claim = fake_claim(
             kind=CLAIM_KIND_PUBLISHER, publisher_id=99, status=CLAIM_STATUS_PENDING
         )
 

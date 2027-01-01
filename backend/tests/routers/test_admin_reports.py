@@ -3,6 +3,7 @@ GET /admin/reports, POST /admin/reports/{id}/resolve,
 POST /admin/reports/{id}/takedown."""
 
 import http
+from datetime import datetime, timezone
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
@@ -17,6 +18,10 @@ from app.constants.events import (
     EVENT_CANCELLATION_REASON_REPORT_TAKEDOWN,
     EVENT_STATUS_CANCELLED,
 )
+from app.constants.reports import REPORT_STATUS_OPEN
+from app.models.events import EventReport
+from app.models.users import User
+from tests.conftest import Factory, session_factory
 from tests.routers.conftest import execute_rows, patch_admin_settings, scalars_returning
 
 
@@ -413,99 +418,57 @@ async def test_reports_list_uses_the_admin_read_bucket(admin_app, make_db_ctx, m
 
 
 @pytest.mark.asyncio
-async def test_list_reports_walks_tied_events_and_locates_against_postgres(admin_app):
-    """Against a real Postgres (skipped without one): seven events tie on
-    every aggregate key. Walking the queue three per page returns each event
-    exactly once in event-id order, and report=<id> lands on the page holding
-    it with that page's real offset. Seeded in a rolled-back transaction."""
-    import asyncio
-    import os
+async def test_list_reports_walks_tied_events_and_locates_against_postgres(
+    admin_app, db, make: Factory
+):
+    """Seven events tie on every aggregate key. Walking the queue three per page
+    returns each event exactly once in event-id order, and report=<id> lands on the
+    page holding it with that page's real offset."""
+    event_ids: list[int] = []
+    for n in range(7):
+        event = await make.event()
+        event_ids.append(event.id)
+        user = User(email=f"report-tie-{n}@example.test")
+        db.add(user)
+        await db.flush()
+        db.add(
+            EventReport(
+                user_id=user.id,
+                event_id=event.id,
+                reason="spam_or_scam",
+                is_illegal_allegation=False,
+                status=REPORT_STATUS_OPEN,
+                created_at=datetime(2999, 1, 1, tzinfo=timezone.utc),
+            )
+        )
+    await db.flush()
 
-    from sqlalchemy import text
-    from sqlalchemy.exc import DBAPIError, SQLAlchemyError
-    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-    from sqlalchemy.pool import NullPool
-
-    url = os.environ.get("DATABASE_URL", "")
-    if not url:
-        pytest.skip("DATABASE_URL not set")
-    engine = create_async_engine(url, poolclass=NullPool)
-    try:
-        conn = await asyncio.wait_for(engine.connect(), timeout=3)
-    except (OSError, asyncio.TimeoutError, SQLAlchemyError):
-        await engine.dispose()
-        pytest.skip("Postgres unreachable")
-    tx = await conn.begin()
-    session = AsyncSession(
-        bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False
-    )
-    try:
-        try:
-            event_ids: list[int] = []
-            for n in range(7):
-                event_id = (
-                    await session.execute(
-                        text(
-                            "INSERT INTO events (slug, title_orig, starts_at, status) "
-                            "VALUES (:slug, 'Tie', now(), 'published') RETURNING id"
-                        ),
-                        {"slug": f"report-tie-{n}"},
-                    )
-                ).scalar_one()
-                event_ids.append(event_id)
-                user_id = (
-                    await session.execute(
-                        text("INSERT INTO users (email) VALUES (:email) RETURNING id"),
-                        {"email": f"report-tie-{n}@example.test"},
-                    )
-                ).scalar_one()
-                await session.execute(
-                    text(
-                        "INSERT INTO event_reports (user_id, event_id, reason, "
-                        "is_illegal_allegation, status, created_at) VALUES "
-                        "(:u, :e, 'spam_or_scam', false, 'open', "
-                        "'2999-01-01T00:00:00+00')"
-                    ),
-                    {"u": user_id, "e": event_id},
-                )
-        except DBAPIError as exc:
-            pytest.skip(f"schema not insertable with minimal columns: {exc}")
-
-        ctx = MagicMock()
-        ctx.__aenter__ = AsyncMock(return_value=session)
-        ctx.__aexit__ = AsyncMock(return_value=False)
-        walked: list[int] = []
-        with (
-            patch_admin_settings() as mock_settings,
-            patch("app.routers.admin_reports.AsyncSessionLocal", return_value=ctx),
-        ):
-            mock_settings.ADMIN_PASSWORD = ""
-            mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
-            async with AsyncClient(
-                transport=ASGITransport(app=admin_app), base_url="http://test"
-            ) as client:
-                total = (
-                    await client.get("/admin/reports?limit=1", auth=("admin", ""))
-                ).json()["total"]
-                for offset in range(0, total, 3):
-                    body = (
-                        await client.get(
-                            f"/admin/reports?limit=3&offset={offset}",
-                            auth=("admin", ""),
-                        )
-                    ).json()
-                    walked += [row["event_id"] for row in body["events"]]
-                located = (
+    walked: list[int] = []
+    with (
+        patch_admin_settings() as mock_settings,
+        patch("app.routers.admin_reports.AsyncSessionLocal", session_factory(db)),
+    ):
+        mock_settings.ADMIN_PASSWORD = ""
+        mock_settings.APP_ENV = APP_ENV_DEVELOPMENT
+        async with AsyncClient(
+            transport=ASGITransport(app=admin_app), base_url="http://test"
+        ) as client:
+            total = (
+                await client.get("/admin/reports?limit=1", auth=("admin", ""))
+            ).json()["total"]
+            for offset in range(0, total, 3):
+                body = (
                     await client.get(
-                        f"/admin/reports?limit=3&report={event_ids[-1]}",
-                        auth=("admin", ""),
+                        f"/admin/reports?limit=3&offset={offset}", auth=("admin", "")
                     )
                 ).json()
-    finally:
-        await session.close()
-        await tx.rollback()
-        await conn.close()
-        await engine.dispose()
+                walked += [row["event_id"] for row in body["events"]]
+            located = (
+                await client.get(
+                    f"/admin/reports?limit=3&report={event_ids[-1]}",
+                    auth=("admin", ""),
+                )
+            ).json()
 
     assert len(walked) == len(set(walked)) == total
     assert [i for i in walked if i in event_ids] == sorted(event_ids)

@@ -6,6 +6,7 @@ claim_event_for_id, fetch_fresh_price, publish_pending,
 prepend_organizer_categories) patched at the module namespace."""
 
 import http
+from functools import partial
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -17,7 +18,6 @@ from app.claims.pinning import FreshPrice
 from app._generated.shared_constants import (
     CLAIM_ERROR_CODE_DORMANT,
     CLAIM_ERROR_CODE_NOT_GRANTED,
-    CLAIM_KIND_PUBLISHER,
     CLAIM_STATUS_APPROVED,
     CLAIM_STATUS_PENDING,
 )
@@ -30,28 +30,19 @@ from app.constants.claims import (
     ORGANIZER_DAILY_CLAIM_EDIT_CAP,
 )
 from app.constants.events import EVENT_STATUS_CLASSIFIED, EVENT_STATUS_PUBLISHED
+from tests.claims.conftest import fake_claim
 
 MODULE = "app.routers.organizer_claim_edits"
 
 
-def _fake_claim(**overrides) -> MagicMock:
-    c = MagicMock()
-    c.id = 1
-    c.kind = CLAIM_KIND_PUBLISHER
-    c.publisher_id = 99
-    c.status = CLAIM_STATUS_APPROVED
-    c.dormant = False
-    c.verification_domain = None
-    for k, v in overrides.items():
-        setattr(c, k, v)
-    return c
+_granted_claim = partial(fake_claim, status=CLAIM_STATUS_APPROVED)
 
 
 def _patched(**kwargs):
     """Context manager stacking the standard collaborator patches; kwargs
     override individual return/side-effect values."""
     defaults = {
-        "own_claim_or_404": AsyncMock(return_value=_fake_claim()),
+        "own_claim_or_404": AsyncMock(return_value=_granted_claim()),
         "claim_event_for_id": AsyncMock(),
         "fetch_fresh_price": AsyncMock(return_value=None),
         "publish_pending": AsyncMock(return_value={"published": 1}),
@@ -80,7 +71,7 @@ class TestGetClaimEvent:
         organizer = make_organizer(organizer_id=5)
         stack, mocks = _patched(
             own_claim_or_404=AsyncMock(
-                return_value=_fake_claim(status=CLAIM_STATUS_PENDING)
+                return_value=_granted_claim(status=CLAIM_STATUS_PENDING)
             )
         )
         with stack:
@@ -107,7 +98,7 @@ class TestGetClaimEvent:
         organizer = make_organizer(organizer_id=5)
         stack, mocks = _patched(
             own_claim_or_404=AsyncMock(
-                return_value=_fake_claim(status=CLAIM_STATUS_APPROVED, dormant=True)
+                return_value=_granted_claim(status=CLAIM_STATUS_APPROVED, dormant=True)
             )
         )
         with stack:
@@ -297,7 +288,7 @@ class TestUpdateClaimEvent:
         organizer = make_organizer(organizer_id=5)
         stack, mocks = _patched(
             own_claim_or_404=AsyncMock(
-                return_value=_fake_claim(status=CLAIM_STATUS_PENDING)
+                return_value=_granted_claim(status=CLAIM_STATUS_PENDING)
             )
         )
         with stack:
@@ -331,7 +322,7 @@ class TestUpdateClaimEvent:
         organizer = make_organizer(organizer_id=5)
         stack, mocks = _patched(
             own_claim_or_404=AsyncMock(
-                return_value=_fake_claim(status=CLAIM_STATUS_APPROVED, dormant=True)
+                return_value=_granted_claim(status=CLAIM_STATUS_APPROVED, dormant=True)
             )
         )
         with stack:
@@ -619,7 +610,7 @@ class TestUpdateClaimEvent:
         organizer = make_organizer(organizer_id=5)
         event = make_event()
         event.pinned_fields = []
-        claim = _fake_claim(verification_domain="fienta.ee")
+        claim = _granted_claim(verification_domain="fienta.ee")
         stack, mocks = _patched(
             own_claim_or_404=AsyncMock(return_value=claim),
             claim_event_for_id=AsyncMock(return_value=event),
@@ -659,7 +650,7 @@ class TestUpdateClaimEvent:
         organizer = make_organizer(organizer_id=5)
         event = make_event()
         event.pinned_fields = []
-        claim = _fake_claim(verification_domain="fienta.ee")
+        claim = _granted_claim(verification_domain="fienta.ee")
         stack, _ = _patched(
             own_claim_or_404=AsyncMock(return_value=claim),
             claim_event_for_id=AsyncMock(return_value=event),
@@ -683,7 +674,7 @@ class TestUpdateClaimEvent:
 
         self._mock_db_for_save(mock_db)
         stack, _ = _patched(
-            own_claim_or_404=AsyncMock(return_value=_fake_claim()),
+            own_claim_or_404=AsyncMock(return_value=_granted_claim()),
             claim_event_for_id=AsyncMock(return_value=event),
         )
         with stack, patch("app.ingestion.http_client.settings") as mock_settings:
@@ -790,7 +781,7 @@ class TestUpdateClaimEvent:
         organizer = make_organizer(organizer_id=5)
         event = make_event()
         event.pinned_fields = []
-        claim = _fake_claim(verification_domain="fienta.ee")
+        claim = _granted_claim(verification_domain="fienta.ee")
         self._mock_db_for_save(mock_db)
         stack, mocks = _patched(
             own_claim_or_404=AsyncMock(return_value=claim),

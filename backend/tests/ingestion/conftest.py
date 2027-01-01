@@ -29,3 +29,7 @@ def make_source(
     source.slug = slug
     source.config = {"url": url, **config}
     return source
+
+
+def ld_script(json_body: str) -> str:
+    return f'<script type="application/ld+json">{json_body}</script>'

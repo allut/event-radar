@@ -1,3 +1,4 @@
+import importlib.util
 import itertools
 import logging
 import os
@@ -11,6 +12,7 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -222,6 +224,21 @@ def session_factory(db):
         yield db
 
     return MagicMock(side_effect=lambda: _ctx())
+
+
+def added_rows(db: MagicMock) -> list[Any]:
+    """What the code under test passed to ``mock_db.add``, in order."""
+    return [call.args[0] for call in db.add.call_args_list]
+
+
+def load_migration(filename: str) -> ModuleType:
+    """Import one alembic/versions file, whose name is not a module name."""
+    path = Path(__file__).parents[1] / "alembic" / "versions" / filename
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def degraded_records(caplog) -> list[logging.LogRecord]:

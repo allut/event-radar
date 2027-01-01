@@ -37,14 +37,11 @@ from app.ingestion.sources.kumu import kumu_localized_text
 from app.email.resend import resend_http_client
 from app.models.events import Event, EventReport
 from app.models.users import User
+from tests.ingestion.conftest import ld_script
 from tests.conftest import count_statements, degraded_records
 from tests.http_responses import http_status_error, json_response
 
 # --- HTML builders -----------------------------------------------------------
-
-
-def _ld_script(json_body: str) -> str:
-    return f'<html><head><script type="application/ld+json">{json_body}</script></head></html>'
 
 
 def _event_html(
@@ -82,7 +79,7 @@ def _event_html(
             f'"offers":{{"@type":"Offer","price":"{price}","priceCurrency":"{currency}",'
             f'"availability":"http://schema.org/{availability}"}}'
         )
-    return _ld_script("{" + ",".join(parts) + "}")
+    return ld_script("{" + ",".join(parts) + "}")
 
 
 def _q(s: str) -> str:
@@ -202,7 +199,7 @@ class TestPriceReconcile:
     @pytest.mark.asyncio
     async def test_free_tier_offer_flags_event(self, mock_db):
         event = _future_event(price_min=None, price_max=None, has_free_tier=False)
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":['
             '{"@type":"Offer","price":"0","priceCurrency":"EUR",'
             '"availability":"http://schema.org/InStock"},'
@@ -884,7 +881,7 @@ class TestLocalizedTextBackfill:
             description_localized=None,
         )
         # JSON-LD Event block with name — should be extracted
-        ld_html = _ld_script(
+        ld_html = ld_script(
             '{"@type":"Event","name":"Jazz Night","location":{"@type":"Place"}}'
         )
         mock_db.scalars.return_value = MagicMock(all=MagicMock(return_value=[event]))

@@ -56,7 +56,10 @@ from app.ingestion.pricing import (
     strip_fee_amounts,
 )
 from app.ingestion.sources.fienta import address_city, is_target_city
-from tests.ingestion.conftest import soup as _soup
+from tests.ingestion.conftest import (
+    ld_script,
+    soup as _soup,
+)
 from tests.http_responses import http_status_error, streamed_response
 
 
@@ -733,13 +736,9 @@ class TestPriceContextDigest:
             assert eur_amounts_from_text(line)
 
 
-def _ld_script(json_body: str) -> str:
-    return f'<script type="application/ld+json">{json_body}</script>'
-
-
 class TestExtractJsonldEventLocation:
     def test_geo_coordinates_from_location_geo(self):
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","location":{"@type":"Place","name":"Vaba Lava",'
             '"geo":{"@type":"GeoCoordinates","latitude":59.437,"longitude":24.753},'
             '"address":{"streetAddress":"Telliskivi 60a","addressLocality":"Tallinn"}}}'
@@ -752,7 +751,7 @@ class TestExtractJsonldEventLocation:
         assert "Tallinn" in (result["venue_address"] or "")
 
     def test_direct_lat_lng_fallback(self):
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","location":{"@type":"Place","latitude":59.4,"longitude":24.7}}'
         )
         result = extract_jsonld_event_location(_soup(html))
@@ -761,7 +760,7 @@ class TestExtractJsonldEventLocation:
         assert result["lng"] == pytest.approx(24.7)
 
     def test_no_event_returns_none(self):
-        html = _ld_script('{"@type":"Organization","name":"Fienta"}')
+        html = ld_script('{"@type":"Organization","name":"Fienta"}')
         assert extract_jsonld_event_location(_soup(html)) is None
 
     def test_no_jsonld_returns_none(self):
@@ -770,13 +769,13 @@ class TestExtractJsonldEventLocation:
 
 class TestExtractJsonldEventOffers:
     def test_single_offer(self):
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":{"@type":"Offer","price":"15","priceCurrency":"EUR"}}'
         )
         assert extract_jsonld_event_offers(_soup(html)) == (15.0, 15.0, "EUR", False)
 
     def test_multiple_offers_min_max(self):
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":['
             '{"@type":"Offer","price":"28","priceCurrency":"EUR"},'
             '{"@type":"Offer","price":"75","priceCurrency":"EUR"}'
@@ -788,7 +787,7 @@ class TestExtractJsonldEventOffers:
     def test_free_tier_zero_price(self):
         """A €0 in-stock offer (e.g. Member/Companion) alongside a paid offer
         bounds price_min/max to the PAID amount and flags has_free_tier."""
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":['
             '{"@type":"Offer","price":"0","priceCurrency":"EUR",'
             '"availability":"http://schema.org/InStock"},'
@@ -799,7 +798,7 @@ class TestExtractJsonldEventOffers:
         assert extract_jsonld_event_offers(_soup(html)) == (10.0, 10.0, "EUR", True)
 
     def test_all_free_offers_no_paid(self):
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":['
             '{"@type":"Offer","price":"0","priceCurrency":"EUR",'
             '"availability":"http://schema.org/InStock"}'
@@ -811,14 +810,14 @@ class TestExtractJsonldEventOffers:
         """A sold-out event collapsed to a single {price: 0, availability:
         SoldOut} offer (Fienta's pattern) must not be read as a real free
         price — it should yield nothing usable."""
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":{"@type":"Offer","price":"0.00",'
             '"priceCurrency":"EUR","availability":"http://schema.org/SoldOut"}}'
         )
         assert extract_jsonld_event_offers(_soup(html)) == (None, None, None, False)
 
     def test_sold_out_placeholder_does_not_mask_paid_offer(self):
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":['
             '{"@type":"Offer","price":"0.00","priceCurrency":"EUR",'
             '"availability":"http://schema.org/SoldOut"},'
@@ -829,15 +828,15 @@ class TestExtractJsonldEventOffers:
         assert extract_jsonld_event_offers(_soup(html)) == (17.0, 17.0, "EUR", False)
 
     def test_no_offers_returns_none_tuple(self):
-        html = _ld_script('{"@type":"Event"}')
+        html = ld_script('{"@type":"Event"}')
         assert extract_jsonld_event_offers(_soup(html)) == (None, None, None, False)
 
     def test_no_event_returns_none_tuple(self):
-        html = _ld_script('{"@type":"Organization"}')
+        html = ld_script('{"@type":"Organization"}')
         assert extract_jsonld_event_offers(_soup(html)) == (None, None, None, False)
 
     def test_currency_uppercased(self):
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":{"@type":"Offer","price":"10","priceCurrency":"eur"}}'
         )
         assert extract_jsonld_event_offers(_soup(html))[2] == "EUR"
@@ -846,7 +845,7 @@ class TestExtractJsonldEventOffers:
         """OWASP audit F0: Event.currency is String(3) — a malformed listing's
         "EUROS" must be dropped at the extraction site, not passed through
         unbounded (which would abort the whole ingest run at the DB write)."""
-        html = _ld_script(
+        html = ld_script(
             '{"@type":"Event","offers":{"@type":"Offer","price":"10","priceCurrency":"EUROS"}}'
         )
         price_min, price_max, currency, has_free = extract_jsonld_event_offers(

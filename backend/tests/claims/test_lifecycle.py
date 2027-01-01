@@ -67,27 +67,11 @@ from app.ingestion.http_client import http_get
 from tests.claims.conftest import (
     PILETILEVI_EVENT_URL,
     event_page_with_promoter,
+    fake_claim,
     fake_event_source,
     promoter_page,
 )
 from tests.http_responses import json_response, text_response
-
-
-def _fake_claim(**overrides) -> MagicMock:
-    c = MagicMock()
-    c.id = 1
-    c.organizer_id = 5
-    c.kind = CLAIM_KIND_PUBLISHER
-    c.publisher_id = 99
-    c.event_series_key = None
-    c.status = CLAIM_STATUS_PENDING
-    c.verification_mechanism = CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN
-    c.proof_token = "er-verify-abc"
-    c.last_checked_at = datetime.now(timezone.utc) - timedelta(days=1)
-    c.resolved_at = None
-    for k, v in overrides.items():
-        setattr(c, k, v)
-    return c
 
 
 class TestCreateClaim:
@@ -136,7 +120,7 @@ class TestCreateClaim:
         target they already have pending gets that existing claim back
         (nothing inserted, so the cap never applies) instead of a 429."""
         es = fake_event_source(publisher_id=99)
-        existing = _fake_claim(organizer_id=5, status=CLAIM_STATUS_PENDING)
+        existing = fake_claim(organizer_id=5, status=CLAIM_STATUS_PENDING)
         mock_db.scalar = AsyncMock(
             side_effect=[ORGANIZER_DAILY_CLAIM_CAP, 1, es, None, existing]
         )
@@ -686,7 +670,7 @@ class TestGetOwnClaim:
         so it can render that outcome instead of erroring."""
         from app.claims.lifecycle import get_own_claim
 
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED)
         mock_db.scalar.return_value = claim
         organizer = make_organizer(organizer_id=5)
 
@@ -709,7 +693,7 @@ class TestGetOwnClaim:
 class TestCancelClaim:
     @pytest.mark.asyncio
     async def test_cancels_own_pending_claim(self, mock_db, make_organizer):
-        claim = _fake_claim(status=CLAIM_STATUS_PENDING)
+        claim = fake_claim(status=CLAIM_STATUS_PENDING)
         mock_db.scalar.return_value = claim
         organizer = make_organizer(organizer_id=5)
 
@@ -730,7 +714,7 @@ class TestCancelClaim:
 
     @pytest.mark.asyncio
     async def test_already_approved_conflict(self, mock_db, make_organizer):
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED)
         mock_db.scalar.return_value = claim
         organizer = make_organizer(organizer_id=5)
 
@@ -744,7 +728,7 @@ class TestCancelClaim:
     ):
         """#421: a self-cancel notifies the organizer, using the resolved
         representative event's title when one can be resolved."""
-        claim = _fake_claim(status=CLAIM_STATUS_PENDING)
+        claim = fake_claim(status=CLAIM_STATUS_PENDING)
         mock_db.scalar.return_value = claim
         organizer = make_organizer(organizer_id=5)
         event = make_event()
@@ -863,7 +847,7 @@ class TestContestedClaims:
 
         other_organizer = make_organizer(organizer_id=6)
         other_organizer.email = "other@example.com"
-        loser = _fake_claim(
+        loser = fake_claim(
             id=2,
             organizer_id=6,
             status=CLAIM_STATUS_PENDING,
@@ -921,10 +905,10 @@ class TestContestedClaims:
         org_a = make_organizer(organizer_id=6)
         org_b = make_organizer(organizer_id=7)
         losers = [
-            _fake_claim(
+            fake_claim(
                 id=2, organizer_id=6, status=CLAIM_STATUS_PENDING, organizer=org_a
             ),
-            _fake_claim(
+            fake_claim(
                 id=3, organizer_id=7, status=CLAIM_STATUS_PENDING, organizer=org_b
             ),
         ]
@@ -993,7 +977,7 @@ class TestContestedClaims:
         no new row is inserted, instead of a confusing duplicate with its own
         proof token that would later auto-decline itself on grant."""
         es = fake_event_source(publisher_id=99)
-        existing = _fake_claim(
+        existing = fake_claim(
             id=7, organizer_id=5, publisher_id=99, status=CLAIM_STATUS_PENDING
         )
         mock_db.scalar = AsyncMock(side_effect=[0, es, None, existing])
@@ -1041,7 +1025,7 @@ class TestContestedClaims:
 class TestRecheckClaim:
     @pytest.mark.asyncio
     async def test_admin_review_mechanism_rejected(self, mock_db, make_organizer):
-        claim = _fake_claim(
+        claim = fake_claim(
             status=CLAIM_STATUS_PENDING,
             verification_mechanism=CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
         )
@@ -1056,7 +1040,7 @@ class TestRecheckClaim:
     async def test_automated_mechanism_rechecks_and_bumps_last_checked_at(
         self, mock_db, make_organizer, make_event
     ):
-        claim = _fake_claim(
+        claim = fake_claim(
             status=CLAIM_STATUS_PENDING,
             verification_mechanism=CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
         )
@@ -1087,7 +1071,7 @@ class TestRecheckClaim:
         """#421: a recheck that auto-grants (e.g. a DNS-TXT record that has
         now propagated) must notify the claimant too, same as the initial
         create_claim auto-grant path."""
-        claim = _fake_claim(
+        claim = fake_claim(
             status=CLAIM_STATUS_PENDING,
             verification_mechanism=CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
         )
@@ -1141,7 +1125,7 @@ class TestRecheckThatCannotBeCompleted:
 
     @pytest.mark.parametrize("handler", FAILED_CHECKS.values(), ids=FAILED_CHECKS)
     async def test_a_fienta_claim_stays_recheckable(self, mock_db, recheck, handler):
-        claim = _fake_claim(verification_domain=None, verification_contact=None)
+        claim = fake_claim(verification_domain=None, verification_contact=None)
         checked_before = claim.last_checked_at
 
         await recheck(claim, fake_event_source(publisher_id=99), handler)
@@ -1155,7 +1139,7 @@ class TestRecheckThatCannotBeCompleted:
 
     @pytest.mark.parametrize("handler", FAILED_CHECKS.values(), ids=FAILED_CHECKS)
     async def test_a_dns_claim_keeps_its_domain(self, recheck, handler):
-        claim = _fake_claim(
+        claim = fake_claim(
             verification_mechanism=CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
             verification_domain=KUMU_VERIFICATION_DOMAIN,
             verification_contact=None,
@@ -1172,7 +1156,7 @@ class TestRecheckThatCannotBeCompleted:
     async def test_the_next_recheck_grants_the_claim_once_the_proof_is_read(
         self, recheck, handler
     ):
-        claim = _fake_claim()
+        claim = fake_claim()
         es = fake_event_source(publisher_id=99)
         listing = {"events": [{"id": es.external_id, "description": claim.proof_token}]}
 
@@ -1186,7 +1170,7 @@ class TestRecheckThatCannotBeCompleted:
 
     async def test_a_listing_with_no_event_id_still_goes_to_admin_review(self, recheck):
         """No recheck could ever check it, unlike a fetch that failed."""
-        claim = _fake_claim()
+        claim = fake_claim()
         es = fake_event_source(publisher_id=99, external_id=None)
 
         await recheck(claim, es, FAILED_CHECKS["timeout"])
@@ -1202,7 +1186,7 @@ class TestRecheckOfAPiletileviClaim:
 
     @pytest.fixture
     def claim(self):
-        return _fake_claim(
+        return fake_claim(
             verification_mechanism=CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
             verification_domain=self.PROMOTER_DOMAIN,
             verification_contact=None,
@@ -1300,7 +1284,7 @@ class TestClaimStatusFromClaim:
     def test_approved_is_claimed(self, make_event):
         assert (
             claim_status_from_claim(
-                _fake_claim(status=CLAIM_STATUS_APPROVED), make_event()
+                fake_claim(status=CLAIM_STATUS_APPROVED), make_event()
             )
             == CLAIM_DISCOVERY_STATUS_CLAIMED
         )
@@ -1308,7 +1292,7 @@ class TestClaimStatusFromClaim:
     def test_pending_is_pending(self, make_event):
         assert (
             claim_status_from_claim(
-                _fake_claim(status=CLAIM_STATUS_PENDING), make_event()
+                fake_claim(status=CLAIM_STATUS_PENDING), make_event()
             )
             == CLAIM_DISCOVERY_STATUS_PENDING
         )
@@ -1320,7 +1304,7 @@ class TestClaimStatusFromClaim:
         event = make_event()
         event.submitted_by_organizer_id = 7
         assert (
-            claim_status_from_claim(_fake_claim(status=CLAIM_STATUS_APPROVED), event)
+            claim_status_from_claim(fake_claim(status=CLAIM_STATUS_APPROVED), event)
             == CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE
         )
 
@@ -1334,7 +1318,7 @@ class TestResolveClaimForEvent:
 
     @pytest.mark.asyncio
     async def test_returns_active_claim_for_resolved_target(self, mock_db, make_event):
-        claim = _fake_claim(status=CLAIM_STATUS_APPROVED)
+        claim = fake_claim(status=CLAIM_STATUS_APPROVED)
         mock_db.scalar = AsyncMock(
             side_effect=[fake_event_source(publisher_id=99), claim]
         )
@@ -1376,7 +1360,7 @@ class TestOwnClaimForEvent:
         self, mock_db, make_event, make_organizer
     ):
         es = fake_event_source(publisher_id=99)
-        claim = _fake_claim(organizer_id=5, status=CLAIM_STATUS_PENDING)
+        claim = fake_claim(organizer_id=5, status=CLAIM_STATUS_PENDING)
         mock_db.scalar = AsyncMock(side_effect=[es, claim])
 
         result = await own_claim_for_event(
@@ -1409,7 +1393,7 @@ class TestClaimingOrganizerName:
 
     @pytest.mark.asyncio
     async def test_pending_claim_returns_none(self, make_organizer):
-        claim = _fake_claim(
+        claim = fake_claim(
             status=CLAIM_STATUS_PENDING,
             organizer=make_organizer(name="Tallinn Jazz Club"),
         )
@@ -1420,7 +1404,7 @@ class TestClaimingOrganizerName:
     async def test_approved_claim_with_no_organizer_name_returns_none(
         self, make_organizer
     ):
-        claim = _fake_claim(
+        claim = fake_claim(
             status=CLAIM_STATUS_APPROVED, organizer=make_organizer(organizer_id=5)
         )
 
@@ -1428,7 +1412,7 @@ class TestClaimingOrganizerName:
 
     @pytest.mark.asyncio
     async def test_approved_claim_with_organizer_name_returns_it(self, make_organizer):
-        claim = _fake_claim(
+        claim = fake_claim(
             status=CLAIM_STATUS_APPROVED,
             organizer=make_organizer(organizer_id=5, name="Tallinn Jazz Club"),
         )

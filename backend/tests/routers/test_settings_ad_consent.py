@@ -7,6 +7,7 @@ from fastapi import HTTPException
 
 from app.config import settings
 from app.constants.email import EMAIL_AD_CONSENT_WORDING_VERSION
+from tests.conftest import added_rows
 
 
 def _personas(db) -> None:
@@ -25,10 +26,6 @@ async def _patch(db, user, make_request, **fields):
         current_user=user,
         db=db,
     )
-
-
-def _logged(db):
-    return [c.args[0] for c in db.add.call_args_list]
 
 
 @pytest.mark.asyncio
@@ -72,7 +69,7 @@ async def test_toggle_grants_and_withdraws_with_log_rows(
     assert result["email_ad_consent"] is True
     await _patch(mock_db, user, make_request, email_ad_consent=False)
     assert user.email_ad_consent is False
-    rows = _logged(mock_db)
+    rows = added_rows(mock_db)
     assert [(r.granted, r.source) for r in rows] == [
         (True, "settings"),
         (False, "settings"),
@@ -123,7 +120,7 @@ async def test_settings_digest_off_withdraws_consent(
     result = await _patch(mock_db, user, make_request, email_digest_opt_in=False)
     assert user.email_ad_consent is False
     assert result["email_ad_consent"] is False
-    assert _logged(mock_db)[0].source == "digest_unsubscribe"
+    assert added_rows(mock_db)[0].source == "digest_unsubscribe"
 
 
 @pytest.mark.asyncio

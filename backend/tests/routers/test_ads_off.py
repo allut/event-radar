@@ -12,6 +12,7 @@ from app.auth.tokens import (
 )
 from app.config import settings
 from app.constants.email import EMAIL_AD_CONSENT_WORDING_VERSION
+from tests.conftest import added_rows
 
 
 def _consenting(make_user, user_id: int = 5, opt_in: bool = True):
@@ -28,10 +29,6 @@ def _latest_log(db, *, granted: bool = False, source: str = "email_link") -> Non
     db.scalar.return_value = EmailAdConsentLog(
         user_id=5, granted=granted, wording_version=1, source=source, locale="et"
     )
-
-
-def _logged(db):
-    return [c.args[0] for c in db.add.call_args_list]
 
 
 def test_tokens_are_purpose_bound() -> None:
@@ -56,7 +53,7 @@ async def test_ads_off_withdraws_and_logs_email_link(
     assert result["ok"] is True
     assert user.email_ad_consent is False
     assert user.email_digest_opt_in is True  # the digest keeps coming
-    assert _logged(mock_db)[0].source == "email_link"
+    assert added_rows(mock_db)[0].source == "email_link"
     mock_db.commit.assert_awaited_once()
 
 
@@ -71,7 +68,7 @@ async def test_ads_off_twice_is_harmless(mock_db, make_request, make_user) -> No
         make_request(method="POST"), generate_ads_off_token(5), mock_db
     )
     assert result["ok"] is True
-    assert _logged(mock_db) == []
+    assert added_rows(mock_db) == []
 
 
 @pytest.mark.asyncio
@@ -87,7 +84,7 @@ async def test_ads_on_undo_grants_from_email_link_undo(
     _latest_log(mock_db)
     await ads_on(make_request(method="POST"), generate_ads_off_token(5), mock_db)
     assert user.email_ad_consent is True
-    row = _logged(mock_db)[0]
+    row = added_rows(mock_db)[0]
     assert (row.granted, row.source) == (True, "email_link_undo")
 
 
@@ -121,7 +118,7 @@ async def test_ads_on_only_undoes_an_email_link_withdrawal(
         ERROR_UNSUBSCRIBE_LINK_INVALID,
     )
     assert user.email_ad_consent is False
-    assert _logged(mock_db) == []
+    assert added_rows(mock_db) == []
     mock_db.commit.assert_not_awaited()
 
 
@@ -137,7 +134,7 @@ async def test_ads_on_is_idempotent_once_consent_is_on(
     assert (
         await ads_on(make_request(method="POST"), generate_ads_off_token(5), mock_db)
     )["ok"] is True
-    assert _logged(mock_db) == []
+    assert added_rows(mock_db) == []
 
 
 @pytest.mark.asyncio
@@ -217,7 +214,7 @@ async def test_email_link_unsubscribe_withdraws_consent(
         make_request(method="POST"), generate_unsubscribe_token(5), mock_db
     )
     assert user.email_ad_consent is False
-    assert _logged(mock_db)[0].source == "digest_unsubscribe"
+    assert added_rows(mock_db)[0].source == "digest_unsubscribe"
 
 
 @pytest.mark.asyncio

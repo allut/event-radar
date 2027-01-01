@@ -4,33 +4,18 @@ planner silently falls back to a seq scan of events."""
 
 from __future__ import annotations
 
-import importlib.util
-from pathlib import Path
-
 from sqlalchemy.dialects import postgresql
 
 from app.constants.events import EVENT_SEARCH_TEXT_SQL
 from app.models.events import Event
 from app.routers.organizer_claim_search import claim_search_text, claim_url_text
+from tests.conftest import load_migration
 
-MIGRATION = (
-    Path(__file__).parent.parent
-    / "alembic"
-    / "versions"
-    / "0051_claim_search_trgm_indexes.py"
-)
+MIGRATION = "0051_claim_search_trgm_indexes.py"
 
 
 def _sql(expr) -> str:
     return str(expr.compile(dialect=postgresql.dialect()))
-
-
-def _load_migration():
-    spec = importlib.util.spec_from_file_location("mig_0051", MIGRATION)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_search_expression_has_no_bind_params() -> None:
@@ -48,5 +33,5 @@ def test_model_declares_both_indexes() -> None:
 
 
 def test_migration_uses_same_expression() -> None:
-    module = _load_migration()
+    module = load_migration(MIGRATION)
     assert module.SEARCH_TEXT_SQL == EVENT_SEARCH_TEXT_SQL
