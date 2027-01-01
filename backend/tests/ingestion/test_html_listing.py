@@ -10,7 +10,6 @@ import pytest
 import httpx
 from bs4 import BeautifulSoup
 
-from app.config import settings
 from app.constants.core import TALLINN_TZ
 from app.ingestion.site_config import (
     ECH_SITE_TITLE_SUFFIX,
@@ -24,6 +23,7 @@ from app.ingestion.site_config import (
     KUMU_VENUE_LAT,
     KUMU_VENUE_LNG,
     KUMU_VENUE_NAME,
+    PILETILEVI_BASE_URL,
     PILETILEVI_LOGIN_EXPRESS_URL,
     PILETILEVI_PRICES_URL,
 )
@@ -601,9 +601,7 @@ PILETILEVI_DETAIL_WITH_MULTI_PARAGRAPH_DESC_HTML = """
 
 
 def _piletilevi_adapter():
-    return PiletileviAdapter(
-        make_source(slug="piletilevi", url=settings.PILETILEVI_BASE_URL)
-    )
+    return PiletileviAdapter(make_source(slug="piletilevi", url=PILETILEVI_BASE_URL))
 
 
 class TestPiletileviParseDate:
@@ -634,9 +632,7 @@ class TestPiletileviParseCards:
         jazz = cards[0]
         assert jazz["title"] == "Jazz Night"
         assert jazz["venue"] == "Jazz Club, Tallinn"
-        assert (
-            jazz["url"] == settings.PILETILEVI_BASE_URL + "/en/tickets/AA1/jazz-night"
-        )
+        assert jazz["url"] == PILETILEVI_BASE_URL + "/en/tickets/AA1/jazz-night"
         assert (
             jazz["image_url"]
             == "https://www.piletilevi.ee/i/height=1009/images/aa1.jpg"
@@ -689,10 +685,7 @@ class TestPiletileviParseCards:
         """
         adapter = _piletilevi_adapter()
         cards = adapter.parse_cards(BeautifulSoup(html, "html.parser"))
-        assert (
-            cards[0]["image_url"]
-            == settings.PILETILEVI_BASE_URL + "/media/img/event.jpg"
-        )
+        assert cards[0]["image_url"] == PILETILEVI_BASE_URL + "/media/img/event.jpg"
 
 
 class TestPiletileviNormalize:
@@ -712,7 +705,7 @@ class TestPiletileviNormalize:
         assert result.title == "Jazz Night"
         assert result.external_id == "/en/tickets/AA1/jazz-night"
         assert result.venue_name == "Jazz Club, Tallinn"
-        assert result.url == settings.PILETILEVI_BASE_URL + "/en/tickets/AA1/jazz-night"
+        assert result.url == PILETILEVI_BASE_URL + "/en/tickets/AA1/jazz-night"
         assert result.starts_at.tzinfo == TALLINN_TZ
 
 
@@ -756,8 +749,8 @@ class TestPiletileviFetchRaw:
             "/en/tickets/CC3/festival-pass",
         ]
         assert [u for u in requested if "/tickets/all" in u] == [
-            f"{settings.PILETILEVI_BASE_URL}/en/tickets/all?page=1",
-            f"{settings.PILETILEVI_BASE_URL}/en/tickets/all?page=2",
+            f"{PILETILEVI_BASE_URL}/en/tickets/all?page=1",
+            f"{PILETILEVI_BASE_URL}/en/tickets/all?page=2",
         ]
 
     @pytest.mark.asyncio
@@ -960,7 +953,7 @@ async def _normalize_with_detail(venue: str, location: dict) -> NormalizedEvent 
         "date_str": "We 19.08.2026 • 19:00",
         "venue": venue,
         # No /tickets/<code> segment, so parse_detail makes no store price call.
-        "url": settings.PILETILEVI_BASE_URL + "/some-event",
+        "url": PILETILEVI_BASE_URL + "/some-event",
     }
     soup = BeautifulSoup(_piletilevi_location_html(location), "html.parser")
     await adapter.parse_detail(MagicMock(), soup, card)

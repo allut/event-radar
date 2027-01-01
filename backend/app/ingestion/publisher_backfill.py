@@ -20,7 +20,6 @@ import httpx
 from sqlalchemy import ColumnElement, CursorResult, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.constants.core import SQL_IN_CHUNK_SIZE, TALLINN_TZ
 from app.constants.events import EVENT_STATUS_PUBLISHED
 from app.constants.http import HTTP_TIMEOUT_SECONDS
@@ -38,6 +37,7 @@ from app.ingestion.sources.fienta import FientaAdapter
 from app.models.ingestion import RawEvent, Source
 from app.models.events import Event, EventSource
 from app.events.queries import event_not_ended_filter
+from app.ingestion.site_config import FIENTA_BASE_URL
 
 log = logging.getLogger(__name__)
 
@@ -142,7 +142,7 @@ async def _backfill_fienta(db: AsyncSession, source: Source, now: datetime) -> i
             + list(source.config.get("retired_organizer_ids", []))
         )
     ]
-    base_url: str = source.config.get("base_url", settings.FIENTA_BASE_URL)
+    base_url: str = source.config.get("base_url", FIENTA_BASE_URL)
     adapter = FientaAdapter(source)
     live_organizer_by_external_id: dict[str, int] = {}
     limiter = AsyncRateLimiter(FIENTA_MIN_REQUEST_INTERVAL_SECONDS)

@@ -27,7 +27,6 @@ from app.claims.verification import (
     verify_institutional_publisher_claim,
     verify_piletilevi_claim,
 )
-from app.config import settings
 from app._generated.shared_constants import (
     CLAIM_ADMIN_REVIEW_EXPIRY_DAYS,
     CLAIM_DISCOVERY_STATUS_CLAIMED,
@@ -83,6 +82,7 @@ from app.models.organizers import Organizer
 from app.events.localize import resolve_title
 from app.events.venue import resolve_venue_name
 from app.events.queries import event_series_key, serialize_event_series_key
+from app.ingestion.site_config import FIENTA_BASE_URL
 from app.tallinn_time import tallinn_day_start
 
 log = logging.getLogger(__name__)
@@ -350,7 +350,7 @@ async def _run_verification(
         organizer_external_id = es.publisher.external_id if es.publisher else None
         if organizer_external_id is None or es.external_id is None:
             return series_claim_result()
-        base_url = es.source.config.get("base_url", settings.FIENTA_BASE_URL)
+        base_url = es.source.config.get("base_url", FIENTA_BASE_URL)
         return await verify_fienta_publisher_claim(
             client, base_url, organizer_external_id, es.external_id, token
         )

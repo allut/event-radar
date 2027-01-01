@@ -10,7 +10,6 @@ from sqlalchemy.exc import DBAPIError, InterfaceError
 from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.constants.core import TALLINN_TZ
 from app.constants.http import HTTP_TIMEOUT_SECONDS
 from app.constants.ingestion import (
@@ -32,6 +31,7 @@ from app.ingestion.http_client import (
     read_json_object,
     require_object_list,
 )
+from app.ingestion.site_config import FIENTA_BASE_URL
 from app.models.ingestion import Source
 from app.models.claims import Publisher
 
@@ -57,7 +57,7 @@ async def _check_existing_organizers(
         try:
             resp = await http_get(
                 client,
-                settings.FIENTA_BASE_URL,
+                FIENTA_BASE_URL,
                 params={"organizer": org_id, "limit": FIENTA_ORGANIZER_CHECK_LIMIT},
             )
             events = require_object_list(read_json_object(resp).get("events"))
@@ -92,9 +92,9 @@ async def _fetch_city_scan(
     Each page goes through ``limiter``; at most FIENTA_ORGANIZER_SCAN_MAX_PAGES
     requests are made, with a WARNING if pages remain.
     """
-    base_host = urlparse(settings.FIENTA_BASE_URL).hostname
+    base_host = urlparse(FIENTA_BASE_URL).hostname
     events: list[dict[str, Any]] = []
-    url = settings.FIENTA_BASE_URL
+    url = FIENTA_BASE_URL
     params: dict[str, Any] | None = {"city": FIENTA_CITY_FILTER}
     for _ in range(FIENTA_ORGANIZER_SCAN_MAX_PAGES):
         await limiter.acquire()

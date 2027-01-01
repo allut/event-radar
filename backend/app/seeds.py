@@ -16,6 +16,7 @@ from app.constants.ingestion import (
 )
 from app.constants.ranking import VALID_TIMES
 from app.ingestion.catalog import SOURCE_CATALOG, SourceDef
+from app.ingestion.site_config import FIENTA_BASE_URL
 from app.models.ingestion import Source
 from app.models.claims import Publisher
 from app.models.users import Persona
@@ -47,16 +48,7 @@ def _persona_seeds() -> tuple[dict[str, Any], ...]:
 
 
 def _simple_source_def(sdef: SourceDef) -> dict[str, Any]:
-    if sdef.url_attr:
-        url = getattr(settings, sdef.url_attr, None)
-        if url is None:
-            raise KeyError(
-                f"Source {sdef.slug!r} requires settings.{sdef.url_attr} "
-                f"(set in catalog.py SourceDef.url_attr) but it is not configured"
-            )
-        config: dict[str, Any] = {"url": url}
-    else:
-        config = {}
+    config: dict[str, Any] = {"url": sdef.url} if sdef.url else {}
     return {
         "slug": sdef.slug,
         "kind": sdef.kind,
@@ -69,7 +61,7 @@ def _fienta_source() -> dict[str, Any]:
         "slug": SOURCE_SLUG_FIENTA,
         "kind": SOURCE_KIND_API,
         "config": {
-            "base_url": settings.FIENTA_BASE_URL,
+            "base_url": FIENTA_BASE_URL,
             "organizer_ids": settings.FIENTA_ORGANIZER_IDS,
             "organizer_names": settings.FIENTA_ORGANIZER_NAMES,
         },

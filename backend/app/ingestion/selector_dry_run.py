@@ -31,7 +31,6 @@ from app._generated.shared_constants import (
     SELECTOR_FIELD_TITLE,
     SELECTOR_FIELD_VENUE,
 )
-from app.config import settings
 from app.constants.core import HTML_PARSER, TALLINN_TZ
 from app.constants.events import EVENT_STATUS_PUBLISHED
 from app.constants.http import URL_SCHEME_HTTPS
@@ -49,6 +48,7 @@ from app.ingestion.http_client import http_get, source_client
 from app.ingestion.registry import ADAPTER_REGISTRY
 from app.ingestion.sanitize import html_to_text
 from app.ingestion.scrape_selectors import fienta_selectors
+from app.ingestion.site_config import FIENTA_BASE_URL
 from app.ingestion.sources.html_base import HtmlListingAdapter
 from app.models.events import Event, EventSource
 from app.models.ingestion import Source
@@ -292,7 +292,7 @@ async def _dry_run_fienta(
 ) -> dict[str, Any]:
     """Fienta lists over an API, so its one selector is tried on the page of an event
     it already listed."""
-    host = urlsplit(source.config.get("base_url", settings.FIENTA_BASE_URL)).hostname
+    host = urlsplit(source.config.get("base_url", FIENTA_BASE_URL)).hostname
     event = await _newest_fienta_event(db, source, host)
     # Give the connection back: the site may take a while to answer.
     await db.commit()

@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from app.config import settings
+from app.ingestion.site_config import FIENTA_BASE_URL
 from app.ingestion.sources.estonia_concert_hall import EstoniaConcertHallAdapter
 from app.ingestion.sources.fienta import FientaAdapter
 from app.ingestion.sources.kumu import KumuAdapter
@@ -256,7 +256,7 @@ class TestFienta:
     async def test_detail_page_selector(
         self, override_selectors, selector, description
     ):
-        base = str(httpx.URL(settings.FIENTA_BASE_URL).join("/")).rstrip("/")
+        base = str(httpx.URL(FIENTA_BASE_URL).join("/")).rstrip("/")
         pages = {
             "/en/one": f'<html lang="en"><link rel="alternate" hreflang="et" href="{base}/et/one"></html>',
             "/et/one": """

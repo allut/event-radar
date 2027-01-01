@@ -9,7 +9,6 @@ import httpx
 from bs4 import BeautifulSoup
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.constants.core import HTML_PARSER
 from app.constants.ingestion import (
     DETAIL_FETCH_CONCURRENCY,
@@ -21,6 +20,7 @@ from app.constants.ingestion import (
 )
 from app.ingestion.scrape_selectors import fienta_selectors
 from app.ingestion.site_config import (
+    FIENTA_BASE_URL,
     FIENTA_CITY_FROM_ADDRESS_RE,
     FIENTA_POSTAL_CODE_RE,
 )
@@ -281,7 +281,7 @@ class FientaAdapter(SourceAdapter):
             for oid in self.source.config.get("organizer_ids", [])
             if oid not in stale_ids
         ]
-        base_url: str = self.source.config.get("base_url", settings.FIENTA_BASE_URL)
+        base_url: str = self.source.config.get("base_url", FIENTA_BASE_URL)
         base_host = urlparse(base_url).hostname
         all_events: list[dict[str, Any]] = []
 

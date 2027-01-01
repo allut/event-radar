@@ -59,12 +59,6 @@ class Settings(BaseSettings):
     ARIREGISTER_USERNAME: str = ""
     ARIREGISTER_PASSWORD: str = ""
 
-    FIENTA_BASE_URL: str = "https://fienta.com/api/v1/public/events"
-    KULTUURIKATEL_URL: str = "https://kultuurikatel.ee/en/events/"
-    FOTOGRAFISKA_URL: str = "https://tallinn.fotografiska.com/en/events"
-    KUMU_URL: str = "https://kumu.ekm.ee/en/calendar/"
-    ESTONIA_CONCERT_HALL_URL: str = "https://concert.ee/en/"
-    PILETILEVI_BASE_URL: str = "https://www.piletilevi.ee"
     FIENTA_ORGANIZER_IDS: list[int] = [
         3349,
         1946,

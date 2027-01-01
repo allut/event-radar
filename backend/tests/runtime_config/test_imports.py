@@ -15,6 +15,7 @@ READS_NO_RUNTIME_VALUE = (
     "app.constants",
     "app.db",
     "app.ingestion.catalog",
+    "app.ingestion.site_config",
     "app.models",
     "app.runtime_config",
 )

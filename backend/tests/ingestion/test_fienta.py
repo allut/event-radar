@@ -7,11 +7,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 
-from app.config import settings
 from app.constants.core import TALLINN_TZ
 from app.constants.ingestion import FIENTA_MAX_PAGES
 from app.ingestion.sources.fienta import FientaAdapter
 from app.ingestion.adapter import NormalizedEvent
+from app.ingestion.site_config import FIENTA_BASE_URL
 
 # Minimal HTML wrapping a JSON-LD script for detail-page stubs
 _DETAIL_HTML = (
@@ -588,7 +588,7 @@ class TestFetchRaw:
 
         adapter = _adapter(organizer_ids=[42])
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            result = await adapter.fetch_organizer(client, settings.FIENTA_BASE_URL, 42)
+            result = await adapter.fetch_organizer(client, FIENTA_BASE_URL, 42)
 
         assert len(result) == 2
         assert result[0]["id"] == "1"
@@ -603,7 +603,7 @@ class TestFetchRaw:
 
         adapter = _adapter(organizer_ids=[42])
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            result = await adapter.fetch_organizer(client, settings.FIENTA_BASE_URL, 42)
+            result = await adapter.fetch_organizer(client, FIENTA_BASE_URL, 42)
 
         assert all(item["organizer_id"] == 42 for item in result)
 
@@ -617,7 +617,7 @@ class TestFetchRaw:
 
         adapter = _adapter(organizer_ids=[1])
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            result = await adapter.fetch_organizer(client, settings.FIENTA_BASE_URL, 1)
+            result = await adapter.fetch_organizer(client, FIENTA_BASE_URL, 1)
 
         assert len(result) == 1
 
@@ -635,7 +635,7 @@ class TestFetchRaw:
 
         adapter = _adapter(organizer_ids=[1])
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            result = await adapter.fetch_organizer(client, settings.FIENTA_BASE_URL, 1)
+            result = await adapter.fetch_organizer(client, FIENTA_BASE_URL, 1)
 
         assert [e["id"] for e in result] == ["1", "2"]
         assert all(e["organizer_id"] == 1 for e in result)
@@ -659,9 +659,7 @@ class TestFetchRaw:
             async with httpx.AsyncClient(
                 transport=httpx.MockTransport(handler)
             ) as client:
-                result = await adapter.fetch_organizer(
-                    client, settings.FIENTA_BASE_URL, 1
-                )
+                result = await adapter.fetch_organizer(client, FIENTA_BASE_URL, 1)
 
         assert [e["id"] for e in result] == ["1", "2"]
         assert "current_page missing" in caplog.text
@@ -679,9 +677,7 @@ class TestFetchRaw:
             async with httpx.AsyncClient(
                 transport=httpx.MockTransport(handler)
             ) as client:
-                result = await adapter.fetch_organizer(
-                    client, settings.FIENTA_BASE_URL, 1
-                )
+                result = await adapter.fetch_organizer(client, FIENTA_BASE_URL, 1)
 
         assert [e["id"] for e in result] == ["1"]
         assert caplog.text == ""
@@ -689,7 +685,7 @@ class TestFetchRaw:
     @pytest.mark.asyncio
     async def test_links_next_pagination(self):
         """Link-based pagination follows links.next until absent."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         page1 = {"data": [{"id": "A"}], "links": {"next": f"{base}?page=2"}}
         page2 = {"data": [{"id": "B"}], "links": {"next": None}}
 
@@ -712,7 +708,7 @@ class TestFetchRaw:
     @pytest.mark.asyncio
     async def test_links_next_host_mismatch_stops_pagination(self):
         """links.next pointing to a different host must not be followed (SSRF guard)."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         page1 = {
             "data": [{"id": "A"}],
             "links": {"next": "https://evil.internal/steal"},
@@ -826,14 +822,14 @@ class TestFetchRaw:
 
         adapter = _adapter(organizer_ids=[1])
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            await adapter.fetch_organizer(client, settings.FIENTA_BASE_URL, 1)
+            await adapter.fetch_organizer(client, FIENTA_BASE_URL, 1)
 
         assert request_count == FIENTA_MAX_PAGES
 
     @pytest.mark.asyncio
     async def test_links_pagination_ceiling(self):
         """Link-based pagination stops at FIENTA_MAX_PAGES total requests per organizer."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         request_count = 0
 
         async def handler(request):
@@ -861,7 +857,7 @@ class TestFetchRawDetailFetch:
     @pytest.mark.asyncio
     async def test_detail_fetched_for_new_events(self):
         """New external_ids trigger detail fetches; _detail is attached to the raw item."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         listing = [{"id": "1", "name": "New", "url": f"{base}/event/1"}]
         detail_content = _detail_html(price_min="10", price_max="40")
 
@@ -886,7 +882,7 @@ class TestFetchRawDetailFetch:
     @pytest.mark.asyncio
     async def test_detail_skipped_for_known_events(self):
         """Already-stored external_ids must not trigger detail fetches."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         listing = [{"id": "99", "name": "Known", "url": f"{base}/event/99"}]
 
         detail_fetched = False
@@ -913,7 +909,7 @@ class TestFetchRawDetailFetch:
         """fetch_raw() must drop already-stored items from its return value, not
         just skip their detail fetch — otherwise every re-run re-inserts a
         raw_events row for unchanged data (regression)."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         listing = [
             {"id": "1", "name": "Known", "url": f"{base}/event/1"},
             {"id": "2", "name": "New", "url": f"{base}/event/2"},
@@ -937,7 +933,7 @@ class TestFetchRawDetailFetch:
     @pytest.mark.asyncio
     async def test_empty_known_ids_returns_all_items_unchanged(self):
         """An empty known_ids set must return every fetched item unchanged."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         listing = [
             {"id": "1", "name": "A", "url": f"{base}/event/1"},
             {"id": "2", "name": "B", "url": f"{base}/event/2"},
@@ -961,7 +957,7 @@ class TestFetchRawDetailFetch:
     @pytest.mark.asyncio
     async def test_detail_fetch_failure_degrades_gracefully(self):
         """A 500 on the detail page must not abort the listing result."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         listing = [{"id": "5", "name": "Fragile", "url": f"{base}/event/5"}]
 
         async def handler(request):
@@ -1008,7 +1004,7 @@ class TestFetchRawDetailFetch:
     @pytest.mark.usefixtures("public_hosts")
     async def test_detail_302_redirect_is_followed(self):
         """A 302 to a localized detail path must be followed, not dropped (regression)."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         listing = [{"id": "1", "name": "Localized", "url": f"{base}/event/1"}]
         detail_content = _detail_html(price_min="15", price_max="15")
 
@@ -1039,7 +1035,7 @@ class TestFetchRawDetailFetch:
     async def test_cross_host_redirect_is_blocked(self):
         """A redirect to a different host must be rejected (SSRF guard), even
         though follow_redirects=True is set on the client."""
-        base = settings.FIENTA_BASE_URL
+        base = FIENTA_BASE_URL
         listing = [{"id": "1", "name": "Evil redirect", "url": f"{base}/event/1"}]
 
         async def handler(request):

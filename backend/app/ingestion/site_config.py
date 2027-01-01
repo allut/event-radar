@@ -14,7 +14,11 @@ from app.constants.ingestion import (
     KUMU_VERIFICATION_DOMAIN,
 )
 
+# --- Fienta (fienta.com) ---
+FIENTA_BASE_URL = "https://fienta.com/api/v1/public/events"
+
 # --- Piletilevi (www.piletilevi.ee) ---
+PILETILEVI_BASE_URL = "https://www.piletilevi.ee"
 PILETILEVI_HOST = "piletilevi.ee"
 # The city as a whole comma-separated part: "Tallinna mnt 13" is a street
 # elsewhere, and "Tallinn-Narva mnt 5" a road.
@@ -53,6 +57,7 @@ PILETILEVI_PRICE_OUTCOME_SALE_NOT_STARTED = "sale_not_started"
 PILETILEVI_PRICE_OUTCOME_SOLD_OUT = "sold_out"
 
 # --- KUMU (kumu.ekm.ee) ---
+KUMU_URL = "https://kumu.ekm.ee/en/calendar/"
 KUMU_HOST = KUMU_VERIFICATION_DOMAIN
 KUMU_DATE_FORMAT = "%d/%m/%Y | %H:%M"
 KUMU_MAX_PAGES = 15  # safety bound — calendar is ~4 pages today
@@ -69,6 +74,7 @@ KUMU_SITE_NAME_ET = (
 )
 
 # --- Estonia Concert Hall (concert.ee) ---
+ESTONIA_CONCERT_HALL_URL = "https://concert.ee/en/"
 ESTONIA_CONCERT_HALL_HOST = ESTONIA_CONCERT_HALL_VERIFICATION_DOMAIN
 ESTONIA_CONCERT_HALL_TALLINN_FILTER = "Tallinn"
 ESTONIA_CONCERT_HALL_AJAX_PATH = "/wp-admin/admin-ajax.php"
