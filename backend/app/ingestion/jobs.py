@@ -383,7 +383,7 @@ async def _drain_backlog(
                 log.info("%s backlog remains, retrying immediately: %s", label, summary)
     else:
         log.warning(
-            "%s drain cap (%d) reached; backlog deferred to next 6h cycle: %s",
+            "%s drain cap (%d) reached; backlog deferred to the next scheduled run: %s",
             label,
             LLM_BACKLOG_MAX_DRAIN_PASSES,
             summary,

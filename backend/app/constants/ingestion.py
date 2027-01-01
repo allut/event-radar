@@ -248,7 +248,9 @@ NOMINATIM_QUERY_PARAMS: dict[str, str | int] = {
     "addressdetails": 1,
 }
 GEOCODE_REQUEST_DELAY_SECONDS: float = 1.0
-GEOCODE_MAX_PER_RUN = 200  # ~3.5 min/run at 1 req/s, safely under the 6h cron cadence
+# At GEOCODE_REQUEST_DELAY_SECONDS each, a full run ends long before the next
+# LLM_PASS_HOURS one.
+GEOCODE_MAX_PER_RUN = 200
 # Commit mid-loop at this wall-clock interval to keep the held DB connection warm
 # under Neon's ~5-min idle auto-suspend and persist progress incrementally.
 GEOCODE_COMMIT_INTERVAL_SECONDS: float = 120.0
@@ -511,7 +513,7 @@ PUBLISHER_BACKFILL_SOURCE_SLUGS: tuple[str, ...] = (
 
 # A Fienta listing the live organizer re-query could not resolve waits this long
 # before the next attempt (stops a permanently unresolvable listing being
-# re-crawled every 6h run).
+# re-crawled on every LLM_PASS_HOURS run).
 PUBLISHER_RESOLVE_RETRY_COOLDOWN = timedelta(days=7)
 
 JSONLD_ID_KEY = "@id"

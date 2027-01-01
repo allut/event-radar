@@ -19,7 +19,7 @@ INGEST_INTERVAL_HOURS = 1
 # INGEST_INTERVAL_HOURS apart.
 INGEST_FAILURE_ALERT_STREAK = 3
 INGEST_FAILURE_REMINDER_RUNS = 24
-# The five 6-hour jobs run at fixed Tallinn hours, so a deploy can't move them
+# The jobs on LLM_PASS_HOURS run at fixed Tallinn hours, so a deploy can't move them
 # (an interval trigger counts from process start, #724). None is hour 3 (#633).
 # The first window's drains end before REFETCH_HOUR, and the next one opens
 # after FEED_BUILD_HOUR and DIGEST_SEND_HOUR (docs/backend-ops.md).

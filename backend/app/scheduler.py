@@ -290,7 +290,8 @@ def _register_scheduled_jobs(scheduler: AsyncIOScheduler) -> None:
         id=JOB_ID_SEND_DAILY_DIGESTS,
         replace_existing=True,
     )
-    # Every minute: flush the in-process Promotion delivery counters (#606).
+    # Every PROMOTION_COUNTER_FLUSH_SECONDS: flush the in-process Promotion delivery
+    # counters (#606).
     scheduler.add_job(
         _run_flush_promotion_counters,
         trigger="interval",
@@ -298,8 +299,8 @@ def _register_scheduled_jobs(scheduler: AsyncIOScheduler) -> None:
         id=JOB_ID_FLUSH_PROMOTION_COUNTERS,
         replace_existing=True,
     )
-    # Every minute: void unpaid Promotions at their start date, end paid ones
-    # whose event was cancelled or whose claim was revoked (#602).
+    # Every PROMOTION_SWEEP_SECONDS: void unpaid Promotions at their start date,
+    # end paid ones whose event was cancelled or whose claim was revoked (#602).
     scheduler.add_job(
         _run_sweep_promotions,
         trigger="interval",

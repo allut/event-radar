@@ -16,7 +16,8 @@ RATE_LIMIT_WEBHOOK_INBOUND_MAIL = "60/minute"
 RATE_LIMIT_WEBHOOK_STRIPE = "300/minute"
 # Organizer Promotion checkout start and Äriregister lookup
 # (routers/organizer_promotion_checkout.py): session-gated; a checkout start
-# writes a row and calls Stripe, a lookup calls the register (cached 24 h).
+# writes a row and calls Stripe, a lookup calls the register (cached for
+# ARIREGISTER_CACHE_TTL_SECONDS).
 RATE_LIMIT_PROMOTION_CHECKOUT = "10/minute"
 RATE_LIMIT_PROMOTION_REGISTRY_LOOKUP = "20/minute"
 # Public digest unsubscribe/resubscribe (routers/unsubscribe.py) — no auth, token-verified.

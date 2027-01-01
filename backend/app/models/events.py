@@ -228,7 +228,7 @@ class Event(Base):
     # only bumps this when a column other than detail_refetched_at/
     # detail_refetch_count/geocode_attempted_at/venue_extract_attempted_at/
     # source_gone_since (pure sync-bookkeeping,
-    # written on every daily/6-hourly pass regardless of real change)
+    # written on every scheduled pass regardless of real change)
     # actually changed, so the prerender pipeline's change-detection (issue
     # #80) doesn't see a false "changed" marker on every ingestion pass.
     updated_at: Mapped[datetime] = mapped_column(

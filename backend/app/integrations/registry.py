@@ -1,7 +1,7 @@
 """Äriregister (Estonian business register) lookup behind a Protocol.
 
 Production calls the register through the shared ``http_get()`` and caches each
-answer for 24 h. A lookup that cannot be answered raises ``RegistryUnavailable``,
+answer for ``ARIREGISTER_CACHE_TTL_SECONDS``. A lookup that cannot be answered raises ``RegistryUnavailable``,
 so callers fail closed. Tests swap in ``tests/promotions/fakes.py``'s fake.
 """
 
@@ -84,7 +84,7 @@ class AriregisterLookup:
 
 
 class CachedRegistryLookup:
-    """Wraps a lookup with a 24 h in-process cache. Only answers are cached; an
+    """Wraps a lookup with an in-process cache. Only answers are cached; an
     outage is never remembered. The cache is per process, which is the only
     process there is (no Celery or Redis)."""
 

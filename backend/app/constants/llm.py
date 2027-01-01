@@ -55,9 +55,9 @@ LLM_DEDUP_HASH_QUERY_CHUNK_SIZE = 500
 
 # Backlog drain: when a periodic LLM job (dedup / classify) finishes a pass with
 # work still undone, re-run it on this short interval instead of waiting for the
-# next 6h cycle. Bounded by a pass cap so a provider outage can't spin forever.
+# next LLM_PASS_HOURS run. Bounded by a pass cap so a provider outage can't spin forever.
 LLM_BACKLOG_RETRY_SECONDS = 900  # 15 min between drain passes
-LLM_BACKLOG_MAX_DRAIN_PASSES = 12  # ceiling; then defer to the next 6h cycle
+LLM_BACKLOG_MAX_DRAIN_PASSES = 12  # then defer to the next LLM_PASS_HOURS run
 
 LLM_CLASSIFY_WHY_GO_MAX_BULLETS = 3
 # Per-bullet cap and scrub for LLM "why go" text that ships verbatim in the

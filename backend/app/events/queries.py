@@ -245,7 +245,7 @@ def no_live_dedup_sibling_clause(now: datetime) -> ColumnElement[bool]:
     ended, not already cancelled) — that sibling's ``dedup_group_id`` would
     keep pointing at a cancelled id until the next ``dedup_pass`` reclusters,
     stranding it outside ``canonical_event_filter()`` (and hence unreachable by
-    ``classify_pending``) for up to one 6h cycle. Ungrouped events (no row
+    ``classify_pending``) until then. Ungrouped events (no row
     references their id as a group) and events with only already-ended or
     already-cancelled siblings are unaffected and cancel normally.
     """

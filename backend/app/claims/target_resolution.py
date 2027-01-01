@@ -130,7 +130,7 @@ async def _resolve_fienta_publisher(
         return es.publisher
 
     # Never live-crawl Fienta in the request path: an unresolved listing is
-    # rejected as not-claimable until the 6-hourly `backfill_publisher_ids`
+    # rejected as not-claimable until the scheduled `backfill_publisher_ids`
     # job stamps it (raw_events first, then a bounded live re-query).
     organizer_id = await _fienta_organizer_id_from_raw_payload(
         db, source.id, es.external_id

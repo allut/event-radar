@@ -93,7 +93,7 @@ async def publish_pending(
     other now-eligible rows might also need to flip (e.g. approving an
     organizer's first submission makes their whole backlog eligible, not just
     the approved row). A scoped call also skips the table-wide Fienta publisher
-    stamp, which is a safety net for the unscoped 6-hourly run, not something to
+    stamp, which is a safety net for the unscoped scheduled run, not something to
     pay for inside a user request.
 
     ``diagnostics=False`` skips the reject-breakdown SELECT below and returns
