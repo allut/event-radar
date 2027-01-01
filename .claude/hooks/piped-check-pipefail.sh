@@ -53,6 +53,9 @@ def runs_npm_test(seg):
         return bool(words) and words[0].startswith("test")
     return words[:1] in (["test"], ["t"])
 
+def runs_vitest(seg):
+    return "vitest" in seg and seg[0] in RUNNERS | {"npx", "vitest"}
+
 def is_check(seg):
     if not seg:
         return False
@@ -61,6 +64,7 @@ def is_check(seg):
         runs_script(seg, "check.sh")
         or (runs_script(seg, "scratch-test.sh") and not names_a_test)
         or runs_npm_test(seg)
+        or runs_vitest(seg)
     )
 
 # A pipe after a closing bracket, as in `(cd frontend && npm test) | tail`, counts too.

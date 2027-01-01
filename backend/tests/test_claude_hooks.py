@@ -182,6 +182,8 @@ def test_a_denied_grep_says_what_to_run(command: str, instead: str) -> None:
         "bash backend/scripts/scratch-test.sh --shards 4 \\\n  -q | tail",
         "echo pipefail; bash scripts/check.sh | tail",
         "npm test | tail; set -o pipefail",
+        "cd frontend && npx vitest run src/content 2>&1 | tail -25",
+        "(cd frontend && npx vitest run) | tail",
     ],
 )
 def test_piping_a_check_without_pipefail_is_denied(command: str) -> None:
@@ -200,6 +202,9 @@ def test_piping_a_check_without_pipefail_is_denied(command: str) -> None:
         "cat scripts/check.sh | head",
         "npm run lint -- test | tail",
         "npm view test | tail",
+        "npm view vitest | tail",
+        "git grep -n vitest | head",
+        "set -o pipefail; npx vitest run src/content | tail",
         "cat > notes.txt <<'EOF'\nnpm test | tail\nEOF",
         'git commit -m "Run check.sh | tail"',
     ],
