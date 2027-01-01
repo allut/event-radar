@@ -1,5 +1,6 @@
 """Tests for the daily detail-refetch sync (refetch_event_details + reconciliation)."""
 
+import logging
 import asyncio
 import itertools
 import os
@@ -617,7 +618,8 @@ class TestDegradedHost:
 
 class TestRunDeadline:
     @pytest.mark.asyncio
-    async def test_stops_before_second_candidate_past_deadline(self, mock_db):
+    async def test_stops_before_second_candidate_past_deadline(self, mock_db, caplog):
+        caplog.set_level(logging.INFO, logger="app.ingestion.refetch")
         event1 = _future_event(id=1, url="https://fienta.com/event-1")
         event2 = _future_event(id=2, url="https://fienta.com/event-2")
         mock_db.scalars.return_value = MagicMock(
@@ -648,6 +650,7 @@ class TestRunDeadline:
         assert summary["no_data"] == 1
         assert event1.detail_refetched_at is not None
         assert event2.detail_refetched_at is None
+        assert "1 due event(s) left behind on fienta.com" in caplog.text
 
     @pytest.mark.asyncio
     async def test_no_deadline_stop_when_within_budget(self, mock_db):

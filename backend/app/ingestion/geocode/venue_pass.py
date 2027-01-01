@@ -29,7 +29,7 @@ from app.ingestion.geocode.nominatim import (
     geocode_address,
     normalize_address_for_geocoding,
 )
-from app.job_health import FailureTally
+from app.job_health import FailureTally, log_left_behind
 from app.models.organizers import Venue
 
 log = logging.getLogger(__name__)
@@ -48,22 +48,22 @@ async def geocode_pending_venues(
     caller commits.
     """
     due_before = now - timedelta(days=GEOCODE_RETRY_INTERVAL_DAYS)
-    pending = (
-        await db.scalars(
-            select(Venue)
-            .where(
-                Venue.address.is_not(None),
-                Venue.lat.is_(None),
-                Venue.deleted_at.is_(None),
-                or_(
-                    Venue.geocode_attempted_at.is_(None),
-                    Venue.geocode_attempted_at < due_before,
-                ),
-            )
-            .order_by(Venue.geocode_attempted_at.asc().nulls_first())
-            .limit(GEOCODE_MAX_PER_RUN)
+    due = (
+        select(Venue)
+        .where(
+            Venue.address.is_not(None),
+            Venue.lat.is_(None),
+            Venue.deleted_at.is_(None),
+            or_(
+                Venue.geocode_attempted_at.is_(None),
+                Venue.geocode_attempted_at < due_before,
+            ),
         )
-    ).all()
+        .order_by(Venue.geocode_attempted_at.asc().nulls_first())
+        .limit(GEOCODE_MAX_PER_RUN)
+    )
+    pending = (await db.scalars(due)).all()
+    await log_left_behind(db, "venue geocode", due, len(pending), GEOCODE_MAX_PER_RUN)
     if not pending:
         return 0, 0
 

@@ -19,6 +19,7 @@ from app.constants.ingestion import (
     VENUE_NAME_PARENS_RE,
     VENUE_SIBLING_RATIO_THRESHOLD,
 )
+from app.job_health import log_left_behind
 from app.models.events import Event
 
 log = logging.getLogger(__name__)
@@ -226,21 +227,23 @@ async def copy_venue_from_siblings(db: AsyncSession, now: datetime) -> int:
     venue_name itself is never altered here (extract_address_from_venue_name
     runs earlier and may rewrite it). Returns events updated; caller commits.
     """
-    targets = (
-        await db.scalars(
-            select(Event)
-            .where(
-                Event.venue_name.is_not(None),
-                or_(Event.lat.is_(None), Event.venue_address.is_(None)),
-                # Upcoming only, soonest first: past events never publish, and
-                # an unbounded window let stale unfixable rows crowd out new
-                # ones (Big-O audit H3).
-                Event.starts_at >= now,
-            )
-            .order_by(Event.starts_at, Event.id)
-            .limit(GEOCODE_MAX_PER_RUN)
+    query = (
+        select(Event)
+        .where(
+            Event.venue_name.is_not(None),
+            or_(Event.lat.is_(None), Event.venue_address.is_(None)),
+            # Upcoming only, soonest first: past events never publish, and
+            # an unbounded window let stale unfixable rows crowd out new
+            # ones (Big-O audit H3).
+            Event.starts_at >= now,
         )
-    ).all()
+        .order_by(Event.starts_at, Event.id)
+        .limit(GEOCODE_MAX_PER_RUN)
+    )
+    targets = (await db.scalars(query)).all()
+    await log_left_behind(
+        db, "sibling venue copy", query, len(targets), GEOCODE_MAX_PER_RUN
+    )
     if not targets:
         return 0
 

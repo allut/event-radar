@@ -51,7 +51,7 @@ from app.ingestion.geocode.venue_extract import (
     is_suspect_venue_name,
 )
 from app.ingestion.geocode.venue_pass import geocode_pending_venues
-from app.job_health import FailureTally, log_if_degraded
+from app.job_health import FailureTally, log_if_degraded, log_left_behind
 from app.models.events import Event
 from app.models.organizers import Venue
 
@@ -348,28 +348,30 @@ async def geocode_pending(db: AsyncSession) -> dict:
 
     due_before = now - timedelta(days=GEOCODE_RETRY_INTERVAL_DAYS)
     out_of_bbox = _coords_out_of_bbox()
-    pending = (
-        await db.scalars(
-            select(Event)
-            .where(
-                Event.venue_address.is_not(None),
-                Event.is_out_of_area == false(),
-                # An ended event's map pin is never shown again; retrying it
-                # forever would spend this run's slots and Nominatim quota.
-                event_not_ended_filter(now),
-                or_(Event.lat.is_(None), out_of_bbox),
-                or_(
-                    Event.geocode_attempted_at.is_(None),
-                    Event.geocode_attempted_at < due_before,
-                ),
-            )
-            .order_by(
-                case((out_of_bbox, 0), else_=1),
-                Event.geocode_attempted_at.asc().nulls_first(),
-            )
-            .limit(GEOCODE_MAX_PER_RUN)
+    query = (
+        select(Event)
+        .where(
+            Event.venue_address.is_not(None),
+            Event.is_out_of_area == false(),
+            # An ended event's map pin is never shown again; retrying it
+            # forever would spend this run's slots and Nominatim quota.
+            event_not_ended_filter(now),
+            or_(Event.lat.is_(None), out_of_bbox),
+            or_(
+                Event.geocode_attempted_at.is_(None),
+                Event.geocode_attempted_at < due_before,
+            ),
         )
-    ).all()
+        .order_by(
+            case((out_of_bbox, 0), else_=1),
+            Event.geocode_attempted_at.asc().nulls_first(),
+        )
+        .limit(GEOCODE_MAX_PER_RUN)
+    )
+    pending = (await db.scalars(query)).all()
+    await log_left_behind(
+        db, JOB_ID_GEOCODE_PENDING, query, len(pending), GEOCODE_MAX_PER_RUN
+    )
     counts: Counter[GeocodeOutcome] = Counter()
     if pending:
         cache = await _build_geocode_cache(db, now)

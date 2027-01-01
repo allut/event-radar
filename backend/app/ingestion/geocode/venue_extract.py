@@ -34,6 +34,7 @@ from app.llm.router import (
 from app.models.events import Event
 from app.models.llm import LlmCall
 from app.ingestion.patterns import alternation_pattern, sql_alternation_pattern
+from app.job_health import log_left_behind
 
 log = logging.getLogger(__name__)
 
@@ -166,23 +167,25 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
 
     now = datetime.now(TALLINN_TZ)
     due_before = now - timedelta(days=VENUE_EXTRACT_RETRY_INTERVAL_DAYS)
-    candidates = (
-        await db.scalars(
-            select(Event)
-            .where(
-                Event.venue_name.is_not(None),
-                Event.venue_address.is_(None),
-                Event.starts_at >= now,
-                or_(
-                    Event.venue_extract_attempted_at.is_(None),
-                    Event.venue_extract_attempted_at <= due_before,
-                ),
-                suspect_venue_name_sql(),
-            )
-            .order_by(Event.starts_at, Event.id)
-            .limit(GEOCODE_MAX_PER_RUN)
+    query = (
+        select(Event)
+        .where(
+            Event.venue_name.is_not(None),
+            Event.venue_address.is_(None),
+            Event.starts_at >= now,
+            or_(
+                Event.venue_extract_attempted_at.is_(None),
+                Event.venue_extract_attempted_at <= due_before,
+            ),
+            suspect_venue_name_sql(),
         )
-    ).all()
+        .order_by(Event.starts_at, Event.id)
+        .limit(GEOCODE_MAX_PER_RUN)
+    )
+    candidates = (await db.scalars(query)).all()
+    await log_left_behind(
+        db, "venue-extract", query, len(candidates), GEOCODE_MAX_PER_RUN
+    )
     if not candidates:
         return 0
 
@@ -212,14 +215,19 @@ async def extract_address_from_venue_name(db: AsyncSession) -> int:
     # by_name (== candidates) order, so the fan-out below preserves the same
     # deferral priority the old sequential loop had.
     to_call: list[str] = []
+    deferred = 0
     for name in by_name:
         if cached_decisions.get(hashes[name]) is None:
             if len(to_call) >= VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN:
-                log.debug(
-                    "venue-extract: fresh-call budget reached, deferring %r", name
-                )
+                deferred += 1
                 continue
             to_call.append(name)
+    if deferred:
+        log.info(
+            "venue-extract: fresh-call budget (%d) reached, %d name(s) left behind",
+            VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN,
+            deferred,
+        )
 
     semaphore = asyncio.Semaphore(LLM_BATCH_FANOUT_CONCURRENCY)
 

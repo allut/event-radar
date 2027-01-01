@@ -1404,7 +1404,8 @@ class TestExtractAddressFromVenueName:
         assert raising_event.venue_address is None
 
     @pytest.mark.asyncio
-    async def test_fresh_call_budget_defers_excess(self, mock_db):
+    async def test_fresh_call_budget_defers_excess(self, mock_db, caplog):
+        caplog.set_level(logging.INFO, logger="app.ingestion.geocode.venue_extract")
         from app.constants.llm import VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN
 
         events = [
@@ -1433,6 +1434,7 @@ class TestExtractAddressFromVenueName:
             await extract_address_from_venue_name(mock_db)
 
         assert call_count == VENUE_EXTRACT_MAX_FRESH_LLM_CALLS_PER_RUN
+        assert "2 name(s) left behind" in caplog.text
 
     @pytest.mark.asyncio
     async def test_malformed_llm_response_skipped(self, mock_db):

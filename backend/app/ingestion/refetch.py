@@ -114,7 +114,7 @@ from app.ingestion.sources.piletilevi import (
     piletilevi_store_login,
     piletilevi_store_price_fields,
 )
-from app.job_health import FailureTally, log_if_degraded
+from app.job_health import FailureTally, log_if_degraded, log_left_behind
 from app.models.ingestion import Source
 from app.models.events import Event, EventSource
 
@@ -225,7 +225,7 @@ async def _select_candidates(db: AsyncSession, now: datetime) -> list[Event]:
             ),
         )
     )
-    rows = await db.scalars(
+    query = (
         select(Event)
         .where(
             Event.url.is_not(None),
@@ -240,7 +240,11 @@ async def _select_candidates(db: AsyncSession, now: datetime) -> list[Event]:
         .order_by(Event.detail_refetched_at.asc().nulls_first())
         .limit(REFETCH_MAX_PER_RUN)
     )
-    return list(rows.all())
+    candidates = list((await db.scalars(query)).all())
+    await log_left_behind(
+        db, JOB_ID_REFETCH_EVENT_DETAILS, query, len(candidates), REFETCH_MAX_PER_RUN
+    )
+    return candidates
 
 
 async def _source_slugs(db: AsyncSession, events: list[Event]) -> dict[int, str]:
@@ -544,11 +548,16 @@ async def refetch_event_details(db: AsyncSession) -> dict:
         # Judged per host: a blocked site must not be averaged away by the others.
         tally = FailureTally()
         async with host_semaphore:
-            for event in host_events:
+            for done, event in enumerate(host_events):
                 if time.monotonic() >= run_deadline:
                     # detail_refetched_at ordering (_select_candidates) means
                     # the events left unprocessed here sort first next run.
                     summary["deadline_stopped"] = True
+                    log.info(
+                        "refetch time limit reached, %d due event(s) left behind on %s",
+                        len(host_events) - done,
+                        normalized_hostname(event.url),
+                    )
                     break
                 if source_slugs.get(event.id) in sources_switched_off():
                     continue  # switched off since the candidates were selected
