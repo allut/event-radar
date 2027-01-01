@@ -17,13 +17,10 @@ from app.config import settings
 from app.constants.core import EVENTS_PATH
 from app.email.links import frontend_url
 from app.email.resend import send_resend_email
-from app.email.brand import brand_mark_html
+from app.email.document import notice_document
 from app.email.styles import get_email_styles
 from app.email.templates import (
-    EMAIL_DOCUMENT,
-    EMAIL_FOOTER_BRAND,
-    REPORT_OUTCOME_BODY,
-    REPORT_OUTCOME_HEADER,
+    OUTCOME_BODY,
 )
 from app.i18n import t, ti
 from app.models.events import Event
@@ -40,36 +37,19 @@ def build_report_outcome_html(
     )
     note = resolution_note.strip() or t("email.report_outcome.fallback_note", locale)
 
-    header_html = REPORT_OUTCOME_HEADER.format(
-        brand_mark_html=brand_mark_html(s),
-        s_eyebrow=s.s_eyebrow,
-        s_h1=s.s_h1,
-        heading=t("email.report_outcome.heading", locale),
-    )
-    content_html = REPORT_OUTCOME_BODY.format(
+    content_html = OUTCOME_BODY.format(
         s_body_text=s.s_body_text,
         intro=html_lib.escape(
             ti("email.report_outcome.intro", locale, event_title=event.title_orig)
         ),
         note=html_lib.escape(note),
         s_feed_btn_wrap=s.s_feed_btn_wrap,
-        event_url=safe_event_url,
+        href=safe_event_url,
         s_feed_btn=s.s_feed_btn,
         cta_label=t("email.report_outcome.cta", locale),
     )
 
-    return EMAIL_DOCUMENT.format(
-        css=s.css,
-        color_scheme=s.color_scheme,
-        s_page=s.s_page,
-        s_container=s.s_container,
-        s_header_pad=s.s_header_pad,
-        header_html=header_html,
-        s_content_pad=s.s_content_pad,
-        content_html=content_html,
-        s_footer=s.s_footer,
-        footer_html=EMAIL_FOOTER_BRAND,
-    )
+    return notice_document(t("email.report_outcome.heading", locale), content_html)
 
 
 def build_report_outcome_text(event: Event, resolution_note: str, locale: str) -> str:

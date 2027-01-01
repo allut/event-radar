@@ -12,42 +12,13 @@ from __future__ import annotations
 
 import html as html_lib
 
-from app.email.brand import brand_mark_html
+from app.email.document import notice_document
 from app.email.styles import get_email_styles
 from app.email.templates import (
     ACCOUNT_NOTICE_BODY,
-    EMAIL_DOCUMENT,
-    EMAIL_FOOTER_BRAND,
     MAGIC_LINK_BODY,
-    MAGIC_LINK_HEADER,
 )
 from app.i18n import t, ti
-
-
-def _document(header_html: str, content_html: str) -> str:
-    s = get_email_styles()
-    return EMAIL_DOCUMENT.format(
-        css=s.css,
-        color_scheme=s.color_scheme,
-        s_page=s.s_page,
-        s_container=s.s_container,
-        s_header_pad=s.s_header_pad,
-        header_html=header_html,
-        s_content_pad=s.s_content_pad,
-        content_html=content_html,
-        s_footer=s.s_footer,
-        footer_html=EMAIL_FOOTER_BRAND,
-    )
-
-
-def _header(heading: str) -> str:
-    s = get_email_styles()
-    return MAGIC_LINK_HEADER.format(
-        brand_mark_html=brand_mark_html(s),
-        s_eyebrow=s.s_eyebrow,
-        s_h1=s.s_h1,
-        heading=html_lib.escape(heading),
-    )
 
 
 def build_google_link_confirmation_html(
@@ -66,7 +37,7 @@ def build_google_link_confirmation_html(
         s_muted_note=s.s_muted_note,
         ignore_note=t("email.google_link.ignore_note", locale),
     )
-    return _document(_header(t("email.google_link.heading", locale)), content_html)
+    return notice_document(t("email.google_link.heading", locale), content_html)
 
 
 def build_google_link_confirmation_text(
@@ -85,7 +56,7 @@ def build_identity_linked_html(email: str, locale: str) -> str:
         s_muted_note=s.s_muted_note,
         note=t("email.identity_linked.note", locale),
     )
-    return _document(_header(t("email.identity_linked.heading", locale)), content_html)
+    return notice_document(t("email.identity_linked.heading", locale), content_html)
 
 
 def build_identity_linked_text(email: str, locale: str) -> str:

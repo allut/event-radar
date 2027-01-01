@@ -5,7 +5,7 @@ website) survives email clients that strip <style> blocks. All style values
 are passed in as {s_*} placeholders sourced from app.email.styles.
 
 EMAIL_DOCUMENT is the shared page shell (header/content/footer rows) used by
-every email type; DIGEST_* and MAGIC_LINK_* templates fill its three slots.
+every email type; app/email/document.py fills its three slots.
 """
 
 # {css} is inserted as a .format() *value*, so literal braces inside it are not
@@ -56,7 +56,8 @@ DIGEST_FOOTER = """\
 
 DIGEST_EMPTY_STATE = '<p class="e-body-text" style="{s_body_text}">{text}</p>'
 
-MAGIC_LINK_HEADER = """\
+# One heading under the brand mark: every email but the digest.
+EMAIL_HEADER = """\
 {brand_mark_html}
 <p style="{s_eyebrow}">EVENT RADAR</p>
 <h1 class="e-h1" style="{s_h1}">{heading}</h1>"""
@@ -75,28 +76,12 @@ ACCOUNT_NOTICE_BODY = """\
 
 EMAIL_FOOTER_BRAND = "Event Radar, Tallinn"
 
-REPORT_OUTCOME_HEADER = """\
-{brand_mark_html}
-<p style="{s_eyebrow}">EVENT RADAR</p>
-<h1 class="e-h1" style="{s_h1}">{heading}</h1>"""
-
-REPORT_OUTCOME_BODY = """\
+# The outcome of a report, a claim or a Promotion, with a button to open it.
+OUTCOME_BODY = """\
 <p class="e-body-text" style="{s_body_text}">{intro}</p>
 <p class="e-body-text" style="{s_body_text}">{note}</p>
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="{s_feed_btn_wrap}"><tr><td>
-<a href="{event_url}" class="cta-btn" style="{s_feed_btn}">{cta_label}</a>
-</td></tr></table>"""
-
-CLAIM_RESOLUTION_HEADER = """\
-{brand_mark_html}
-<p style="{s_eyebrow}">EVENT RADAR</p>
-<h1 class="e-h1" style="{s_h1}">{heading}</h1>"""
-
-CLAIM_RESOLUTION_BODY = """\
-<p class="e-body-text" style="{s_body_text}">{intro}</p>
-<p class="e-body-text" style="{s_body_text}">{note}</p>
-<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="{s_feed_btn_wrap}"><tr><td>
-<a href="{dashboard_url}" class="cta-btn" style="{s_feed_btn}">{cta_label}</a>
+<a href="{href}" class="cta-btn" style="{s_feed_btn}">{cta_label}</a>
 </td></tr></table>"""
 
 EVENT_BLOCK = (

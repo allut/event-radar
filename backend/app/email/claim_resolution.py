@@ -18,16 +18,13 @@ from app._generated.shared_constants import CLAIM_EXPIRY_DAYS
 from app.constants.core import ORGANIZER_DASHBOARD_PATH
 from app.email.links import frontend_url
 from app.email.resend import send_resend_email
-from app.email.brand import brand_mark_html
 from app.email.styles import get_email_styles
 from app.email.templates import (
-    CLAIM_RESOLUTION_BODY,
-    CLAIM_RESOLUTION_HEADER,
-    EMAIL_DOCUMENT,
-    EMAIL_FOOTER_BRAND,
+    OUTCOME_BODY,
 )
 from app.i18n import t, ti
 from app.auth.utils import mask_email
+from app.email.document import notice_document
 
 
 def _target_label(event_title: str | None, locale: str) -> str:
@@ -71,73 +68,20 @@ def build_resolution_html(
     dashboard_url = html_lib.escape(
         frontend_url(ORGANIZER_DASHBOARD_PATH, locale), quote=True
     )
-    header_html = CLAIM_RESOLUTION_HEADER.format(
-        brand_mark_html=brand_mark_html(s),
-        s_eyebrow=s.s_eyebrow,
-        s_h1=s.s_h1,
-        heading=t(f"{subject_key}.heading", locale),
-    )
-    content_html = CLAIM_RESOLUTION_BODY.format(
+    content_html = OUTCOME_BODY.format(
         s_body_text=s.s_body_text,
         intro=html_lib.escape(intro),
         note=html_lib.escape(note),
         s_feed_btn_wrap=s.s_feed_btn_wrap,
-        dashboard_url=dashboard_url,
+        href=dashboard_url,
         s_feed_btn=s.s_feed_btn,
         cta_label=t(f"{subject_key}.cta", locale),
     )
-    return EMAIL_DOCUMENT.format(
-        css=s.css,
-        color_scheme=s.color_scheme,
-        s_page=s.s_page,
-        s_container=s.s_container,
-        s_header_pad=s.s_header_pad,
-        header_html=header_html,
-        s_content_pad=s.s_content_pad,
-        content_html=content_html,
-        s_footer=s.s_footer,
-        footer_html=EMAIL_FOOTER_BRAND,
-    )
+    return notice_document(t(f"{subject_key}.heading", locale), content_html)
 
 
 def build_resolution_text(*, intro: str, note: str) -> str:
     return f"{intro}\n\n{note}"
-
-
-def build_claim_granted_html(event_title: str | None, note: str, locale: str) -> str:
-    intro, resolved_note = _prepare_granted(event_title, note, locale)
-    return build_resolution_html(
-        subject_key="email.claim_granted",
-        intro=intro,
-        note=resolved_note,
-        locale=locale,
-    )
-
-
-def build_claim_declined_html(event_title: str | None, note: str, locale: str) -> str:
-    intro, resolved_note = _prepare_declined(event_title, note, locale)
-    return build_resolution_html(
-        subject_key="email.claim_declined",
-        intro=intro,
-        note=resolved_note,
-        locale=locale,
-    )
-
-
-def build_claim_expired_html(
-    event_title: str | None, locale: str, days: int = CLAIM_EXPIRY_DAYS
-) -> str:
-    intro, note = _prepare_expired(event_title, locale, days)
-    return build_resolution_html(
-        subject_key="email.claim_expired", intro=intro, note=note, locale=locale
-    )
-
-
-def build_claim_self_cancelled_html(event_title: str | None, locale: str) -> str:
-    intro, note = _prepare_self_cancelled(event_title, locale)
-    return build_resolution_html(
-        subject_key="email.claim_self_cancelled", intro=intro, note=note, locale=locale
-    )
 
 
 async def send_resolution_email(
@@ -162,6 +106,27 @@ async def send_resolution_email(
     )
 
 
+async def _send_claim_outcome(
+    outcome: str,
+    to_email: str,
+    intro: str,
+    note: str,
+    locale: str,
+    http_client: httpx.AsyncClient | None,
+) -> None:
+    """``outcome`` names the i18n group: ``granted``, ``declined``, ``expired`` or
+    ``self_cancelled``."""
+    key = f"email.claim_{outcome}"
+    await send_resolution_email(
+        to_email,
+        t(f"{key}.subject", locale),
+        build_resolution_html(subject_key=key, intro=intro, note=note, locale=locale),
+        build_resolution_text(intro=intro, note=note),
+        http_client,
+        f"claim-{outcome.replace('_', '-')}",
+    )
+
+
 async def send_claim_granted_email(
     to_email: str,
     event_title: str | None,
@@ -170,16 +135,8 @@ async def send_claim_granted_email(
     http_client: httpx.AsyncClient | None = None,
 ) -> None:
     intro, resolved_note = _prepare_granted(event_title, note, locale)
-    html_body = build_resolution_html(
-        subject_key="email.claim_granted",
-        intro=intro,
-        note=resolved_note,
-        locale=locale,
-    )
-    text_body = build_resolution_text(intro=intro, note=resolved_note)
-    subject = t("email.claim_granted.subject", locale)
-    await send_resolution_email(
-        to_email, subject, html_body, text_body, http_client, "claim-granted"
+    await _send_claim_outcome(
+        "granted", to_email, intro, resolved_note, locale, http_client
     )
 
 
@@ -191,16 +148,8 @@ async def send_claim_declined_email(
     http_client: httpx.AsyncClient | None = None,
 ) -> None:
     intro, resolved_note = _prepare_declined(event_title, note, locale)
-    html_body = build_resolution_html(
-        subject_key="email.claim_declined",
-        intro=intro,
-        note=resolved_note,
-        locale=locale,
-    )
-    text_body = build_resolution_text(intro=intro, note=resolved_note)
-    subject = t("email.claim_declined.subject", locale)
-    await send_resolution_email(
-        to_email, subject, html_body, text_body, http_client, "claim-declined"
+    await _send_claim_outcome(
+        "declined", to_email, intro, resolved_note, locale, http_client
     )
 
 
@@ -217,14 +166,7 @@ async def send_claim_expired_email(
     CLAIM_EXPIRY_DAYS so existing non-expiry-sweep callers, if any, need no
     change."""
     intro, note = _prepare_expired(event_title, locale, days)
-    html_body = build_resolution_html(
-        subject_key="email.claim_expired", intro=intro, note=note, locale=locale
-    )
-    text_body = build_resolution_text(intro=intro, note=note)
-    subject = t("email.claim_expired.subject", locale)
-    await send_resolution_email(
-        to_email, subject, html_body, text_body, http_client, "claim-expired"
-    )
+    await _send_claim_outcome("expired", to_email, intro, note, locale, http_client)
 
 
 async def send_claim_self_cancelled_email(
@@ -234,11 +176,6 @@ async def send_claim_self_cancelled_email(
     http_client: httpx.AsyncClient | None = None,
 ) -> None:
     intro, note = _prepare_self_cancelled(event_title, locale)
-    html_body = build_resolution_html(
-        subject_key="email.claim_self_cancelled", intro=intro, note=note, locale=locale
-    )
-    text_body = build_resolution_text(intro=intro, note=note)
-    subject = t("email.claim_self_cancelled.subject", locale)
-    await send_resolution_email(
-        to_email, subject, html_body, text_body, http_client, "claim-self-cancelled"
+    await _send_claim_outcome(
+        "self_cancelled", to_email, intro, note, locale, http_client
     )

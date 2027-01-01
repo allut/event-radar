@@ -63,7 +63,6 @@ from app.email.templates import (
     DIGEST_SPONSORED_BLOCK,
     DIGEST_PRICE_SEPARATOR,
     DIGEST_TIME_FORMAT,
-    EMAIL_DOCUMENT,
     EVENT_BLOCK,
     EVENT_BULLET,
     EVENT_IMAGE,
@@ -85,6 +84,7 @@ from app.events.localize import resolve_title, resolve_why_go
 from app.events.queries import public_event_filter, select_events_with_classification
 from app.events.venue import resolve_venue_name
 from app.auth.utils import mask_email
+from app.email.document import email_document
 
 log = logging.getLogger(__name__)
 
@@ -317,18 +317,7 @@ def build_digest_html(
         settings_label=settings_label,
     )
 
-    return EMAIL_DOCUMENT.format(
-        css=s.css,
-        color_scheme=s.color_scheme,
-        s_page=s.s_page,
-        s_container=s.s_container,
-        s_header_pad=s.s_header_pad,
-        header_html=header_html,
-        s_content_pad=s.s_content_pad,
-        content_html=events_html,
-        s_footer=s.s_footer,
-        footer_html=footer_html,
-    )
+    return email_document(header_html, events_html, footer_html)
 
 
 # ---------------------------------------------------------------------------

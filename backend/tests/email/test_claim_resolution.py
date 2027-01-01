@@ -11,6 +11,13 @@ from app.email import resend
 from app.email import claim_resolution
 
 
+async def _sent_html(patch_client, monkeypatch, send, *args) -> str:
+    monkeypatch.setattr(claim_resolution.settings, "RESEND_API_KEY", "re_key")
+    post = patch_client(resend, MagicMock(status_code=httpx.codes.OK, text="ok"))
+    await send("organizer@example.com", *args)
+    return post.call_args.kwargs["json"]["html"]
+
+
 @pytest.mark.asyncio
 async def test_no_api_key_logs_and_skips_send(patch_client, monkeypatch):
     monkeypatch.setattr(claim_resolution.settings, "RESEND_API_KEY", "")
@@ -133,24 +140,63 @@ async def test_self_cancelled_email_own_subject(patch_client, monkeypatch):
     assert body["subject"] == "Claim cancelled"
 
 
-def test_no_event_title_falls_back_to_generic_wording():
-    html = claim_resolution.build_claim_granted_html(None, "note", "en")
+@pytest.mark.asyncio
+async def test_no_event_title_falls_back_to_generic_wording(patch_client, monkeypatch):
+    html = await _sent_html(
+        patch_client,
+        monkeypatch,
+        claim_resolution.send_claim_granted_email,
+        None,
+        "note",
+        "en",
+    )
     assert "this listing" in html
 
 
 @pytest.mark.asyncio
-async def test_renders_per_locale():
-    et_html = claim_resolution.build_claim_declined_html("Jazz Night", "note", "et")
-    ru_html = claim_resolution.build_claim_declined_html("Jazz Night", "note", "ru")
-    en_html = claim_resolution.build_claim_declined_html("Jazz Night", "note", "en")
+async def test_renders_per_locale(patch_client, monkeypatch):
+    et_html = await _sent_html(
+        patch_client,
+        monkeypatch,
+        claim_resolution.send_claim_declined_email,
+        "Jazz Night",
+        "note",
+        "et",
+    )
+    ru_html = await _sent_html(
+        patch_client,
+        monkeypatch,
+        claim_resolution.send_claim_declined_email,
+        "Jazz Night",
+        "note",
+        "ru",
+    )
+    en_html = await _sent_html(
+        patch_client,
+        monkeypatch,
+        claim_resolution.send_claim_declined_email,
+        "Jazz Night",
+        "note",
+        "en",
+    )
 
     assert "Nõue tagasi lükatud" in et_html
     assert "Заявка отклонена" in ru_html
     assert "Claim declined" in en_html
 
 
-def test_uses_the_one_light_base_client_adaptive_bundle():
-    html = claim_resolution.build_claim_granted_html("Jazz Night", "note", "en")
+@pytest.mark.asyncio
+async def test_uses_the_one_light_base_client_adaptive_bundle(
+    patch_client, monkeypatch
+):
+    html = await _sent_html(
+        patch_client,
+        monkeypatch,
+        claim_resolution.send_claim_granted_email,
+        "Jazz Night",
+        "note",
+        "en",
+    )
 
     assert "#fdfcfa" in html
     assert 'content="light dark"' in html
@@ -172,21 +218,39 @@ async def test_non_2xx_logs_error(patch_client, monkeypatch, caplog):
     assert any("Resend API error" in r.getMessage() for r in caplog.records)
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("locale", "prefix"), [("et", ""), ("en", "/en"), ("ru", "/ru")]
 )
-def test_dashboard_link_carries_locale_prefix(monkeypatch, locale, prefix):
+async def test_dashboard_link_carries_locale_prefix(
+    patch_client, monkeypatch, locale, prefix
+):
     monkeypatch.setattr(
         claim_resolution.settings, "FRONTEND_URL", "https://radar.example"
     )
 
-    html = claim_resolution.build_claim_granted_html("Jazz Night", "note", locale)
+    html = await _sent_html(
+        patch_client,
+        monkeypatch,
+        claim_resolution.send_claim_granted_email,
+        "Jazz Night",
+        "note",
+        locale,
+    )
 
     assert f'href="https://radar.example{prefix}/organizer/dashboard"' in html
 
 
-def test_header_carries_inline_brand_mark():
-    html = claim_resolution.build_claim_granted_html("Jazz Night", "note", "en")
+@pytest.mark.asyncio
+async def test_header_carries_inline_brand_mark(patch_client, monkeypatch):
+    html = await _sent_html(
+        patch_client,
+        monkeypatch,
+        claim_resolution.send_claim_granted_email,
+        "Jazz Night",
+        "note",
+        "en",
+    )
 
     assert "cid:event-radar-mark" in html
     assert html.index("cid:event-radar-mark") < html.index("EVENT RADAR")
