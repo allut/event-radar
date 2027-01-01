@@ -111,9 +111,8 @@ export const PRERENDER_CHAIN_GITHUB_REPO = 'allut/event-radar';
 // tip commit from.
 export const PRERENDER_CADENCE_GIT_BRANCH = 'release';
 // Shared-secret header cron-job.org sends on its prerender-cadence ping
-// (issue #92). Distinct name from SEO_AUDIT_TOKEN_HEADER and the backend's own
-// X-Internal-Token — see that constant's comment for why a shared name is a
-// cross-service secret-disclosure risk.
+// (issue #92). Distinct name from SEO_AUDIT_TOKEN_HEADER — see that
+// constant's comment for why.
 export const PRERENDER_CADENCE_TOKEN_HEADER = 'x-prerender-cadence-token';
 
 // GitHub API User-Agent for api/prerender-cadence.ts's githubRequest() call

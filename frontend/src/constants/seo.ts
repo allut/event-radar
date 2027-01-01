@@ -93,13 +93,9 @@ export const GITHUB_API_BASE_URL = 'https://api.github.com';
 // GitHub REST API version header (X-GitHub-Api-Version) — pinned so a future
 // GitHub default-version bump can't silently change response shapes.
 export const GITHUB_API_VERSION = '2022-11-28';
-// Shared-secret header cron-job.org sends on its seo-audit ping, mirroring
-// the backend's /internal/tick pattern. Distinct from
-// PRERENDER_CADENCE_TOKEN_HEADER and the backend's own X-Internal-Token: if
-// both Cloudflare Pages Functions ever shared one header name, a future
-// refactor that merged their handlers could forward this header's value to
-// the backend under a name it wasn't meant for — a shared name with the
-// backend's header would leak SEO_AUDIT_TOKEN into that proxied request.
+// Shared-secret header cron-job.org sends on its seo-audit ping. Distinct from
+// PRERENDER_CADENCE_TOKEN_HEADER: with one shared name, a refactor that merged
+// the two Pages Functions' handlers could pass one job's token to the other.
 export const SEO_AUDIT_TOKEN_HEADER = 'x-seo-audit-token';
 
 // JSON-LD @context (structuredData.ts).
