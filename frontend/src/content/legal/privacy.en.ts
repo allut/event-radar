@@ -3,8 +3,8 @@ import type { LegalDoc } from './types';
 
 const doc: LegalDoc = {
   title: 'Privacy Policy',
-  lastUpdated: '2026-12-26',
-  lastUpdatedSlots: '2026-12-26',
+  lastUpdated: '2027-01-01',
+  lastUpdatedSlots: '2027-01-01',
   intro: [
     {
       kind: 'p',
@@ -152,7 +152,7 @@ const doc: LegalDoc = {
         {
           kind: 'p',
           content: [
-            'Providers that process event data only, never your personal data: our language-model providers (Groq, Cloudflare Workers AI) classify public event listings; OpenStreetMap Nominatim geocodes event venue addresses; cron-job.org pings the Service to keep it awake. We may also disclose data where required by law.',
+            'Providers that process event data only, never your personal data: our language-model providers (Groq, Cloudflare Workers AI) classify public event listings; OpenStreetMap Nominatim geocodes event venue addresses; cron-job.org starts a rebuild and a check of our website once a day. We may also disclose data where required by law.',
           ],
         },
       ],

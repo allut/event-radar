@@ -329,6 +329,7 @@ def _direct_feedback_signal(
     for row in ctx.direct_map.get(event_id, []):
         days = max(0.0, (now - row.created_at).total_seconds() / SECONDS_PER_DAY)
         decay = FEEDBACK_DECAY_BASE**days
+        # FAQ #like-dislike-bookmark describes this behaviour — update the copy (all locales) if it changes
         if row.signal == SIGNAL_LIKE:
             signals.append(decay)
         elif row.signal == SIGNAL_DISLIKE:
