@@ -14,6 +14,7 @@ import {
   PROMOTION_ERROR_CAP_EXCEEDED,
   PROMOTION_ERROR_CHECKOUT_NEEDS_REVIEW,
   PROMOTION_ERROR_CHECKOUT_PROVIDER,
+  PROMOTION_ERROR_ENDS_AFTER_EVENT,
   PROMOTION_ERROR_REGISTRY_DELETED,
   PROMOTION_ERROR_REGISTRY_INVALID_CODE,
   PROMOTION_ERROR_REGISTRY_NOT_FOUND,
@@ -22,14 +23,14 @@ import {
   PROMOTION_ERROR_TOO_SHORT,
   PROMOTION_MAX_DAYS,
 } from '../../_generated/sharedConstants';
-import { API, QUERY_KEYS } from '../../constants/api';
+import { API, NETWORK_ERROR_CODE, QUERY_KEYS } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
 import {
   PROMOTION_FORM_ERROR_KEYS,
   PROMOTION_FORM_EVENT_PARAM,
   PROMOTION_LEGAL_NAME_MAX_LEN,
   PROMOTION_NOTE_MAX_LEN,
-  PROMOTION_NOTE_ROWS,
+  PROMOTION_REQUEST_NOTE_ROWS,
   PROMOTION_REGISTRY_CODE_LENGTH,
   PROMOTION_REGISTRY_CODE_PLACEHOLDER,
 } from '../../constants/organizerPromotions';
@@ -45,18 +46,17 @@ import {
   formatPromoDay,
   formatPromoDays,
   formatPromoRange,
-  isIsoDay,
   grossCents,
   isRegistryCodeValid,
-  splitAround,
   type CheckoutStarted,
   type PromotionRequestContext,
   type PromotionRequestCreated,
   type PromotionValidation,
   type RegistryLookupResult,
 } from '../../lib/organizerPromotions';
-import { addDays, parseISODateLocal, toDateStr } from '../../utils/calendar';
+import { addDays, isIsoDay, parseISODateLocal, toDateStr } from '../../utils/calendar';
 import { formatEventTime } from '../../utils/intlFormat';
+import { splitAround } from '../../utils/locale';
 import { withLocaleQuery } from '../../utils/url';
 import { cx } from '../../utils/style';
 import CheckRow from './CheckRow';
@@ -86,7 +86,7 @@ function dateErrorMessage(validation: PromotionValidation, context: PromotionReq
       ? ti('promo_err_full', locale, { date: formatPromoDay(day, locale) })
       : t('promo_err_full_any', locale);
   }
-  if (error.code === 'ends_after_event') {
+  if (error.code === PROMOTION_ERROR_ENDS_AFTER_EVENT) {
     return ti('promo_err_end', locale, { date: formatPromoDay(context.event_last_day, locale) });
   }
   const key = PROMOTION_FORM_ERROR_KEYS[error.code];
@@ -100,7 +100,7 @@ function submitErrorMessage(err: unknown, locale: string): string {
     if (err.code === PROMOTION_ERROR_CAP_EXCEEDED) return t('promo_err_full_any', locale);
     const key = err.code ? PROMOTION_FORM_ERROR_KEYS[err.code] : undefined;
     if (key) return t(key, locale);
-    if (err.code === 'network_error') return err.message;
+    if (err.code === NETWORK_ERROR_CODE) return err.message;
   }
   return t('generic_error', locale);
 }
@@ -137,7 +137,7 @@ export default function OrganizerPromotionRequest() {
 
   const context = useQuery({
     queryKey: [QUERY_KEYS.organizerPromotionContext, eventId],
-    queryFn: () => organizerApi.get<PromotionRequestContext>(`${API.organizerPromotionContext}?event_id=${eventId}`),
+    queryFn: () => organizerApi.get<PromotionRequestContext>(`${API.organizerPromotionContext}?${PROMOTION_FORM_EVENT_PARAM}=${eventId}`),
     enabled: eventId > 0,
     retry: false,
   });
@@ -165,7 +165,7 @@ export default function OrganizerPromotionRequest() {
     queryKey: [QUERY_KEYS.organizerPromotionValidate, eventId, start, end],
     queryFn: () =>
       organizerApi.get<PromotionValidation>(
-        `${API.organizerPromotionValidate}?event_id=${eventId}&start_date=${start}&end_date=${end}`,
+        `${API.organizerPromotionValidate}?${PROMOTION_FORM_EVENT_PARAM}=${eventId}&start_date=${start}&end_date=${end}`,
       ),
     enabled: ctx?.promotable === true && datesPicked,
     placeholderData: keepPreviousData,
@@ -592,7 +592,7 @@ export default function OrganizerPromotionRequest() {
                   <textarea
                     id={`${ids}-note`}
                     className={cx(styles.input, styles.textarea)}
-                    rows={PROMOTION_NOTE_ROWS}
+                    rows={PROMOTION_REQUEST_NOTE_ROWS}
                     maxLength={PROMOTION_NOTE_MAX_LEN}
                     placeholder={t('promo_note_placeholder', locale)}
                     value={note}

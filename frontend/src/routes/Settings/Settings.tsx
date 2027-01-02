@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { getLocale } from '../../lib/auth';
+import { useDelayedAction } from '../../hooks/useDelayedAction';
 import { useLocaleMutation } from '../../hooks/useLocaleMutation';
 import { useLocaleNavigate } from '../../hooks/useLocaleNavigate';
 import { useLogout } from '../../hooks/useLogout';
@@ -91,11 +92,12 @@ export default function Settings() {
     digestMutation.mutate(next);
   }
 
+  const scheduleLogout = useDelayedAction();
   const logoutAllMutation = useMutation({
     mutationFn: () => api.post<{ detail: string }>(API.authLogoutAll),
     onSuccess: () => {
       setLogoutToast({ status: UI_STATE.success, message: t('logout_all_success', locale) });
-      setTimeout(handleLogout, AUTH_REDIRECT_DELAY_MS);
+      scheduleLogout(handleLogout, AUTH_REDIRECT_DELAY_MS);
     },
     onError: (err) => {
       setLogoutToast({

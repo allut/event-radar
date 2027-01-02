@@ -184,8 +184,7 @@ export function formatCount(n: number, locale: string): string {
  * a local-date constructor rather than `new Date(dateStr)` — the latter parses
  * a bare date as UTC midnight, which can shift a day off in timezones behind UTC. */
 export function formatIsoDate(dateStr: string, locale: string): string {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  return formatLongDate(new Date(year, month - 1, day), locale);
+  return formatLongDate(parseISODateLocal(dateStr), locale);
 }
 
 /** Short "1 Mar"-style label for a Date, used by DateRangeMenu's trigger and

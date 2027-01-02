@@ -224,10 +224,10 @@ export interface PrerenderCandidate {
 }
 
 async function fetchPrerenderCandidates(): Promise<PrerenderCandidate[]> {
-  const res = await fetch(`${API_ORIGIN}/public/prerender-events`);
+  const res = await fetch(`${API_ORIGIN}${API.publicPrerenderEvents}`);
   if (!res.ok) {
     throw new Error(
-      `prerender: failed to fetch published events from ${API_ORIGIN}/public/prerender-events — ${res.status} ${res.statusText}`,
+      `prerender: failed to fetch published events from ${API_ORIGIN}${API.publicPrerenderEvents} — ${res.status} ${res.statusText}`,
     );
   }
   const body = (await res.json()) as { events: { id: number; updated_at: string }[] };
@@ -1047,7 +1047,7 @@ export async function fetchLiveExploreCount(locale: string): Promise<number | un
   params.set(EXPLORE_PARAM.offset, '0');
   params.set(LOCALE_KEY, locale);
   try {
-    const res = await fetch(`${API_ORIGIN}/explore?${params.toString()}`);
+    const res = await fetch(`${API_ORIGIN}${API.explore}?${params.toString()}`);
     if (!res.ok) return undefined;
     const body = (await res.json()) as { total: number };
     return Math.min(body.total, BROWSE_PAGE_SIZE);
@@ -1090,7 +1090,7 @@ async function validateTarget(
   // above still run for every locale.
   if (target.eventId !== undefined && checkStaleness) {
     await eventDetailRateGate.acquire();
-    const url = `${API_ORIGIN}/events/${target.eventId}?locale=${encodeURIComponent(target.locale)}`;
+    const url = `${API_ORIGIN}${API.event(target.eventId)}?locale=${encodeURIComponent(target.locale)}`;
     const res = await fetch(url);
     if (!res.ok) {
       issues.push(`staleness: failed to fetch live event ${target.eventId} for comparison — ${res.status} ${res.statusText}`);

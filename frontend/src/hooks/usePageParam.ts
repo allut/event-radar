@@ -14,9 +14,6 @@ export function parsePageParam(raw: string | null): { page: number; malformed: b
   return { page: 1, malformed: true };
 }
 
-/** The router `state` every <Pager> link pushes with. */
-export const PAGER_LINK_STATE = { [PAGER_NAV_STATE]: true } as const;
-
 /** True when a router location's `state` marks it as a <Pager> link push. */
 export function isPagerNavigation(state: unknown): boolean {
   return typeof state === 'object' && state !== null && PAGER_NAV_STATE in state;

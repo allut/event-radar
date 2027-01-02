@@ -331,6 +331,8 @@ export const PROMOTION_COMPLAINT_SOURCE_DEFAULT = 'email';
 export const PROMOTION_SLOTS_STILL_ENABLED_CODE = 'slots_still_enabled';
 // One page of live or scheduled Promotions is the whole Withdraw table (backend max page size).
 export const ADMIN_PROMOTIONS_WITHDRAW_LIMIT = 500;
+// Computed states Withdraw can act on.
+export const PROMOTION_WITHDRAWABLE_STATES = [PROMOTION_STATE.live, PROMOTION_STATE.scheduled] as const;
 export const PROMOTION_PERIODS = ['rolling_4_weeks', 'since_launch'] as const;
 export type PromotionPeriod = (typeof PROMOTION_PERIODS)[number];
 export const PROMOTION_PERIOD_LABELS: Readonly<Record<PromotionPeriod, string>> = {

@@ -12,6 +12,9 @@ import { API, QUERY_KEYS } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
 import {
   PROMOTION_EVENT_PARAM,
+  PROMOTION_EXPLAINER_KEYS,
+  PROMOTION_KIND,
+  PROMOTION_LIST_STATUS,
   PROMOTION_RUNNING_STATUSES,
 } from '../../constants/organizerPromotions';
 import { ROUTES } from '../../constants/routes';
@@ -26,16 +29,10 @@ import { formatMoney, grossCents, type OrganizerPromotionItem } from '../../lib/
 import PromotionRow from './PromotionRow';
 import styles from './OrganizerPromotions.module.css';
 
-const EXPLAINER_GETS = [
-  ['promo_get_explore_title', 'promo_get_explore_desc'],
-  ['promo_get_daily5_title', 'promo_get_daily5_desc'],
-  ['promo_get_digest_title', 'promo_get_digest_desc'],
-] as const;
-
 /** The list item a row's badge points at: the event's open item, else its newest. */
 function itemForEvent(items: OrganizerPromotionItem[], eventId: number): OrganizerPromotionItem | undefined {
   const forEvent = items.filter((item) => item.event_id === eventId);
-  return forEvent.find((item) => PROMOTION_RUNNING_STATUSES.has(item.status) || item.status === 'requested') ?? forEvent[0];
+  return forEvent.find((item) => PROMOTION_RUNNING_STATUSES.has(item.status) || item.status === PROMOTION_LIST_STATUS.requested) ?? forEvent[0];
 }
 
 /** Organizer Promotions (#614, #616): what a Promotion is and costs, then one
@@ -119,7 +116,7 @@ export default function OrganizerPromotions() {
                   <div>
                     <h3 className={styles.eyebrowSm}>{t('promo_gets_title', locale)}</h3>
                     <ul className={styles.gets}>
-                      {EXPLAINER_GETS.map(([nameKey, descKey]) => (
+                      {PROMOTION_EXPLAINER_KEYS.map(([nameKey, descKey]) => (
                         <li key={nameKey} className={styles.get}>
                           <span className={styles.getName}>{t(nameKey, locale)}</span>
                           <span className={styles.getDesc}>{t(descKey, locale)}</span>
@@ -175,7 +172,7 @@ export default function OrganizerPromotions() {
                       item={item}
                       locale={locale}
                       reportOpen={openReport === key}
-                      confirming={confirmWithdraw === item.id && item.kind === 'request'}
+                      confirming={confirmWithdraw === item.id && item.kind === PROMOTION_KIND.request}
                       withdrawing={withdraw.isPending}
                       onToggleReport={() => setOpenReport((open) => (open === key ? null : key))}
                       onAskWithdraw={() => setConfirmWithdraw(item.id)}

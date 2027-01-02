@@ -8,10 +8,10 @@ import DatePicker from '../../components/DatePicker';
 import FileField from '../../components/FileField';
 import CategoryPicker from '../../components/CategoryPicker';
 import { t, ti } from '../../i18n';
-import { LOCALE_EN, ORGANIZER_MAX_CATEGORIES } from '../../_generated/sharedConstants';
-import { CLAIM_EDIT_EVENT_PARAM, CLAIM_EDIT_LOCALES } from '../../constants/claims';
-import { LOCALE_ET } from '../../constants/core';
-import { ORGANIZER_IMAGE_ACCEPT } from '../../constants/organizer';
+import { DEFAULT_CURRENCY, LOCALE_EN, ORGANIZER_MAX_CATEGORIES } from '../../_generated/sharedConstants';
+import { CLAIM_EDIT_EVENT_PARAM } from '../../constants/claims';
+import { CONTENT_LANG_ORDER, LOCALE_ET } from '../../constants/core';
+import { ORGANIZER_IMAGE_ACCEPT, PRICE_INPUT_MIN, PRICE_INPUT_STEP } from '../../constants/organizer';
 import { EVENT_STATUS } from '../../constants/prerender';
 import { categoryOptions, localizedFieldLabel, titleWithBrand } from '../../utils/locale';
 import { currencySymbol } from '../../utils/price';
@@ -114,7 +114,7 @@ export default function ClaimEventEdit() {
               <div className={styles.sectionLabel}>{t('claim_edit_section_editable', locale)}</div>
               <div className={styles.fields}>
 
-                {CLAIM_EDIT_LOCALES.map((code) => (
+                {CONTENT_LANG_ORDER.map((code) => (
                   <div className={styles.fieldCol} key={`title_${code}`}>
                     <div className={styles.fieldHead}>
                       <label className={styles.label} htmlFor={`title_${code}`}>
@@ -138,7 +138,7 @@ export default function ClaimEventEdit() {
                   </div>
                 ))}
 
-                {CLAIM_EDIT_LOCALES.map((code) => (
+                {CONTENT_LANG_ORDER.map((code) => (
                   <div className={styles.fieldCol} key={`description_${code}`}>
                     <div className={styles.fieldHead}>
                       <label className={styles.label} id={`description_${code}_label`}>
@@ -265,12 +265,13 @@ export default function ClaimEventEdit() {
                 <div className={styles.fieldRow}>
                   <div className={styles.fieldCol}>
                     <label className={styles.label} htmlFor="price_min">
-                      {t('organizer_field_price_min', locale)} ({currencySymbol(form.fields.currency || 'EUR')})
+                      {t('organizer_field_price_min', locale)} ({currencySymbol(form.fields.currency || DEFAULT_CURRENCY)})
                     </label>
                     <input
                       id="price_min"
                       type="number"
-                      min={0}
+                      min={PRICE_INPUT_MIN}
+                      step={PRICE_INPUT_STEP}
                       className={styles.input}
                       value={form.fields.priceMin}
                       onChange={(e) => form.setField('priceMin', 'price_min', e.target.value)}
@@ -278,12 +279,13 @@ export default function ClaimEventEdit() {
                   </div>
                   <div className={styles.fieldCol}>
                     <label className={styles.label} htmlFor="price_max">
-                      {t('organizer_field_price_max', locale)} ({currencySymbol(form.fields.currency || 'EUR')})
+                      {t('organizer_field_price_max', locale)} ({currencySymbol(form.fields.currency || DEFAULT_CURRENCY)})
                     </label>
                     <input
                       id="price_max"
                       type="number"
-                      min={0}
+                      min={PRICE_INPUT_MIN}
+                      step={PRICE_INPUT_STEP}
                       className={styles.input}
                       value={form.fields.priceMax}
                       onChange={(e) => form.setField('priceMax', 'price_max', e.target.value)}

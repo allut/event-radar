@@ -22,6 +22,7 @@ import { categoryGradient, cx } from '../../utils/style';
 import { formatCount, formatEventTime, formatHeroDateline, formatHourMinute } from '../../utils/intlFormat';
 import { padIndex } from '../../utils/calendar';
 import { safeUrl, stripHtmlToText, truncateForMeta } from '../../utils/html';
+import { splitAround, splitBrand } from '../../utils/locale';
 import { formatPrice } from '../../utils/price';
 import { withLocaleQuery } from '../../utils/url';
 import { useLocaleMutation } from '../../hooks/useLocaleMutation';
@@ -63,8 +64,8 @@ const FOOTER_LOCALE_NAMES = LOCALES.map((l) => l.nativeName).join(' · ');
 /** Renders an i18n template containing a single `{count}` placeholder with
  * just the count bolded, e.g. "1,008+ events on the radar right now". */
 function CountSegment({ template, count }: { template: string; count: string }) {
-  const [before, after] = template.split('{count}');
-  return <>{before}<b>{count}</b>{after ?? ''}</>;
+  const [before, after] = splitAround(template, 'count');
+  return <>{before}<b>{count}</b>{after}</>;
 }
 
 /** Renders an i18n string with an `_accented_` word wrapped in markup, e.g.
@@ -258,10 +259,7 @@ export default function Landing() {
   const tonightEvents = counts?.tonight_events ?? [];
   const furthestYear = counts?.furthest_date ? Number(counts.furthest_date.slice(0, 4)) : null;
 
-  const brand = t('brand', locale);
-  const brandSplitIdx = brand.lastIndexOf(' ');
-  const brandPrefix = brandSplitIdx === -1 ? brand : brand.slice(0, brandSplitIdx);
-  const brandLast = brandSplitIdx === -1 ? '' : brand.slice(brandSplitIdx + 1);
+  const [brandPrefix, brandLast] = splitBrand(t('brand', locale));
 
   const exploreHref = localePath(ROUTES.explore);
 

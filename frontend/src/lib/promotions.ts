@@ -1,9 +1,17 @@
 import { StatusCodes } from 'http-status-codes';
-import { grossCents } from './organizerPromotions';
-import { PROMOTION_INVOICE_SOURCE_STRIPE, TALLINN_TZ } from '../_generated/sharedConstants';
+import {
+  formatPromoDay,
+  formatPromoDayNumber,
+  formatPromoRange,
+  grossCents,
+  type PromotionPrice,
+} from './organizerPromotions';
+import { LOCALE_EN, PROMOTION_INVOICE_SOURCE_STRIPE, TALLINN_TZ } from '../_generated/sharedConstants';
 import { ApiError } from '../api/client';
-import { MS_PER_DAY } from '../constants/core';
+import { EUR_SYMBOL, MS_PER_DAY, toLocaleCode } from '../constants/core';
 import { apiErrorMessage } from '../utils/apiErrors';
+import { utcDay } from '../utils/calendar';
+import { cachedDateTimeFormat, formatHourMinute } from '../utils/intlFormat';
 import {
   PROMOTION_DETAIL_COPY,
   PROMOTION_DAILY_STAT_LABELS,
@@ -67,12 +75,6 @@ export interface CapStripResponse {
   days: CapDay[];
 }
 
-export interface PromotionPrice {
-  net_cents: number;
-  vat_cents: number;
-  gross_cents: number;
-}
-
 export interface PromotionContext {
   event_id: number;
   event_title: string;
@@ -94,49 +96,33 @@ export interface PromotionValidation {
   price: PromotionPrice;
 }
 
-const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-export function isIsoDay(value: string): boolean {
-  return ISO_DAY_RE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
-}
-
-const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const DAY_SHORT_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
-const DAY_NUM_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: 'UTC' });
-
-// ISO calendar days are Tallinn dates; format them in UTC so the viewer's
-// timezone can never shift the day.
-function utcDay(iso: string): Date {
-  return new Date(`${iso}T00:00:00Z`);
-}
+const DTF_WEEKDAY: Intl.DateTimeFormatOptions = { weekday: 'short' };
+const DTF_DAY_MONTH: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+const DTF_DATE_TIME: Intl.DateTimeFormatOptions = {
+  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+};
+const LOCALE_CODE = toLocaleCode(LOCALE_EN);
 
 export function formatDay(iso: string): string {
-  return DAY_FORMAT.format(utcDay(iso));
+  return formatPromoDay(iso, LOCALE_EN);
 }
 
 export function formatWeekday(iso: string): string {
-  return WEEKDAY_FORMAT.format(utcDay(iso));
+  return cachedDateTimeFormat(LOCALE_CODE, 'promo-weekday', DTF_WEEKDAY, 'UTC').format(utcDay(iso));
 }
 
 export function formatDayNumber(iso: string): string {
-  return DAY_NUM_FORMAT.format(utcDay(iso));
+  return formatPromoDayNumber(iso, LOCALE_EN);
 }
 
-/** "12–18 Oct" or "24 Oct – 2 Nov". */
+/** "12–18 Oct", "24 Oct – 2 Nov", or one day. */
 export function formatWindow(start: string, end: string): string {
-  const [s, e] = [utcDay(start), utcDay(end)];
-  if (s.getUTCMonth() === e.getUTCMonth() && s.getUTCFullYear() === e.getUTCFullYear()) {
-    return `${DAY_NUM_FORMAT.format(s)}–${DAY_SHORT_FORMAT.format(e)}`;
-  }
-  return `${DAY_SHORT_FORMAT.format(s)} – ${DAY_SHORT_FORMAT.format(e)}`;
+  return formatPromoRange(start, end, LOCALE_EN);
 }
-
-const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TALLINN_TZ });
 
 /** "15:42" in Tallinn time. */
 export function formatTime(iso: string): string {
-  return TIME_FORMAT.format(new Date(iso));
+  return formatHourMinute(iso, LOCALE_EN);
 }
 
 export function isStripePaid(p: { invoice_source: string | null }): boolean {
@@ -150,7 +136,7 @@ export function restrictionTag(restriction: string | null | undefined): string |
 }
 
 export function formatEuro(cents: number): string {
-  return `€${(cents / 100).toFixed(2)}`;
+  return `${EUR_SYMBOL}${(cents / 100).toFixed(2)}`;
 }
 
 export function priceLine(price: PromotionPrice): string {
@@ -368,26 +354,14 @@ export function detailReason(p: PromotionDetail, days: PromotionDailyStat[]): st
   return null;
 }
 
-const DATE_TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-  timeZone: TALLINN_TZ,
-});
-
-const DAY_MONTH_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: TALLINN_TZ });
-
 /** "11 Oct" in Tallinn time. */
 export function formatDayMonth(iso: string): string {
-  return DAY_MONTH_FORMAT.format(new Date(iso));
+  return cachedDateTimeFormat(LOCALE_CODE, 'promo-day-month', DTF_DAY_MONTH, TALLINN_TZ).format(new Date(iso));
 }
 
 /** "13 Oct 2026, 11:20" in Tallinn time. */
 export function formatDateTime(iso: string): string {
-  return DATE_TIME_FORMAT.format(new Date(iso));
+  return cachedDateTimeFormat(LOCALE_CODE, 'promo-date-time', DTF_DATE_TIME, TALLINN_TZ).format(new Date(iso));
 }
 
 /** Euros typed as "12.50" (or "12,5") to whole cents; null when not a positive amount. */

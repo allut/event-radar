@@ -29,6 +29,8 @@ import { BROWSE_PAGE_SIZE, CATEGORIES, VIBES } from '../../_generated/sharedCons
 import { API, QUERY_KEYS } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
 import {
+  DATE_PRESET_CUSTOM,
+  EXPLORE_API_FLAG_TRUE,
   EXPLORE_AUDIENCE_ALL,
   EXPLORE_AUDIENCE_FOR_YOU,
   EXPLORE_SEARCH_DEBOUNCE_MS,
@@ -172,7 +174,7 @@ export default function Explore() {
   const { resultsHeadingRef, onPageSettled } = usePageSettledFocus();
   // The build-time render never asks for a Sponsored slot: a crawler snapshot
   // would freeze one advertiser into the static HTML (issue #603).
-  const sponsoredParam = isPrerenderRender() ? '' : `&${SPONSORED_SLOT_PARAM}=true`;
+  const sponsoredParam = isPrerenderRender() ? '' : `&${SPONSORED_SLOT_PARAM}=${EXPLORE_API_FLAG_TRUE}`;
   const {
     data: pageData,
     items: events,
@@ -234,7 +236,7 @@ export default function Explore() {
 
   const setCustomRange = useCallback(
     (from: string, to: string) => {
-      commitFilters({ ...filters, datePreset: 'custom', customFrom: from, customTo: to });
+      commitFilters({ ...filters, datePreset: DATE_PRESET_CUSTOM, customFrom: from, customTo: to });
     },
     [filters, commitFilters],
   );

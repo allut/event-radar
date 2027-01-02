@@ -4,23 +4,16 @@ import { StatusCodes } from 'http-status-codes';
 import { api, ApiError } from '../../api/client';
 import { t } from '../../i18n';
 import { API } from '../../constants/api';
-import { AUTH_TOKEN_PARAM, type UnsubscribeState } from '../../constants/auth';
+import { AUTH_TOKEN_PARAM, UNSUBSCRIBE_STATE_TO_KIND, type UnsubscribeState } from '../../constants/auth';
 import { UI_STATE } from '../../constants/core';
 import { ROUTES } from '../../constants/routes';
 import { withQueryParam } from '../../utils/url';
 import { useLocalePath } from '../../hooks/useLocalePath';
 import { usePathLocale } from '../../hooks/usePathLocale';
 import { useStaticSeoMeta } from '../../hooks/useStaticSeoMeta';
-import AuthCard, { type AuthCardKind } from '../../components/AuthCard';
+import AuthCard from '../../components/AuthCard';
 import SeoTags from '../../components/SeoTags';
 import styles from './Unsubscribe.module.css';
-
-const STATE_TO_KIND: Record<UnsubscribeState, AuthCardKind> = {
-  [UI_STATE.working]: 'pending',
-  [UI_STATE.success]: 'success',
-  [UI_STATE.resubscribed]: 'success',
-  [UI_STATE.error]: 'error',
-};
 
 export default function Unsubscribe() {
   const locale = usePathLocale();
@@ -83,7 +76,7 @@ export default function Unsubscribe() {
       <SeoTags meta={seoMeta} />
       <AuthCard
         locale={locale}
-        kind={STATE_TO_KIND[state]}
+        kind={UNSUBSCRIBE_STATE_TO_KIND[state]}
         message={message}
         animated={false}
         action={

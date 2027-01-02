@@ -6,6 +6,7 @@ import { ROUTES } from '../../constants/routes';
 import { t } from '../../i18n';
 import { useGoogleSignInError } from '../../hooks/useGoogleSignInError';
 import { useLocalePath } from '../../hooks/useLocalePath';
+import { splitAround } from '../../utils/locale';
 import { usePathLocale } from '../../hooks/usePathLocale';
 import { useOrganizerAuth } from '../../hooks/useOrganizerAuth';
 import { useStaticSeoMeta } from '../../hooks/useStaticSeoMeta';
@@ -21,7 +22,7 @@ export default function Login() {
   const isOrganizer = useOrganizerAuth();
   const localePath = useLocalePath();
   const seoMeta = useStaticSeoMeta('seo_title_login', locale);
-  const [termsBefore, termsAfter = ''] = t('login_terms_notice', locale).split('{terms}');
+  const [termsBefore, termsAfter] = splitAround(t('login_terms_notice', locale), 'terms');
   const [emailExpanded, setEmailExpanded] = useState(!googleSignInEnabled);
   const errorMessage = useGoogleSignInError(locale);
 

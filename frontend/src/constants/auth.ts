@@ -59,6 +59,14 @@ export const VERIFY_STATE_TO_KIND: Record<VerifyState, AuthCardKind> = {
   [UI_STATE.error]: 'error',
 };
 
+// Unsubscribe and ConsentOff run the same flow: done, undone (`resubscribed`) or failed.
+export const UNSUBSCRIBE_STATE_TO_KIND: Record<UnsubscribeState, AuthCardKind> = {
+  [UI_STATE.working]: 'pending',
+  [UI_STATE.success]: 'success',
+  [UI_STATE.resubscribed]: 'success',
+  [UI_STATE.error]: 'error',
+};
+
 // Admin console (routes/AdminLogin, components/AdminQueueActionPanel)
 export const TOTP_CODE_LENGTH = 6;
 

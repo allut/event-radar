@@ -5,6 +5,7 @@ import { API, QUERY_KEYS } from '../../constants/api';
 import { EXPLORE_TODAY_SEARCH } from '../../constants/explore';
 import { ROUTES } from '../../constants/routes';
 import { t } from '../../i18n';
+import { splitAround } from '../../utils/locale';
 import { withLocaleQuery } from '../../utils/url';
 import { useLocalePath } from '../../hooks/useLocalePath';
 import styles from '../shared/Bar.module.css';
@@ -27,14 +28,14 @@ export default function PulseChip({ locale }: PulseChipProps) {
     retry: false,
   });
   const count = data?.today_count ?? 0;
-  const [before, after] = t('bar_pulse_today', locale).split('{count}');
+  const [before, after] = splitAround(t('bar_pulse_today', locale), 'count');
   // The slot is always rendered so the chip's arrival (after JS + fetch, never
   // in prerendered HTML) shifts nothing; it fades in once the count is known.
   return (
     <span className={styles.pulseSlot}>
       {count > 0 && (
         <Link to={`${localePath(ROUTES.explore)}${EXPLORE_TODAY_SEARCH}`} className={styles.pulse}>
-          <span>{before}<b>{count}</b>{after ?? ''}</span>
+          <span>{before}<b>{count}</b>{after}</span>
         </Link>
       )}
     </span>

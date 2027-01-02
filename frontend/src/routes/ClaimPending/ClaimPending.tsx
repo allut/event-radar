@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { organizerApi } from '../../api/client';
 import { useOrganizerLogout } from '../../hooks/useOrganizerLogout';
+import { useDelayedAction } from '../../hooks/useDelayedAction';
 import { useLocalLocale } from '../../hooks/useLocalLocale';
 import { useLocaleNavigate } from '../../hooks/useLocaleNavigate';
 import { useStaticSeoMeta } from '../../hooks/useStaticSeoMeta';
@@ -65,8 +66,7 @@ export default function ClaimPending() {
   const queryClient = useQueryClient();
   const seoMeta = useStaticSeoMeta('organizer_claim_pending_title', locale);
   const [copiedField, setCopiedField] = useState<CopyField | null>(null);
-  const copyTimer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const scheduleCopyReset = useDelayedAction();
   const [actionError, setActionError] = useState('');
 
   const queryKey = [QUERY_KEYS.organizerClaim, id];
@@ -101,8 +101,7 @@ export default function ClaimPending() {
   async function handleCopy(field: CopyField, value: string) {
     if (await copyToClipboard(value)) {
       setCopiedField(field);
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopiedField(null), COPY_FEEDBACK_MS);
+      scheduleCopyReset(() => setCopiedField(null), COPY_FEEDBACK_MS);
     }
   }
 

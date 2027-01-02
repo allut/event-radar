@@ -9,6 +9,7 @@ import {
   ADMIN_REPORT_RESOLVED_LINK_LABEL,
   ADMIN_REPORT_PROMOTED_LABEL,
   ADMIN_REPORT_RESOLVED_NOTICE,
+  ADMIN_REPORTS_LOCATE_KEY,
   ADMIN_REPORTS_PARAM,
   ADMIN_LOADING_LABEL,
 } from '../../constants/admin';
@@ -143,7 +144,7 @@ export default function AdminReports() {
     pagerProps,
   } = useAdminQueuePage<AdminReportsResponse, AdminReportedEvent, ResolutionKind>({
     // A located response holds a page the plain page-1 key must not cache.
-    queryKey: locateId === null ? [QUERY_KEYS.adminReports] : [QUERY_KEYS.adminReports, 'locate', locateId],
+    queryKey: locateId === null ? [QUERY_KEYS.adminReports] : [QUERY_KEYS.adminReports, ADMIN_REPORTS_LOCATE_KEY, locateId],
     pageSize: ADMIN_REPORTS_QUEUE_PAGE_SIZE,
     fetchPage: async ({ limit, offset, page }) => {
       // Already located when this mount located it, or when this query
@@ -153,7 +154,7 @@ export default function AdminReports() {
         locateId === null
           ? undefined
           : (locatedRef.current.get(locateId) ??
-            queryClient.getQueryData<AdminReportsResponse>([QUERY_KEYS.adminReports, 'locate', locateId, page])
+            queryClient.getQueryData<AdminReportsResponse>([QUERY_KEYS.adminReports, ADMIN_REPORTS_LOCATE_KEY, locateId, page])
               ?.report_not_found);
       const locate = locateId === null || notFound !== undefined ? '' : `&${ADMIN_REPORTS_PARAM.report}=${locateId}`;
       const response = await adminApi.get<AdminReportsResponse>(

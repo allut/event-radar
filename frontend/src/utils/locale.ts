@@ -55,3 +55,16 @@ export function categoryOptions(locale: string): { value: string; label: string 
 export function vibeOptions(locale: string): { value: string; label: string }[] {
   return VIBES.map((slug) => ({ value: slug, label: t(`vibe_${slug}`, locale) }));
 }
+
+/** Splits a translation around one `{name}` placeholder so markup can sit inside the sentence. */
+export function splitAround(template: string, name: string): [string, string] {
+  const [before, after = ''] = template.split(`{${name}}`);
+  return [before, after];
+}
+
+/** Splits the brand name before its last word ("Event" + "Radar"), which the
+ * bar logo and the Landing hero set in italics. A one-word brand has no last part. */
+export function splitBrand(brand: string): [string, string] {
+  const split = brand.lastIndexOf(' ');
+  return split === -1 ? [brand, ''] : [brand.slice(0, split), brand.slice(split + 1)];
+}

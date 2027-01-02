@@ -35,6 +35,7 @@ import { API, QUERY_KEYS } from '../../constants/api';
 import {
   CLAIM_DISCOVERY_STATUS_CLAIMED,
   CLAIM_DISCOVERY_STATUS_NOT_CLAIMABLE,
+  CLAIM_DISCOVERY_STATUS_PENDING,
   CLAIM_STATUS_PENDING,
 } from '../../_generated/sharedConstants';
 import { type ClaimStatus, type EventClaimStatus } from '../../constants/claims';
@@ -242,13 +243,13 @@ export default function EventDetail() {
                 </span>
               )}
               {data.claim_status === CLAIM_DISCOVERY_STATUS_CLAIMED && (
-                <ClaimPill status="claimed" locale={locale} />
+                <ClaimPill status={CLAIM_DISCOVERY_STATUS_CLAIMED} locale={locale} />
               )}
               {/* (#451) Claimant-only: the public claim_status never carries
                   "pending" — only the caller's own claim, fetched via the
                   organizer-scoped for-event lookup, can show this. */}
               {data.claim_status !== CLAIM_DISCOVERY_STATUS_CLAIMED && ownClaim?.claim?.status === CLAIM_STATUS_PENDING && (
-                <ClaimPill status="pending" locale={locale} />
+                <ClaimPill status={CLAIM_DISCOVERY_STATUS_PENDING} locale={locale} />
               )}
             </div>
 

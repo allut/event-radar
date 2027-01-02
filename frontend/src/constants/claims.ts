@@ -19,10 +19,7 @@ import {
   CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
   CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
   CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
-  LOCALE_EN,
-  LOCALE_RU,
 } from '../_generated/sharedConstants.js';
-import { LOCALE_ET } from './core.js';
 import { EXPLORE_SEARCH_DEBOUNCE_MS } from './explore.js';
 
 // Claim kinds, statuses, verification mechanisms, discovery statuses and the
@@ -108,9 +105,6 @@ export const CLAIM_TERMINAL_STATUSES: ReadonlySet<ClaimStatus> = new Set([
 
 /** Query param naming the event a claim-edit link opens. */
 export const CLAIM_EDIT_EVENT_PARAM = 'event_id';
-
-/** Localized-text slots the claim-edit form renders, in display order. */
-export const CLAIM_EDIT_LOCALES = [LOCALE_ET, LOCALE_EN, LOCALE_RU] as const;
 
 export const CLAIM_SEARCH_MIN_CHARS = 2;
 export const CLAIM_SEARCH_DEBOUNCE_MS = EXPLORE_SEARCH_DEBOUNCE_MS;

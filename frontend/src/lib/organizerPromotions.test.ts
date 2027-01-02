@@ -5,7 +5,6 @@ import {
   formatPromoRange,
   isRegistryCodeValid,
   pauseReasonKey,
-  splitAround,
 } from './organizerPromotions';
 
 describe('isRegistryCodeValid', () => {
@@ -47,15 +46,10 @@ describe('formatPromoRange / formatPromoDays', () => {
   });
 });
 
-describe('pauseReasonKey / splitAround', () => {
+describe('pauseReasonKey', () => {
   it('keeps known gate codes and falls back for unknown ones', () => {
     expect(pauseReasonKey('organizer_not_owner')).toBe('organizer_not_owner');
     expect(pauseReasonKey('brand_new_code')).toBe('unknown');
     expect(pauseReasonKey(null)).toBe('unknown');
-  });
-
-  it('splits a sentence around its placeholder', () => {
-    expect(splitAround('I accept {link} today', 'link')).toEqual(['I accept ', ' today']);
-    expect(splitAround('No placeholder', 'link')).toEqual(['No placeholder', '']);
   });
 });

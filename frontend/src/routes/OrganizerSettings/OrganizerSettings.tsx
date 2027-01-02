@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { organizerApi } from '../../api/client';
 import { useOrganizerLogout } from '../../hooks/useOrganizerLogout';
+import { useDelayedAction } from '../../hooks/useDelayedAction';
 import { useLocalLocale } from '../../hooks/useLocalLocale';
 import { useToast } from '../../hooks/useToast';
 import OrganizerTopBar from '../../components/OrganizerTopBar';
@@ -70,11 +71,12 @@ export default function OrganizerSettings() {
     saveMutation.mutate(name);
   }
 
+  const scheduleLogout = useDelayedAction();
   const logoutAllMutation = useMutation({
     mutationFn: () => organizerApi.post<{ detail: string }>(API.organizerAuthLogoutAll),
     onSuccess: () => {
       setLogoutToast({ status: UI_STATE.success, message: t('organizer_logout_all_success', locale) });
-      setTimeout(handleLogout, AUTH_REDIRECT_DELAY_MS);
+      scheduleLogout(handleLogout, AUTH_REDIRECT_DELAY_MS);
     },
     onError: (err) => {
       setLogoutToast({

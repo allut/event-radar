@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
 import { t } from '../../i18n';
+import { splitBrand } from '../../utils/locale';
 import { cx } from '../../utils/style';
 import { useLocalePath } from '../../hooks/useLocalePath';
 import DialMark from '../DialMark';
@@ -24,7 +25,7 @@ export default function BarLogo({ locale, markOnlyOnPhone }: BarLogoProps) {
     introPlayed = true;
   }, []);
   const brand = t('brand', locale);
-  const split = brand.lastIndexOf(' ');
+  const [brandPrefix, brandLast] = splitBrand(brand);
   return (
     <Link
       to={localePath(ROUTES.home)}
@@ -33,7 +34,7 @@ export default function BarLogo({ locale, markOnlyOnPhone }: BarLogoProps) {
     >
       <DialMark animated={intro} />
       <span className={styles.word}>
-        {split === -1 ? brand : <>{brand.slice(0, split)} <em>{brand.slice(split + 1)}</em></>}
+        {brandPrefix}{brandLast && <> <em>{brandLast}</em></>}
       </span>
     </Link>
   );

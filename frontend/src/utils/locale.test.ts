@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isValidLocale, localeLabel, localizedFieldLabel, localizedTriplet } from './locale';
+import { isValidLocale, localeLabel, localizedFieldLabel, localizedTriplet, splitAround, splitBrand } from './locale';
 import { t } from '../i18n';
 
 describe('isValidLocale', () => {
@@ -37,5 +37,17 @@ describe('localizedTriplet', () => {
   it('falls back to base for ET and blanks for EN/RU', () => {
     expect(localizedTriplet(null, 'base')).toEqual(['base', '', '']);
     expect(localizedTriplet(undefined, undefined)).toEqual(['', '', '']);
+  });
+});
+
+describe('splitAround / splitBrand', () => {
+  it('splits a sentence around its placeholder', () => {
+    expect(splitAround('I accept {link} today', 'link')).toEqual(['I accept ', ' today']);
+    expect(splitAround('No placeholder', 'link')).toEqual(['No placeholder', '']);
+  });
+
+  it('splits the brand before its last word', () => {
+    expect(splitBrand('Event Radar')).toEqual(['Event', 'Radar']);
+    expect(splitBrand('Radar')).toEqual(['Radar', '']);
   });
 });

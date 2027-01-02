@@ -11,6 +11,7 @@ import { PERSONAS } from '../../constants/core';
 import { ROUTES } from '../../constants/routes';
 import { t, ti, personaName, personaVibe } from '../../i18n';
 import { apiErrorMessage } from '../../utils/apiErrors';
+import { toggleCapped } from '../../utils/list';
 import { useStaticSeoMeta } from '../../hooks/useStaticSeoMeta';
 import PersonaCard from '../../components/PersonaCard';
 import TopBar from '../../components/TopBar';
@@ -37,11 +38,7 @@ export default function Onboarding() {
   const digestOn = savedDigest ?? false;
 
   function toggle(slug: string) {
-    setSelected((prev) => {
-      if (prev.includes(slug)) return prev.filter((s) => s !== slug);
-      if (prev.length >= PERSONA_MAX_SELECTABLE) return prev;
-      return [...prev, slug];
-    });
+    setSelected((prev) => toggleCapped(prev, slug, PERSONA_MAX_SELECTABLE));
   }
 
   function rankFor(slug: string): number {

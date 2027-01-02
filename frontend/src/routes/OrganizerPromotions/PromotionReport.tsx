@@ -3,6 +3,7 @@ import { organizerApi } from '../../api/client';
 import PageState from '../../components/PageState';
 import { API, QUERY_KEYS } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
+import { PROMOTION_REPORT_FOOTNOTE_KEYS } from '../../constants/organizerPromotions';
 import { t, ti, tn } from '../../i18n';
 import {
   formatPromoDay,
@@ -11,14 +12,6 @@ import {
 } from '../../lib/organizerPromotions';
 import { formatCount } from '../../utils/intlFormat';
 import styles from './OrganizerPromotions.module.css';
-
-const FOOTNOTE_KEYS = [
-  'promo_report_foot_1',
-  'promo_report_foot_2',
-  'promo_report_foot_3',
-  'promo_report_foot_4',
-  'promo_report_foot_5',
-] as const;
 
 interface PromotionReportProps {
   promotionId: number;
@@ -117,7 +110,7 @@ export default function PromotionReport({ promotionId, panelId, title, running, 
           )}
 
           <ul className={styles.honest}>
-            {FOOTNOTE_KEYS.map((key) => (
+            {PROMOTION_REPORT_FOOTNOTE_KEYS.map((key) => (
               <li key={key}>{t(key, locale)}</li>
             ))}
           </ul>

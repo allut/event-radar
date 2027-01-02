@@ -5,9 +5,9 @@ import { ADMIN_GENERIC_ERROR } from '../../constants/admin';
 import { API, PAGE_PARAM, QUERY_KEYS } from '../../constants/api';
 import {
   ADMIN_PROMOTIONS_WITHDRAW_LIMIT,
-  PROMOTION_STATE,
   PROMOTION_STATUS,
   PROMOTION_TRUST_COPY as COPY,
+  PROMOTION_WITHDRAWABLE_STATES,
 } from '../../constants/promotions';
 import {
   formatEuro,
@@ -41,8 +41,6 @@ interface Outcome {
   skipped: { row: PromotionRow | undefined; id: number; code: string }[];
 }
 
-const WITHDRAWABLE_STATES = [PROMOTION_STATE.live, PROMOTION_STATE.scheduled];
-
 /** Merges the per-state lists. Module scope keeps the function stable, so
  * `useQueries` re-runs it only when a list changes, not on every render. */
 function combineLists(lists: UseQueryResult<ListResponse>[]) {
@@ -68,7 +66,7 @@ export default function PromotionWithdraw() {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const { today, rows, loadFailed } = useQueries({
-    queries: WITHDRAWABLE_STATES.map((state) => ({
+    queries: PROMOTION_WITHDRAWABLE_STATES.map((state) => ({
       queryKey: [QUERY_KEYS.adminPromotionWithdrawable, state],
       queryFn: () =>
         adminApi.get<ListResponse>(

@@ -22,6 +22,8 @@ export const ADMIN_CLAIMS_TAB_PARAM = 'status';
 export const ADMIN_REPORTS_PARAM = {
   report: 'report',
 } as const;
+// Query-key segment for a page the server located from that link, kept apart from the plain page keys.
+export const ADMIN_REPORTS_LOCATE_KEY = 'locate';
 
 // AdminEventDetail's tab strip — same no-i18n exemption as ADMIN_NAV_ITEMS.
 export const ADMIN_EVENT_DETAIL_TABS = ['Overview', 'Classification', 'Dedup & reports', 'Promotions', 'Raw payload'] as const;
@@ -141,5 +143,3 @@ export const ADMIN_PIPELINE_STAGE_LABELS: Record<string, string> = {
   send_digests: 'Send digests',
 };
 
-// Admin screens are English-only; the shared DatePicker still wants a locale.
-export const ADMIN_LOCALE = 'en';

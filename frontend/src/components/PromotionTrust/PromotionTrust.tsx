@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '../../api/client';
+import { LOCALE_EN } from '../../_generated/sharedConstants';
+import { ADMIN_LOADING_LABEL } from '../../constants/admin';
 import { API, QUERY_KEYS } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
 import {
@@ -17,6 +19,7 @@ import {
   type TrustPeriod,
   type TrustResponse,
 } from '../../lib/promotions';
+import { formatCount } from '../../utils/intlFormat';
 import PageState from '../PageState';
 import ComplaintLogger from './ComplaintLogger';
 import PromotionWithdraw from './PromotionWithdraw';
@@ -56,9 +59,9 @@ function PeriodColumn({ period, data, range, primary }: { period: PromotionPerio
       {Object.entries(data.consent_withdrawals.by_source).map(([source, n]) => (
         <SubRow key={source} label={PROMOTION_CONSENT_SOURCE_LABELS[source] ?? source} value={n} />
       ))}
-      <MetricRow label={COPY.slotsServed} value={data.slots_served.toLocaleString('en')} section />
+      <MetricRow label={COPY.slotsServed} value={formatCount(data.slots_served, LOCALE_EN)} section />
       {Object.entries(data.slots_served_by_surface).map(([surface, n]) => (
-        <SubRow key={surface} label={PROMOTION_SURFACE_LABELS[surface] ?? surface} value={n.toLocaleString('en')} />
+        <SubRow key={surface} label={PROMOTION_SURFACE_LABELS[surface] ?? surface} value={formatCount(n, LOCALE_EN)} />
       ))}
       <MetricRow label={COPY.webOpens} value={data.web_opens} />
       <MetricRow label={COPY.dislikes} sub={COPY.adminOnly} value={data.slot_dislikes} />
@@ -77,7 +80,7 @@ export default function PromotionTrust() {
     queryFn: () => adminApi.get<TrustResponse>(API.adminPromotionTrust),
   });
 
-  if (trust.isLoading) return <PageState kind={UI_STATE.loading} message="Loading…" inline />;
+  if (trust.isLoading) return <PageState kind={UI_STATE.loading} message={ADMIN_LOADING_LABEL} inline />;
   if (trust.isError || !trust.data) return <PageState kind={UI_STATE.error} message={COPY.loadFailed} inline />;
 
   const data = trust.data;

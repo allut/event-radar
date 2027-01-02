@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../../api/client';
-import { PROMOTION_INVOICE_PREFIX } from '../../_generated/sharedConstants';
+import { LOCALE_EN, PROMOTION_INVOICE_PREFIX } from '../../_generated/sharedConstants';
 import { API, QUERY_KEYS } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
 import {
@@ -11,12 +11,11 @@ import {
   PROMOTION_REGISTRY_CODE_RE,
   PROMOTION_REQUEST_COPY as REQUEST_COPY,
 } from '../../constants/promotions';
-import { ADMIN_GENERIC_ERROR, ADMIN_LOCALE } from '../../constants/admin';
+import { ADMIN_GENERIC_ERROR, ADMIN_LOADING_LABEL } from '../../constants/admin';
 import {
   formatDay,
   formatEuro,
   formatWindow,
-  isIsoDay,
   priceLine,
   restrictionTag,
   type CapStripResponse,
@@ -25,6 +24,7 @@ import {
   type PromotionValidation,
 } from '../../lib/promotions';
 import { apiErrorMessage } from '../../utils/apiErrors';
+import { isIsoDay } from '../../utils/calendar';
 import DatePicker from '../DatePicker';
 import PageState from '../PageState';
 import PromotionCapStrip from '../PromotionCapStrip';
@@ -117,7 +117,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
     },
   });
 
-  if (context.isLoading) return <PageState kind={UI_STATE.loading} message="Loading…" inline />;
+  if (context.isLoading) return <PageState kind={UI_STATE.loading} message={ADMIN_LOADING_LABEL} inline />;
   if (context.isError || !context.data) {
     return <PageState kind={UI_STATE.error} message={PROMOTION_COPY.loadFailed} inline />;
   }
@@ -231,7 +231,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
           <DatePicker
             id={`${ids}-start`}
             ariaLabel="Start date"
-            locale={ADMIN_LOCALE}
+            locale={LOCALE_EN}
             dateOnly
             required
             value={start}
@@ -247,7 +247,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
           <DatePicker
             id={`${ids}-end`}
             ariaLabel="End date"
-            locale={ADMIN_LOCALE}
+            locale={LOCALE_EN}
             dateOnly
             required
             value={end}

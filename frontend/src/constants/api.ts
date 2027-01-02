@@ -82,6 +82,8 @@ export const PAGE_QUERY_PARAM = 'page';
 // announces; anything else that lands on another page (a setListParams
 // filter/sort/search/tab push, a nav link, a preset chip) is silent.
 export const PAGER_NAV_STATE = 'pagerPageChange';
+/** The router `state` every <Pager> link pushes with. */
+export const PAGER_LINK_STATE = { [PAGER_NAV_STATE]: true } as const;
 
 // i18n keys for <Pager>'s live-region announcement, one per item noun: the
 // Explore-style lists announce "Events", lists of anything else "Items".
@@ -132,6 +134,7 @@ export const API = {
   explore: '/explore',
   publicShowcase: '/public/showcase',
   publicCounts: '/public/counts',
+  publicPrerenderEvents: '/public/prerender-events',
   publicOperatorDetails: '/public/operator-details',
   emailUnsubscribe: '/email/unsubscribe',
   emailResubscribe: '/email/resubscribe',

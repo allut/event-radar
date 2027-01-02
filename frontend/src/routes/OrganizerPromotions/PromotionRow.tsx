@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import PromotionBadge from '../../components/PromotionBadge';
-import { PROMOTION_KIND, PROMOTION_LIST_STATUS } from '../../constants/organizerPromotions';
+import { PROMOTION_KIND, PROMOTION_LIST_STATUS, PROMOTION_REPORT_STATUSES } from '../../constants/organizerPromotions';
 import { t, ti } from '../../i18n';
 import {
   formatPromoDay,
@@ -12,14 +12,6 @@ import {
 import { cx } from '../../utils/style';
 import PromotionReport from './PromotionReport';
 import styles from './OrganizerPromotions.module.css';
-
-// Statuses with complete days to report on.
-const REPORT_STATUSES: ReadonlySet<string> = new Set([
-  PROMOTION_LIST_STATUS.live,
-  PROMOTION_LIST_STATUS.paused,
-  PROMOTION_LIST_STATUS.finished,
-  PROMOTION_LIST_STATUS.endedEarly,
-]);
 
 interface PromotionRowProps {
   item: OrganizerPromotionItem;
@@ -92,7 +84,7 @@ export default function PromotionRow({
 }: PromotionRowProps) {
   const reportId = useId();
   const reason = reasonFor(item, locale);
-  const canReport = item.kind === PROMOTION_KIND.promotion && item.has_report && REPORT_STATUSES.has(item.status);
+  const canReport = item.kind === PROMOTION_KIND.promotion && item.has_report && PROMOTION_REPORT_STATUSES.has(item.status);
   const canWithdraw = item.kind === PROMOTION_KIND.request && item.can_withdraw;
   const hasActions = (canWithdraw && !confirming) || Boolean(item.invoice_url) || canReport;
 

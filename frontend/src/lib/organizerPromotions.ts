@@ -1,7 +1,7 @@
 // Organizer Promotions (#614, #616, #617, #618): response shapes and the pure
 // helpers the list, the form and the success page share. Dates are Tallinn
 // calendar days (`YYYY-MM-DD`), formatted in UTC so the browser zone can't move them.
-import { toLocaleCode } from '../constants/core';
+import { EUR_SYMBOL, toLocaleCode } from '../constants/core';
 import { LOCALE_EN } from '../_generated/sharedConstants';
 import {
   PROMOTION_PAUSE_REASON_FALLBACK,
@@ -9,6 +9,7 @@ import {
   PROMOTION_REGISTRY_CODE_LENGTH,
   type PromotionListStatus,
 } from '../constants/organizerPromotions';
+import { utcDay } from '../utils/calendar';
 import { cachedDateTimeFormat, formatCount } from '../utils/intlFormat';
 import { tn } from '../i18n';
 
@@ -130,14 +131,6 @@ export interface PromotionRequestCreated {
   price: PromotionPrice;
 }
 
-export function isIsoDay(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
-}
-
-function utcDay(iso: string): Date {
-  return new Date(`${iso}T00:00:00Z`);
-}
-
 const DTF_PROMO_DAY: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
 const DTF_SHORT_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
 const DTF_DAY_NUMBER: Intl.DateTimeFormatOptions = { day: 'numeric' };
@@ -151,6 +144,10 @@ export function formatPromoDay(iso: string, locale: string): string {
   return dayFormat(locale, 'promo-day', DTF_PROMO_DAY).format(utcDay(iso));
 }
 
+export function formatPromoDayNumber(iso: string, locale: string): string {
+  return dayFormat(locale, 'promo-day-number', DTF_DAY_NUMBER).format(utcDay(iso));
+}
+
 function formatShortDay(iso: string, locale: string): string {
   return dayFormat(locale, 'promo-short-day', DTF_SHORT_DAY).format(utcDay(iso));
 }
@@ -159,7 +156,7 @@ function formatShortDay(iso: string, locale: string): string {
 export function formatPromoRange(start: string, end: string, locale: string): string {
   if (start === end) return formatShortDay(start, locale);
   if (start.slice(0, 7) === end.slice(0, 7)) {
-    return `${dayFormat(locale, 'promo-day-number', DTF_DAY_NUMBER).format(utcDay(start))}–${formatShortDay(end, locale)}`;
+    return `${formatPromoDayNumber(start, locale)}–${formatShortDay(end, locale)}`;
   }
   return `${formatShortDay(start, locale)} – ${formatShortDay(end, locale)}`;
 }
@@ -175,7 +172,7 @@ export function formatMoney(cents: number, locale: string, { symbol = true }: { 
   const whole = cents % 100 === 0;
   const digits = whole ? String(cents / 100) : (cents / 100).toFixed(2);
   const amount = locale === LOCALE_EN ? digits : digits.replace('.', ',');
-  return symbol ? `€${amount}` : amount;
+  return symbol ? `${EUR_SYMBOL}${amount}` : amount;
 }
 
 /** Net plus VAT, rounded to the cent. Mirrors the backend's gross-price math. */
@@ -200,10 +197,4 @@ export function isRegistryCodeValid(code: string): boolean {
 /** `promo_why_*` key suffix for a gate not-showing code. */
 export function pauseReasonKey(code: string | null): string {
   return code && PROMOTION_PAUSE_REASONS.has(code) ? code : PROMOTION_PAUSE_REASON_FALLBACK;
-}
-
-/** Splits a translation around one `{name}` placeholder so a link can sit inside the sentence. */
-export function splitAround(template: string, name: string): [string, string] {
-  const [before, after = ''] = template.split(`{${name}}`);
-  return [before, after];
 }

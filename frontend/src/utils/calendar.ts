@@ -1,5 +1,5 @@
 import { TALLINN_TZ } from '../_generated/sharedConstants';
-import { CALENDAR_WEEKS_SHOWN, CALENDAR_DAYS_PER_WEEK, TIME_FIELD_MAX_LENGTH } from '../constants/core';
+import { CALENDAR_WEEKS_SHOWN, CALENDAR_DAYS_PER_WEEK, ISO_DATE_RE, TIME_FIELD_MAX_LENGTH } from '../constants/core';
 
 /** Midnight (local time) of `d`'s calendar day. */
 export function startOfDay(d: Date): Date {
@@ -72,6 +72,17 @@ export function parseISODateLocal(s: string): Date {
 
 export function padIndex(n: number): string {
   return String(n).padStart(TIME_FIELD_MAX_LENGTH, '0');
+}
+
+/** True for a `YYYY-MM-DD` string naming a real calendar day. */
+export function isIsoDay(value: string): boolean {
+  return ISO_DATE_RE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+}
+
+/** A `YYYY-MM-DD` day as UTC midnight, for a formatter with `timeZone: 'UTC'`:
+ * the viewer's zone can then never shift the day. */
+export function utcDay(iso: string): Date {
+  return new Date(`${iso}T00:00:00Z`);
 }
 
 /** Local-date `YYYY-MM-DD` serializer — inverse of parseISODateLocal. */

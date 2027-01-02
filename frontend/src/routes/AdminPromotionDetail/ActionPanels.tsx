@@ -1,7 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import DatePicker from '../../components/DatePicker';
-import { PROMOTION_INVOICE_PREFIX } from '../../_generated/sharedConstants';
-import { ADMIN_LOCALE } from '../../constants/admin';
+import { LOCALE_EN, PROMOTION_INVOICE_PREFIX } from '../../_generated/sharedConstants';
 import { API } from '../../constants/api';
 import {
   PROMOTION_DETAIL_COPY as COPY,
@@ -9,9 +8,9 @@ import {
   PROMOTION_REASON_ROWS,
   PROMOTION_REGISTRY_CODE_RE,
 } from '../../constants/promotions';
-import { formatEuro, isIsoDay, isStripePaid, parseEuroToCents, restrictionTag, type PromotionDetail } from '../../lib/promotions';
+import { formatEuro, isStripePaid, parseEuroToCents, restrictionTag, type PromotionDetail } from '../../lib/promotions';
 import { PROMOTION_ACTION_PANEL_COPY as PANEL, PROMOTION_STRIPE_COPY as STRIPE } from '../../constants/promotions';
-import { tallinnToday, toDateStr } from '../../utils/calendar';
+import { isIsoDay, tallinnToday, toDateStr } from '../../utils/calendar';
 import styles from './AdminPromotionDetail.module.css';
 
 /** One command the page runs: the request, resolved to the refreshed detail. */
@@ -164,7 +163,7 @@ export function EditPanel({ detail, serverError, pending, run, onCancel, patch }
         <DatePicker
           id={`${id}-start`}
           ariaLabel={PANEL.startDate}
-          locale={ADMIN_LOCALE}
+          locale={LOCALE_EN}
           dateOnly
           required
           value={start}
@@ -177,7 +176,7 @@ export function EditPanel({ detail, serverError, pending, run, onCancel, patch }
         <DatePicker
           id={`${id}-end`}
           ariaLabel={PANEL.endDate}
-          locale={ADMIN_LOCALE}
+          locale={LOCALE_EN}
           dateOnly
           required
           value={end}
