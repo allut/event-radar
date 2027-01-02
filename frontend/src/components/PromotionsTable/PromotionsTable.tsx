@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
-import { PROMOTION_STRIPE_COPY } from '../../constants/promotions';
+import { PROMOTION_STRIPE_COPY, PROMOTION_TABLE_COPY as COPY } from '../../constants/promotions';
 import { PROMOTION_INVOICE_SOURCE_MANUAL } from '../../_generated/sharedConstants';
 import { formatWindow, isStripePaid, promotionPill, promotionPriceLabel, type PromotionRow } from '../../lib/promotions';
 import styles from './PromotionsTable.module.css';
@@ -20,13 +20,13 @@ export default function PromotionsTable({ rows, ariaBusy }: { rows: PromotionRow
       <table className={styles.table}>
         <thead>
           <tr>
-            <th>Event</th>
-            <th>Advertiser</th>
-            <th>Window</th>
-            <th>Price</th>
-            <th>Status</th>
+            <th>{COPY.event}</th>
+            <th>{COPY.advertiser}</th>
+            <th>{COPY.window}</th>
+            <th>{COPY.price}</th>
+            <th>{COPY.status}</th>
             <th>{PROMOTION_STRIPE_COPY.invoiceColumn}</th>
-            <th><span className={styles.srOnly}>Details</span></th>
+            <th><span className={styles.srOnly}>{COPY.details}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -66,7 +66,7 @@ export default function PromotionsTable({ rows, ariaBusy }: { rows: PromotionRow
                 </td>
                 <td>
                   <Link to={ROUTES.adminPromotionDetail(p.id)} className={styles.eventLink}>
-                    Manage
+                    {COPY.manage}
                   </Link>
                 </td>
               </tr>

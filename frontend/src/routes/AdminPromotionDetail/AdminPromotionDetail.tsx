@@ -132,7 +132,7 @@ function recordRows(p: PromotionDetail): [string, ReactNode][] {
     [RECORD.organizer, p.organizer_name ?? '—'],
     [RECORD.grantedBy, p.granted_by ?? '—'],
     [RECORD.netPrice, p.is_complimentary ? RECORD.netPriceComplimentary : formatEuro(p.net_price_cents)],
-    [`VAT ${Number(p.vat_rate_percent)}%`, formatEuro(p.vat_cents)],
+    [COPY.vatRow(Number(p.vat_rate_percent)), formatEuro(p.vat_cents)],
     [RECORD.gross, formatEuro(p.gross_price_cents)],
     ...(stripe || p.paid_at
       ? ([[STRIPE.paymentLabel, stripe ? <span className={`${styles.chip} ${styles.chipStripe}`}>{STRIPE.stripeCard}</span> : STRIPE.bankTransfer]] as [string, ReactNode][])
@@ -263,10 +263,10 @@ export default function AdminPromotionDetail({ promotionId }: { promotionId: str
         {reason && <div className={styles.reason}>{reason}</div>}
         <div className={styles.sub}>
           <Link to={ROUTES.adminEventDetail(p.event_id)} className={styles.link}>
-            Event #{p.event_id}
+            {COPY.eventLink(p.event_id)}
           </Link>
           {' · '}
-          {p.organizer_name ?? '—'} · {p.days} days · starts {formatDay(p.start_date)}
+          {p.organizer_name ?? '—'} · {COPY.daysFrom(p.days, formatDay(p.start_date))}
         </div>
       </div>
 
@@ -308,8 +308,8 @@ export default function AdminPromotionDetail({ promotionId }: { promotionId: str
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th className={styles.left}>Day</th>
-                  <th className={styles.left}>Gate</th>
+                  <th className={styles.left}>{COPY.dayColumn}</th>
+                  <th className={styles.left}>{COPY.gateColumn}</th>
                   {DAILY_STAT_COLUMNS.map((c) => (
                     <th key={c.key}>{c.label}</th>
                   ))}
@@ -336,7 +336,7 @@ export default function AdminPromotionDetail({ promotionId }: { promotionId: str
                       </tr>
                     ))}
                     <tr className={styles.total}>
-                      <td className={styles.left}>Total</td>
+                      <td className={styles.left}>{COPY.totalRow}</td>
                       <td />
                       {totals.map((n, i) => (
                         <td key={DAILY_STAT_COLUMNS[i].key} className={styles.mono}>
@@ -368,7 +368,7 @@ export default function AdminPromotionDetail({ promotionId }: { promotionId: str
                 {s.description_excerpt && <span className={styles.muted}>{s.description_excerpt}</span>}
                 <span className={styles.muted}>
                   {formatDateTime(s.taken_at)} · {PROMOTION_SNAPSHOT_TRIGGER_LABELS[s.trigger] ?? s.trigger} ·{' '}
-                  {formatWindow(s.start_date, s.end_date)} · {formatEuro(s.net_price_cents)} net
+                  {formatWindow(s.start_date, s.end_date)} · {COPY.netPrice(formatEuro(s.net_price_cents))}
                 </span>
               </div>
             ))}

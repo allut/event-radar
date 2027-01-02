@@ -5,9 +5,11 @@ import { LOCALE_EN, PROMOTION_INVOICE_PREFIX } from '../../_generated/sharedCons
 import { API, QUERY_KEYS } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
 import {
+  PROMOTION_ACTION_PANEL_COPY as PANEL,
   PROMOTION_COPY,
   PROMOTION_ERROR_START_CODES,
-  PROMOTION_NOTE_ROWS,
+  PROMOTION_GRANT_NOTE_ROWS,
+  PROMOTION_INVOICE_PLACEHOLDER,
   PROMOTION_REGISTRY_CODE_RE,
   PROMOTION_REQUEST_COPY as REQUEST_COPY,
 } from '../../constants/promotions';
@@ -181,9 +183,9 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
   const priceDetail =
     datesOk && result
       ? complimentary
-        ? `${days} days × ${formatEuro(0)} net · VAT n/a`
-        : `${days} days × ${formatEuro(pricing.day_price_cents)} net · VAT ${Number(pricing.vat_rate_percent)}%`
-      : `${ctx.rules.min_days}–${ctx.rules.max_days} days · earliest start ${formatDay(ctx.earliest_start)} · event ends ${formatDay(ctx.event_last_day)}`;
+        ? PROMOTION_COPY.priceDetail(days, formatEuro(0), PROMOTION_COPY.vatNotApplicable)
+        : PROMOTION_COPY.priceDetail(days, formatEuro(pricing.day_price_cents), `${Number(pricing.vat_rate_percent)}%`)
+      : PROMOTION_COPY.windowRules(ctx.rules.min_days, ctx.rules.max_days, formatDay(ctx.earliest_start), formatDay(ctx.event_last_day));
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -215,22 +217,22 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
           {restriction === null && <> <span className={styles.tag}>{REQUEST_COPY.notAssessed}</span></>}
           {request ? (
             <div className={styles.hint}>
-              {REQUEST_COPY.requestedBy} {request.organizer_name} for {formatWindow(request.start_date, request.end_date)} · event ends{' '}
-              {formatDay(ctx.event_last_day)}
+              {REQUEST_COPY.requestedBy}{' '}
+              {REQUEST_COPY.requestedFor(request.organizer_name, formatWindow(request.start_date, request.end_date), formatDay(ctx.event_last_day))}
             </div>
           ) : (
             <>
-              <span className={styles.hint}> · ends {formatDay(ctx.event_last_day)}</span>
-              <div className={styles.hint}>Owner: {ctx.owner.name}</div>
+              <span className={styles.hint}>{PROMOTION_COPY.eventEnds(formatDay(ctx.event_last_day))}</span>
+              <div className={styles.hint}>{PROMOTION_COPY.owner(ctx.owner.name)}</div>
             </>
           )}
         </div>
 
         <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${ids}-start`}>Start date</label>
+          <label className={styles.label} htmlFor={`${ids}-start`}>{PANEL.startDate}</label>
           <DatePicker
             id={`${ids}-start`}
-            ariaLabel="Start date"
+            ariaLabel={PANEL.startDate}
             locale={LOCALE_EN}
             dateOnly
             required
@@ -243,10 +245,10 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
           />
         </div>
         <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${ids}-end`}>End date</label>
+          <label className={styles.label} htmlFor={`${ids}-end`}>{PANEL.endDate}</label>
           <DatePicker
             id={`${ids}-end`}
-            ariaLabel="End date"
+            ariaLabel={PANEL.endDate}
             locale={LOCALE_EN}
             dateOnly
             required
@@ -276,7 +278,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
         </div>
 
         <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${ids}-name`}>Advertiser legal name</label>
+          <label className={styles.label} htmlFor={`${ids}-name`}>{PANEL.advertiserName}</label>
           <input
             id={`${ids}-name`}
             className={styles.input}
@@ -287,7 +289,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
           {nameError && <span className={styles.fieldError}>{nameError}</span>}
         </div>
         <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${ids}-registry`}>Registry code</label>
+          <label className={styles.label} htmlFor={`${ids}-registry`}>{PANEL.registryCode}</label>
           <input
             id={`${ids}-registry`}
             className={`${styles.input} ${styles.mono}`}
@@ -300,11 +302,11 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
         </div>
         {!complimentary && (
           <div className={styles.field}>
-            <label className={styles.label} htmlFor={`${ids}-invoice`}>Invoice reference</label>
+            <label className={styles.label} htmlFor={`${ids}-invoice`}>{PANEL.invoiceReference}</label>
             <input
               id={`${ids}-invoice`}
               className={`${styles.input} ${styles.mono}`}
-              placeholder={`${PROMOTION_INVOICE_PREFIX}0001`}
+              placeholder={PROMOTION_INVOICE_PLACEHOLDER}
               value={invoice}
               aria-invalid={invoiceError ? true : undefined}
               onChange={(e) => setInvoice(e.target.value)}
@@ -313,7 +315,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
           </div>
         )}
         <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${ids}-email`}>Billing email</label>
+          <label className={styles.label} htmlFor={`${ids}-email`}>{PANEL.billingEmail}</label>
           <input
             id={`${ids}-email`}
             className={styles.input}
@@ -330,17 +332,17 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
             checked={complimentary}
             onChange={(e) => setComplimentary(e.target.checked)}
           />
-          <label htmlFor={`${ids}-comp`}>Complimentary (€0)</label>
+          <label htmlFor={`${ids}-comp`}>{PROMOTION_COPY.complimentaryLabel}</label>
         </div>
         {complimentary && (
           <div className={styles.wide}>
             <div className={styles.field}>
-              <label className={styles.label} htmlFor={`${ids}-note`}>Note (required)</label>
+              <label className={styles.label} htmlFor={`${ids}-note`}>{PROMOTION_COPY.complimentaryNoteLabel}</label>
               <textarea
                 id={`${ids}-note`}
                 className={styles.input}
-                rows={PROMOTION_NOTE_ROWS}
-                placeholder="Why is this free?"
+                rows={PROMOTION_GRANT_NOTE_ROWS}
+                placeholder={PROMOTION_COPY.complimentaryNotePlaceholder}
                 value={note}
                 aria-invalid={noteError ? true : undefined}
                 onChange={(e) => setNote(e.target.value)}
@@ -368,7 +370,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
               <textarea
                 id={`${ids}-clearnote`}
                 className={styles.input}
-                rows={PROMOTION_NOTE_ROWS}
+                rows={PROMOTION_GRANT_NOTE_ROWS}
                 value={clearNote}
                 onChange={(e) => setClearNote(e.target.value)}
               />
@@ -393,7 +395,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
             </button>
             {request && (
               <button type="button" className={styles.cancel} onClick={onCancel}>
-                Cancel
+                {REQUEST_COPY.cancel}
               </button>
             )}
           </div>

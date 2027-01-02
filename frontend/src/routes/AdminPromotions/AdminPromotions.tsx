@@ -76,7 +76,7 @@ export default function AdminPromotions() {
           <p className={styles.eyebrow}>Admin / Commerce</p>
           <h1 className={styles.title}>Promotions</h1>
         </div>
-        {strip.data && <span className={styles.today}>Today: {formatDay(strip.data.today)} · Tallinn</span>}
+        {strip.data && <span className={styles.today}>{PROMOTION_COPY.today(formatDay(strip.data.today))}</span>}
       </div>
 
       <section aria-labelledby="cap-heading" className={styles.section}>
@@ -84,7 +84,7 @@ export default function AdminPromotions() {
         {strip.isLoading ? (
           <PageState kind={UI_STATE.loading} message={ADMIN_LOADING_LABEL} inline />
         ) : strip.isError || !strip.data ? (
-          <PageState kind={UI_STATE.error} message="Couldn’t load the cap strip." inline />
+          <PageState kind={UI_STATE.error} message={PROMOTION_COPY.capStripLoadFailed} inline />
         ) : (
           <PromotionCapStrip days={strip.data.days} todayIso={strip.data.today} />
         )}

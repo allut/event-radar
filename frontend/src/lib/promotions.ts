@@ -13,6 +13,7 @@ import { apiErrorMessage } from '../utils/apiErrors';
 import { utcDay } from '../utils/calendar';
 import { cachedDateTimeFormat, formatHourMinute } from '../utils/intlFormat';
 import {
+  PROMOTION_COPY,
   PROMOTION_DETAIL_COPY,
   PROMOTION_DAILY_STAT_LABELS,
   PROMOTION_GATE_REASON_LABELS,
@@ -139,12 +140,16 @@ export function formatEuro(cents: number): string {
   return `${EUR_SYMBOL}${(cents / 100).toFixed(2)}`;
 }
 
+export function netPlusVat(price: PromotionPrice): string {
+  return PROMOTION_COPY.netPlusVat(formatEuro(price.net_cents), formatEuro(price.vat_cents));
+}
+
 export function priceLine(price: PromotionPrice): string {
-  return `${formatEuro(price.net_cents)} + ${formatEuro(price.vat_cents)} VAT = ${formatEuro(price.gross_cents)}`;
+  return PROMOTION_COPY.priceTotal(netPlusVat(price), formatEuro(price.gross_cents));
 }
 
 export function promotionPriceLabel(p: PromotionRow): string {
-  return p.is_complimentary ? 'Complimentary' : `${formatEuro(p.net_price_cents)} + VAT`;
+  return p.is_complimentary ? PROMOTION_COPY.complimentary : PROMOTION_COPY.netPlusVat(formatEuro(p.net_price_cents));
 }
 
 /** The pill a row shows: the computed state, refined by the stored commercial
@@ -158,14 +163,14 @@ export function promotionPill(p: PromotionRow): { label: string; tone: Promotion
     return {
       label: PROMOTION_STRIPE_COPY.awaitingCheckout,
       tone: 'attention',
-      reason: `Organizer is in Stripe Checkout${p.checkout_expires_at ? ` · session expires ${formatTime(p.checkout_expires_at)}` : ''}, voids on its own`,
+      reason: PROMOTION_STRIPE_COPY.checkoutPillReason(p.checkout_expires_at ? formatTime(p.checkout_expires_at) : null),
     };
   }
   if (p.status === PROMOTION_STATUS.unpaid) {
     return {
       label: PROMOTION_PILL_LABEL.awaitingPayment,
       tone: 'attention',
-      reason: `Unpaid · voids when ${formatDay(p.start_date)} begins`,
+      reason: PROMOTION_DETAIL_COPY.unpaidReason(formatDay(p.start_date)),
     };
   }
   if (p.state === PROMOTION_STATE.live && p.paused_reason !== null) {
@@ -345,7 +350,7 @@ export function detailReason(p: PromotionDetail, days: PromotionDailyStat[]): st
   }
   if (pill.reason) return pill.reason;
   if ((p.status === PROMOTION_STATUS.endedEarly || p.status === PROMOTION_STATUS.void) && p.end_note) {
-    return `${p.status === PROMOTION_STATUS.void ? 'Voided' : 'Ended'}: ${p.end_note}`;
+    return p.status === PROMOTION_STATUS.void ? PROMOTION_DETAIL_COPY.voided(p.end_note) : PROMOTION_DETAIL_COPY.ended(p.end_note);
   }
   const latest = days.length > 0 ? days[days.length - 1] : null;
   if (p.state === PROMOTION_STATE.live && latest && latest.gate_outcome !== null && latest.gate_outcome !== PROMOTION_GATE_SHOWN) {

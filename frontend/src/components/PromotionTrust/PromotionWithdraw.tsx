@@ -5,7 +5,10 @@ import { ADMIN_GENERIC_ERROR } from '../../constants/admin';
 import { API, PAGE_PARAM, QUERY_KEYS } from '../../constants/api';
 import {
   ADMIN_PROMOTIONS_WITHDRAW_LIMIT,
+  PROMOTION_COPY,
+  PROMOTION_DETAIL_COPY,
   PROMOTION_STATUS,
+  PROMOTION_STRIPE_COPY,
   PROMOTION_TRUST_COPY as COPY,
   PROMOTION_WITHDRAWABLE_STATES,
 } from '../../constants/promotions';
@@ -144,7 +147,7 @@ export default function PromotionWithdraw() {
               <th>{COPY.colWindow}</th>
               <th className={styles.num}>{COPY.colUnused}</th>
               <th className={styles.num}>{COPY.colRefund}</th>
-              <th><span className={styles.srOnly}>Actions</span></th>
+              <th><span className={styles.srOnly}>{COPY.colActions}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -159,8 +162,8 @@ export default function PromotionWithdraw() {
                   <tr key={row.id}>
                     <td>
                       {row.event_title}
-                      {isStripePaid(row) && <> <span className={`${styles.chip} ${styles.chipStripe}`}>Stripe</span></>}
-                      {row.is_complimentary && <> <span className={styles.chip}>Complimentary</span></>}
+                      {isStripePaid(row) && <> <span className={`${styles.chip} ${styles.chipStripe}`}>{PROMOTION_STRIPE_COPY.chip}</span></>}
+                      {row.is_complimentary && <> <span className={styles.chip}>{PROMOTION_COPY.complimentary}</span></>}
                     </td>
                     <td className={styles.mono}>{formatWindow(row.start_date, row.end_date)}</td>
                     <td className={styles.num}>{unused}</td>
@@ -213,9 +216,9 @@ export default function PromotionWithdraw() {
           <p className={styles.error} role="alert">{allError}</p>
           <div className={styles.panelButtons}>
             <button type="button" className={styles.dangerButton} disabled={withdrawAll.isPending} onClick={confirmAll}>
-              Withdraw all
+              {COPY.withdrawAllConfirm}
             </button>
-            <button type="button" className={styles.plainButton} onClick={() => setConfirming(false)}>Cancel</button>
+            <button type="button" className={styles.plainButton} onClick={() => setConfirming(false)}>{PROMOTION_DETAIL_COPY.cancel}</button>
           </div>
         </div>
       )}

@@ -3,13 +3,16 @@ import DatePicker from '../../components/DatePicker';
 import { LOCALE_EN, PROMOTION_INVOICE_PREFIX } from '../../_generated/sharedConstants';
 import { API } from '../../constants/api';
 import {
+  PROMOTION_ACTION_PANEL_COPY as PANEL,
+  PROMOTION_COPY,
   PROMOTION_DETAIL_COPY as COPY,
   PROMOTION_EDIT_SCOPE,
+  PROMOTION_INVOICE_PLACEHOLDER,
   PROMOTION_REASON_ROWS,
   PROMOTION_REGISTRY_CODE_RE,
+  PROMOTION_STRIPE_COPY as STRIPE,
 } from '../../constants/promotions';
 import { formatEuro, isStripePaid, parseEuroToCents, restrictionTag, type PromotionDetail } from '../../lib/promotions';
-import { PROMOTION_ACTION_PANEL_COPY as PANEL, PROMOTION_STRIPE_COPY as STRIPE } from '../../constants/promotions';
 import { isIsoDay, tallinnToday, toDateStr } from '../../utils/calendar';
 import styles from './AdminPromotionDetail.module.css';
 
@@ -98,7 +101,7 @@ export function MarkPaidPanel({ detail, serverError, pending, run, onCancel, pos
         <input
           id={`${id}-inv`}
           className={`${styles.input} ${styles.mono}`}
-          placeholder={`${PROMOTION_INVOICE_PREFIX}0001`}
+          placeholder={PROMOTION_INVOICE_PLACEHOLDER}
           value={invoice}
           onChange={(e) => setInvoice(e.target.value)}
         />
@@ -136,11 +139,11 @@ export function EditPanel({ detail, serverError, pending, run, onCancel, patch }
     }
     if (Object.keys(body).length === 0) return setError(COPY.noChanges);
     if ((body.start_date !== undefined && !isIsoDay(start)) || (body.end_date !== undefined && !isIsoDay(end))) {
-      return setError('Pick valid dates.');
+      return setError(COPY.datesInvalid);
     }
-    if (body.advertiser_legal_name === '') return setError('Advertiser legal name is required.');
+    if (body.advertiser_legal_name === '') return setError(PROMOTION_COPY.nameRequired);
     if (body.advertiser_registry_code !== undefined && !PROMOTION_REGISTRY_CODE_RE.test(registry.trim())) {
-      return setError('Registry code must be 8 digits.');
+      return setError(PROMOTION_COPY.registryInvalid);
     }
     if (typeof body.invoice_reference === 'string' && !body.invoice_reference.startsWith(PROMOTION_INVOICE_PREFIX)) {
       return setError(COPY.invoiceInvalid);
@@ -245,7 +248,7 @@ export function RepointPanel({ detail, serverError, pending, run, onCancel, post
     >
       <Field label={COPY.repointLabel} htmlFor={`${id}-target`}>
         <select id={`${id}-target`} className={styles.input} value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">Choose an event…</option>
+          <option value="">{COPY.repointPlaceholder}</option>
           {candidates.map((c) => (
             <option key={c.event_id} value={c.event_id}>
               {c.title}
@@ -393,7 +396,7 @@ export function RefundPanel({ detail, serverError, pending, run, onCancel, post 
   const [error, setError] = useState<string | null>(null);
   function submit() {
     const cents = parseEuroToCents(amount);
-    if (cents === null || cents > max) return setError(`Enter an amount up to ${formatEuro(max)}.`);
+    if (cents === null || cents > max) return setError(COPY.refundTooMuch(formatEuro(max)));
     if (!note.trim()) return setError(COPY.refundNoteRequired);
     setError(null);
     run(post(API.adminPromotionRefund(detail.id), { amount_cents: cents, note: note.trim() }));
@@ -405,7 +408,7 @@ export function RefundPanel({ detail, serverError, pending, run, onCancel, post 
       note={
         stripe
           ? STRIPE.refundCardNote(detail.invoice_reference)
-          : `Up to ${formatEuro(max)} (price paid, incl. VAT). Off-platform payments only; nothing is sent to the Organizer.`
+          : COPY.refundNote(formatEuro(max))
       }
       error={error ?? serverError}
       confirmLabel={stripe ? STRIPE.issueRefund(typed === null ? null : formatEuro(typed)) : PANEL.refundConfirm}
@@ -417,8 +420,12 @@ export function RefundPanel({ detail, serverError, pending, run, onCancel, post 
         <div className={styles.calc}>
           <div className={styles.calcTitle}>{STRIPE.refundSuggested}{formatEuro(prefill.suggested_cents)}</div>
           <div className={styles.mono}>
-            ({prefill.unused_days} unused + {prefill.paused_days} paused) days × {formatEuro(prefill.gross_per_day_cents)} per day ={' '}
-            {formatEuro((prefill.unused_days + prefill.paused_days) * prefill.gross_per_day_cents)}
+            {COPY.refundSum(
+              prefill.unused_days,
+              prefill.paused_days,
+              formatEuro(prefill.gross_per_day_cents),
+              formatEuro((prefill.unused_days + prefill.paused_days) * prefill.gross_per_day_cents),
+            )}
           </div>
           <div className={styles.calcHint}>
             {stripe ? STRIPE.refundPerDayNote(formatEuro(detail.gross_price_cents), detail.days) : STRIPE.refundManualNote}

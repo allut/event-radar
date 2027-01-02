@@ -27,7 +27,7 @@ export default function PromotionCapStrip({ days, selected, todayIso }: Promotio
               <div
                 className={full ? styles.barFull : styles.bar}
                 role="img"
-                aria-label={`${formatDay(d.date)}: ${d.live} live, ${reservedOnly} reserved, ${d.reserved} of ${d.cap}`}
+                aria-label={PROMOTION_COPY.capDay(formatDay(d.date), d.live, reservedOnly, d.reserved, d.cap)}
               >
                 {Array.from({ length: d.cap }, (_, k) => (
                   <i key={k} className={k < d.live ? styles.slotLive : k < d.reserved ? styles.slotReserved : styles.slot} />

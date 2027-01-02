@@ -68,7 +68,7 @@ export default function DeclineRequestModal({ request, onClose, onDeclined }: De
         <p className={styles.error} role="alert">{error}</p>
         <div className={styles.panelButtons}>
           <button type="submit" className={styles.dangerButton} disabled={decline.isPending}>{COPY.declineConfirm}</button>
-          <button type="button" className={styles.plainButton} onClick={onClose}>Cancel</button>
+          <button type="button" className={styles.plainButton} onClick={onClose}>{COPY.cancel}</button>
         </div>
       </form>
     </Modal>

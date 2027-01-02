@@ -61,7 +61,8 @@ export type PromotionPillTone = 'live' | 'scheduled' | 'finished' | 'attention';
 // the server stays authoritative. The code pattern is shared and anchored here
 // as the backend's fullmatch is; both run shared/fixtures/promotion_registry_codes.json.
 export const PROMOTION_REGISTRY_CODE_RE = new RegExp(`^(?:${PROMOTION_REGISTRY_CODE_PATTERN})$`);
-export const PROMOTION_NOTE_ROWS = 2;
+export const PROMOTION_GRANT_NOTE_ROWS = 2;
+export const PROMOTION_INVOICE_PLACEHOLDER = `${PROMOTION_INVOICE_PREFIX}0001`;
 
 // Rule-violation codes that flag the start date field; every other window,
 // overlap or cap error flags the end date.
@@ -90,6 +91,32 @@ export const PROMOTION_COPY = {
   granted: 'Promotion granted.',
   complimentary: 'Complimentary',
   complimentaryPrice: 'Complimentary · €0.00',
+  complimentaryLabel: 'Complimentary (€0)',
+  complimentaryNoteLabel: 'Note (required)',
+  complimentaryNotePlaceholder: 'Why is this free?',
+  capStripLoadFailed: 'Couldn’t load the cap strip.',
+  today: (day: string) => `Today: ${day} · Tallinn`,
+  owner: (name: string) => `Owner: ${name}`,
+  eventEnds: (day: string) => ` · ends ${day}`,
+  priceDetail: (days: number, perDay: string, vat: string) => `${days} days × ${perDay} net · VAT ${vat}`,
+  vatNotApplicable: 'n/a',
+  windowRules: (minDays: number, maxDays: number, earliest: string, lastDay: string) =>
+    `${minDays}–${maxDays} days · earliest start ${earliest} · event ends ${lastDay}`,
+  netPlusVat: (net: string, vat?: string) => (vat === undefined ? `${net} + VAT` : `${net} + ${vat} VAT`),
+  priceTotal: (netPlusVat: string, gross: string) => `${netPlusVat} = ${gross}`,
+  capDay: (day: string, live: number, reserved: number, taken: number, cap: number) =>
+    `${day}: ${live} live, ${reserved} reserved, ${taken} of ${cap}`,
+} as const;
+
+// PromotionsTable.tsx: column headers and the row link.
+export const PROMOTION_TABLE_COPY = {
+  event: 'Event',
+  advertiser: 'Advertiser',
+  window: 'Window',
+  price: 'Price',
+  status: 'Status',
+  details: 'Details',
+  manage: 'Manage',
 } as const;
 
 // Promotion detail (#601, #606): action panels, per-day table, snapshots.
@@ -159,6 +186,17 @@ export const PROMOTION_DETAIL_COPY = {
   noActions: 'No actions left except refunds: this Promotion has ended.',
   noActionsAtAll: 'No actions are available for this Promotion.',
   cancel: 'Cancel',
+  eventLink: (id: number) => `Event #${id}`,
+  daysFrom: (days: number, start: string) => `${days} days · starts ${start}`,
+  vatRow: (percent: number) => `VAT ${percent}%`,
+  netPrice: (amount: string) => `${amount} net`,
+  dayColumn: 'Day',
+  gateColumn: 'Gate',
+  totalRow: 'Total',
+  datesInvalid: 'Pick valid dates.',
+  ended: (note: string) => `Ended: ${note}`,
+  voided: (note: string) => `Voided: ${note}`,
+  unpaidReason: (start: string) => `Unpaid · voids when ${start} begins`,
   invoiceOptional: 'Invoice reference (optional)',
   invoiceInvalid: `Invoice reference must start with ${PROMOTION_INVOICE_PREFIX}.`,
   editFullHeading: 'Edit Promotion',
@@ -172,6 +210,7 @@ export const PROMOTION_DETAIL_COPY = {
   repointLabel: 'Same Organizer, same duplicate group',
   repointNone: 'No other event of this Organizer in the same duplicate group.',
   repointPick: 'Pick an event.',
+  repointPlaceholder: 'Choose an event…',
   endHeading: 'End early',
   endNote: 'Releases every remaining cap day now and stops the slot immediately.',
   voidHeading: 'Void',
@@ -181,6 +220,11 @@ export const PROMOTION_DETAIL_COPY = {
   refundAmountLabel: 'Amount (gross, €)',
   refundNoteLabel: 'Note (required)',
   refundNoteRequired: 'A note is required.',
+  refundNote: (max: string) =>
+    `Up to ${max} (price paid, incl. VAT). Off-platform payments only; nothing is sent to the Organizer.`,
+  refundTooMuch: (max: string) => `Enter an amount up to ${max}.`,
+  refundSum: (unused: number, paused: number, perDay: string, total: string) =>
+    `(${unused} unused + ${paused} paused) days × ${perDay} per day = ${total}`,
   deliveryNote:
     '“Served” is not “seen”. Complete days only, updated daily. Known bots are excluded. Anonymous totals; no viewer data. Today is not shown until it ends.',
   noDays: 'No complete days yet. The first row appears the morning after the start date.',
@@ -249,6 +293,9 @@ export const PROMOTION_REQUEST_COPY = {
   nothingHere: 'Nothing here',
   noneInStatus: (status: string) => `No ${status} requests yet.`,
   loadFailed: 'Couldn’t load the requests.',
+  cancel: 'Cancel',
+  requestedFor: (organizer: string | null, window: string, lastDay: string) => `${organizer} for ${window} · event ends ${lastDay}`,
+  daysAndPrice: (days: number, price: string) => `${days} days · ${price}`,
   grant: 'Grant',
   decline: 'Decline',
   notAssessed: 'Not assessed',
@@ -283,6 +330,8 @@ export const PROMOTION_REQUEST_COPY = {
 
 // Stripe look in the list and the detail (#618, #619).
 export const PROMOTION_STRIPE_COPY = {
+  checkoutPillReason: (expires: string | null) =>
+    `Organizer is in Stripe Checkout${expires ? ` · session expires ${expires}` : ''}, voids on its own`,
   datesLocked: "A card-paid Promotion's dates cannot change. End it early or refund part of it instead.",
   chip: 'Stripe',
   bankChip: 'Bank transfer',
@@ -427,8 +476,10 @@ export const PROMOTION_TRUST_COPY = {
   colUnused: 'Unused days',
   colRefund: 'Refund on withdraw',
   noRefund: '€0.00 (nothing to refund)',
+  colActions: 'Actions',
   withdraw: 'Withdraw',
   withdrawAll: (n: number) => `Withdraw all (${n})`,
+  withdrawAllConfirm: 'Withdraw all',
   noneLeft: 'No paid Promotions left to withdraw.',
   withdrawOneHeading: 'Withdraw this Promotion',
   withdrawOneBody:

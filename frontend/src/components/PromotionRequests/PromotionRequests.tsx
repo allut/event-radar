@@ -23,8 +23,8 @@ import { usePageParam } from '../../hooks/usePageParam';
 import { useToast, type UseToastResult } from '../../hooks/useToast';
 import {
   formatDayMonth,
-  formatEuro,
   formatWindow,
+  netPlusVat,
   restrictionTag,
   type PromotionRequestRow,
   type PromotionRequestsResponse,
@@ -72,7 +72,7 @@ function RequestRow({
           <span className={styles.mono}>{formatWindow(request.start_date, request.end_date)}</span>
           <span>·</span>
           <span className={styles.mono}>
-            {request.days} days · {formatEuro(request.price.net_cents)} + {formatEuro(request.price.vat_cents)} VAT
+            {COPY.daysAndPrice(request.days, netPlusVat(request.price))}
           </span>
           <span>·</span>
           <span>{age}</span>
