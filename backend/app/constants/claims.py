@@ -3,10 +3,8 @@
 from app._generated.shared_constants import (
     CLAIM_STATUS_APPROVED,
     CLAIM_STATUS_PENDING,
-    CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
     CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
     CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
-    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
     CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
     ORGANIZER_MAX_CATEGORIES,
 )
@@ -35,13 +33,7 @@ CLAIM_TOKEN_PREFIX = "er-verify-"
 # only a plain contact mailbox (no domain-provable channel): auto-grants on
 # an exact claimant-account-email match, else admin review with both emails
 # shown as evidence (Claim.verification_contact carries the resolved one).
-VALID_CLAIM_VERIFICATION_MECHANISMS = frozenset({
-    CLAIM_VERIFICATION_MECHANISM_FIENTA_TOKEN,
-    CLAIM_VERIFICATION_MECHANISM_DNS_TXT,
-    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_PROMOTER,
-    CLAIM_VERIFICATION_MECHANISM_PILETILEVI_MAILBOX,
-    CLAIM_VERIFICATION_MECHANISM_ADMIN_REVIEW,
-})
+
 # The mechanisms an organizer can self-service re-trigger (POST
 # /organizer/claims/{id}/recheck) and whose pending claim expires after
 # CLAIM_EXPIRY_DAYS of inactivity (#413) — admin_review carries no proof an

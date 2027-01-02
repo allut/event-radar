@@ -14,7 +14,6 @@ PyJWKClient over google-auth: caching with no new async/sync-mixing cost.
 
 import base64
 import hashlib
-import logging
 import secrets
 from typing import TypedDict
 from urllib.parse import urlencode
@@ -38,8 +37,6 @@ from app.constants.auth import (
 )
 from app.constants.log_events import LOG_EVENT_GOOGLE_SIGNIN_DEGRADED
 from app.ingestion.http_client import http_post, read_json
-
-log = logging.getLogger(__name__)
 
 
 def google_signin_degraded_extra(track: str) -> dict[str, str]:

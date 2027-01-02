@@ -247,7 +247,7 @@ class Event(Base):
     )
     # Why a cancelled event was cancelled — NULL for events cancelled before
     # this column existed (no backfill of historical rows) and for events
-    # that were never cancelled. See VALID_EVENT_CANCELLATION_REASONS.
+    # that were never cancelled. An EVENT_CANCELLATION_REASON_* value.
     cancellation_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # Fields a claim (#409/#410) has pinned against overwrite by ingestion/
     # detail-refetch. Entries are field names, or "<field>:<locale>" for a

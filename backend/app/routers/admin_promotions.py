@@ -2,7 +2,6 @@
 
 The per-Promotion lifecycle commands live in admin_promotion_commands.py."""
 
-import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -77,7 +76,6 @@ from app.routers.utils.promotions import (
 )
 from app.routers.utils.admin import event_or_404, log_admin_action, run_admin_job
 
-log = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin")
 
 

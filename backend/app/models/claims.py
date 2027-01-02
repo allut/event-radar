@@ -131,7 +131,7 @@ class Claim(Base):
         server_default=text(f"'{CLAIM_STATUS_PENDING}'"),
         default=CLAIM_STATUS_PENDING,
     )
-    # #412's verdict for this claim — one of VALID_CLAIM_VERIFICATION_MECHANISMS.
+    # #412's verdict for this claim — a CLAIM_VERIFICATION_MECHANISM_* value.
     # NULL only for the brief window between insert and the inline
     # verification call that fills it in the same request (#413).
     verification_mechanism: Mapped[str | None] = mapped_column(

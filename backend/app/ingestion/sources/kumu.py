@@ -1,6 +1,5 @@
 """KUMU adapter — kumu.ekm.ee/en/calendar/ (server-rendered event grid)."""
 
-import logging
 from datetime import datetime
 from typing import Any
 
@@ -33,8 +32,6 @@ from app.ingestion.sources.html_base import (
     first_image_url,
     full_res_wp_image,
 )
-
-log = logging.getLogger(__name__)
 
 
 def kumu_price_hint(price_tag: Tag) -> str:
