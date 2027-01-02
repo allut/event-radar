@@ -8,6 +8,7 @@ import {
   LOCALES,
   LOCALE_EN,
   LOCALE_RU,
+  SAFE_URL_SCHEMES,
 } from '../_generated/sharedConstants.js';
 
 // Re-export PERSONAS under the original name so all import sites are unchanged.
@@ -206,6 +207,13 @@ export const BAR_EXPAND_SCROLL_PX = 4;
 // ─── Parsing patterns / editor config ────────────────────────────────────────
 // datetime-local picker value, `YYYY-MM-DDTHH:mm`.
 export const PICKER_VALUE_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+/** Link schemes first-party prose (legal pages, FAQ) may use: web links plus the mailto: contact address. */
+export const CONTENT_LINK_SCHEMES: ReadonlySet<string> = new Set([...SAFE_URL_SCHEMES, MAILTO_SCHEME]);
+
+/** Locale whose lazy content chunk stands in for a missing or failed one (matches t()'s fallback in i18n.ts). */
+export const FALLBACK_LOCALE = LOCALE_EN;
+
 // ISO calendar date, `YYYY-MM-DD`.
 export const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // `_accented_` word marker inside an i18n string (Landing hero copy).

@@ -1,7 +1,6 @@
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { t } from '../../i18n';
-import { inlineText, safeUrl } from '../../utils/html';
 import { titleWithBrand } from '../../utils/locale';
 import { useAuth } from '../../hooks/useAuth';
 import { useLogout } from '../../hooks/useLogout';
@@ -9,72 +8,26 @@ import { useLocaleMutation } from '../../hooks/useLocaleMutation';
 import { useLocalePath } from '../../hooks/useLocalePath';
 import { useSeoMeta } from '../../hooks/useSeoMeta';
 import { FAQ_LOADERS } from '../../content/faq/loaders';
-import type { FaqBlock, FaqDoc, FaqInline } from '../../content/faq/types';
+import type { FaqDoc } from '../../content/faq/types';
 import { resolveSlotsGate } from '../../content/slotsGate';
 import { isPromotionsSlotsEnabled } from '../../constants/sponsored';
-import { LOCALE_EN, SAFE_URL_SCHEMES } from '../../_generated/sharedConstants';
-import { MAILTO_SCHEME, UI_STATE } from '../../constants/core';
+import { FALLBACK_LOCALE, UI_STATE } from '../../constants/core';
 import { ROUTES } from '../../constants/routes';
 import { OG_FALLBACK_IMAGE_PATH, PRODUCTION_ORIGIN } from '../../constants/seo';
 import { REDUCED_MOTION_QUERY } from '../../constants/theme';
+import DocBlocks from '../../components/DocBlocks';
 import TopBar from '../../components/TopBar';
 import PageState from '../../components/PageState';
 import SeoTags from '../../components/SeoTags';
 import styles from './Faq.module.css';
 
-// FAQ answers link out via mailto: (the contact address) as well as https: —
-// both first-party authored, not user data (same set as LegalPage).
-const FAQ_LINK_SCHEMES = new Set([...SAFE_URL_SCHEMES, MAILTO_SCHEME]);
-
-/** Fallback locale for FAQ chunks (matches t()'s fallback in i18n.ts). */
-const FALLBACK_LOCALE = LOCALE_EN;
-
-/** One inline run → text node, router link (`to`, locale-prefixed) or external
- * link (`href`). Structured first-party data, never raw HTML. */
-function renderInline(content: FaqInline[], localePath: (to: string) => string): React.ReactNode[] {
-  return content.map((part) => {
-    if (typeof part === 'string') return <Fragment key={`t:${part}`}>{part}</Fragment>;
-    if ('to' in part) {
-      return (
-        <Link key={`l:${part.to}:${part.text}`} className={styles.link} to={localePath(part.to)}>
-          {part.text}
-        </Link>
-      );
-    }
-    const href = safeUrl(part.href, FAQ_LINK_SCHEMES);
-    if (!href) return <Fragment key={`a:${part.href}`}>{part.text}</Fragment>;
-    return (
-      <a key={`a:${part.href}`} className={styles.link} href={href} rel="noopener noreferrer">
-        {part.text}
-      </a>
-    );
-  });
-}
+const BLOCK_CLASSES = { paragraph: styles.answer, link: styles.link, list: styles.list };
 
 /** Whether `id` names one of the doc's sections or questions — the only
  * anchors a deep link may act on (never an arbitrary element id on the page). */
 function isFaqAnchor(doc: FaqDoc, id: string): boolean {
   return doc.sections.some(
     (section) => section.id === id || section.items.some((item) => item.id === id),
-  );
-}
-
-function renderBlock(block: FaqBlock, localePath: (to: string) => string): React.ReactNode {
-  if (block.kind === 'ul') {
-    // The doc is resolved before rendering, so every item is a bare inline run.
-    const items = block.items as FaqInline[][];
-    return (
-      <ul key={`ul:${inlineText(items[0] ?? [])}`} className={styles.list}>
-        {items.map((item) => (
-          <li key={inlineText(item)}>{renderInline(item, localePath)}</li>
-        ))}
-      </ul>
-    );
-  }
-  return (
-    <p key={`p:${inlineText(block.content)}`} className={styles.answer}>
-      {renderInline(block.content, localePath)}
-    </p>
   );
 }
 
@@ -199,7 +152,7 @@ export default function Faq() {
                         <span className={styles.mark} aria-hidden="true">+</span>
                       </summary>
                       <div className={styles.body}>
-                        {item.answer.map((block) => renderBlock(block, localePath))}
+                        <DocBlocks blocks={item.answer} locale={locale} classes={BLOCK_CLASSES} />
                         <a className={styles.answerLink} href={`#${item.id}`}>
                           {doc.answerLinkLabel}
                         </a>
