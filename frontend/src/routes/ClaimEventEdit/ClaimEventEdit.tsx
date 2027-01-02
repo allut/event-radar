@@ -9,7 +9,7 @@ import FileField from '../../components/FileField';
 import CategoryPicker from '../../components/CategoryPicker';
 import { t, ti } from '../../i18n';
 import { LOCALE_EN, ORGANIZER_MAX_CATEGORIES } from '../../_generated/sharedConstants';
-import { CLAIM_EDIT_LOCALES } from '../../constants/claims';
+import { CLAIM_EDIT_EVENT_PARAM, CLAIM_EDIT_LOCALES } from '../../constants/claims';
 import { LOCALE_ET } from '../../constants/core';
 import { ORGANIZER_IMAGE_ACCEPT } from '../../constants/organizer';
 import { EVENT_STATUS } from '../../constants/prerender';
@@ -47,7 +47,7 @@ export default function ClaimEventEdit() {
   const params = useParams();
   const claimId = Number(params.id);
   const [searchParams] = useSearchParams();
-  const parsedEventId = Number(searchParams.get('event_id'));
+  const parsedEventId = Number(searchParams.get(CLAIM_EDIT_EVENT_PARAM));
   const eventId = Number.isFinite(parsedEventId) && parsedEventId > 0 ? parsedEventId : undefined;
   const [locale, handleLocaleChange] = useLocalLocale();
   const handleLogout = useOrganizerLogout();

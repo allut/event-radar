@@ -106,6 +106,9 @@ export const CLAIM_TERMINAL_STATUSES: ReadonlySet<ClaimStatus> = new Set([
   CLAIM_STATUS_DECLINED,
 ]);
 
+/** Query param naming the event a claim-edit link opens. */
+export const CLAIM_EDIT_EVENT_PARAM = 'event_id';
+
 /** Localized-text slots the claim-edit form renders, in display order. */
 export const CLAIM_EDIT_LOCALES = [LOCALE_ET, LOCALE_EN, LOCALE_RU] as const;
 

@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { organizerApi } from '../../api/client';
 import { useOrganizerLogout } from '../../hooks/useOrganizerLogout';
 import { useLocalLocale } from '../../hooks/useLocalLocale';
+import { useLocalePath } from '../../hooks/useLocalePath';
 import { usePagedQuery } from '../../hooks/usePagedQuery';
 import { usePageSettledFocus } from '../../hooks/usePageSettledFocus';
 import { useNotePromotionsOffer } from '../../hooks/usePromotionsOffer';
@@ -16,6 +17,7 @@ import SeoTags from '../../components/SeoTags';
 import { t } from '../../i18n';
 import { CLAIM_EVENTS_PAGE_SIZE } from '../../_generated/sharedConstants';
 import { API, PAGE_PARAM, QUERY_KEYS } from '../../constants/api';
+import { CLAIM_EDIT_EVENT_PARAM } from '../../constants/claims';
 import { UI_STATE } from '../../constants/core';
 import { ROUTES } from '../../constants/routes';
 import type { PromotionRowFlags } from '../../lib/organizerPromotions';
@@ -51,6 +53,7 @@ export default function ClaimEvents() {
   const params = useParams();
   const claimId = Number(params.id);
   const [locale, handleLocaleChange] = useLocalLocale();
+  const localePath = useLocalePath();
   const handleLogout = useOrganizerLogout();
   const { pathname } = useLocation();
   const seoMeta = useSeoMeta({
@@ -119,7 +122,7 @@ export default function ClaimEvents() {
                 <div className={styles.rowMain}>
                   <span className={styles.rowTitle}>
                     <Link
-                      to={`${ROUTES.organizerClaimEdit(claimId)}?event_id=${event.id}`}
+                      to={withQueryParam(localePath(ROUTES.organizerClaimEdit(claimId)), CLAIM_EDIT_EVENT_PARAM, String(event.id))}
                       className={styles.rowLink}
                     >
                       {event.title}

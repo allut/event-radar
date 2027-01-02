@@ -93,9 +93,9 @@ describe('ClaimEvents (#436)', () => {
 
     await waitFor(() => expect(screen.getByText('Jazzkaar Late Night')).toBeInTheDocument());
     const rowLink = screen.getByText('Jazzkaar Late Night').closest('a');
-    expect(rowLink).toHaveAttribute('href', '/organizer/claims/7/edit?event_id=1');
+    expect(rowLink).toHaveAttribute('href', '/en/organizer/claims/7/edit?event_id=1');
     const otherRowLink = screen.getByText('Winter Chamber Series').closest('a');
-    expect(otherRowLink).toHaveAttribute('href', '/organizer/claims/7/edit?event_id=2');
+    expect(otherRowLink).toHaveAttribute('href', '/en/organizer/claims/7/edit?event_id=2');
   });
 
   it('shows the empty state when the claim covers no events', async () => {
@@ -203,7 +203,7 @@ describe('ClaimEvents Promotions row action (#614)', () => {
       'href',
       '/en/organizer/promotions?event=2',
     );
-    expect(screen.getByText('Jazzkaar Late Night').closest('a')).toHaveAttribute('href', '/organizer/claims/7/edit?event_id=1');
+    expect(screen.getByText('Jazzkaar Late Night').closest('a')).toHaveAttribute('href', '/en/organizer/claims/7/edit?event_id=1');
   });
 
   it('renders no Promotions action when rows carry no promotion key', async () => {
