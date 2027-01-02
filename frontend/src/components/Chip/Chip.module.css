@@ -23,5 +23,5 @@
 .activeChip.activeChip:hover {
   background: var(--accent-subtle);
   border: var(--border-w-hair) solid var(--accent-border);
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }

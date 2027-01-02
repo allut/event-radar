@@ -60,6 +60,17 @@ describe('stylesheet rules', () => {
     }
   });
 
+  it.each(sheets)('%s writes gold text in --accent-ink', (_path, css) => {
+    for (const { selectors, body } of rules(css)) {
+      for (const { prop, value } of declarations(body)) {
+        if (prop !== 'color') continue;
+        expect(value, `${selectors.trim()}: --accent and --accent-light fail AA as text on the light ground`).not.toMatch(
+          /var\(--accent(-light)?\)/,
+        );
+      }
+    }
+  });
+
   // `calc(100vw - 2 * var(--space-5))` takes gutters off a real size, so it passes.
   const onlyScalesSpacing = (value: string): boolean =>
     /[*/]/.test(value) && /^[\s\d.()*/+-]*$/.test(value.replace(/var\(--space-[\w-]+\)|calc/g, ''));

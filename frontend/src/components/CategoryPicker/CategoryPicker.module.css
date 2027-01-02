@@ -28,7 +28,7 @@
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-wider);
-  color: var(--accent-light);
+  color: var(--accent-ink);
   background: var(--accent-subtle);
   border: var(--border-w-hair) solid var(--accent-border);
   border-radius: 0;

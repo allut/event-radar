@@ -9,6 +9,6 @@
 
 .link:hover,
 .link:focus-visible {
-  color: var(--accent-light);
+  color: var(--accent-ink);
   text-decoration-color: var(--accent-light);
 }

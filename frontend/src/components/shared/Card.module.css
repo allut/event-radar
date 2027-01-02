@@ -34,7 +34,7 @@
 .authRadar {
   composes: breathe from './Animations.module.css';
   font-size: var(--fs-xl);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .authBrand {

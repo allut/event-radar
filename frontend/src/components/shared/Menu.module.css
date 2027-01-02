@@ -93,7 +93,7 @@
 .activePill {
   background: var(--accent-subtle);
   border: var(--border-w-hair) solid var(--accent-border);
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .triggerButtonActive {
@@ -114,7 +114,7 @@
 }
 
 .triggerInlineActive {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .menuOption {
@@ -168,7 +168,7 @@
 .menuOptionActive.menuOptionActive:hover {
   background: var(--accent-subtle);
   border: var(--border-w-hair) solid var(--accent-border);
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 @media (max-width: 640px) {

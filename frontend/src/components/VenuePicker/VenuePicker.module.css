@@ -61,7 +61,7 @@
   border-right: var(--border-w-hair) solid transparent;
   border-bottom: var(--border-w-hair) solid transparent;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-sm);
   font-family: inherit;
 }
@@ -87,7 +87,7 @@
   background: none;
   border: none;
   padding: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-sm);
   font-family: inherit;
   text-decoration: underline;

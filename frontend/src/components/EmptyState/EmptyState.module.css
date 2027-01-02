@@ -15,7 +15,7 @@
   font-weight: var(--fw-black);
   letter-spacing: var(--tracking-loose);
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .emptyHair {

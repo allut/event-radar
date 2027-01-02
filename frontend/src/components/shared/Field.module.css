@@ -20,7 +20,7 @@
 }
 
 .fieldInput::placeholder {
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .fieldInput:focus {

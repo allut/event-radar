@@ -120,7 +120,7 @@
 
 .markAccent {
   font-style: italic;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .heroCounter {
@@ -132,7 +132,7 @@
 }
 
 .heroCounter b {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .heroCounterItem:not(:last-child)::after {
@@ -145,7 +145,7 @@
 
 .dateline {
   composes: eyebrow;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .h1 {
@@ -207,7 +207,7 @@
 .capbarBrowse {
   appearance: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   border: var(--border-w-hair) solid var(--accent);
   padding: var(--space-3) var(--space-5);
   font-size: var(--fs-base);
@@ -275,7 +275,7 @@
 .submit {
   background: transparent;
   border: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font: inherit;
   font-weight: var(--fw-bold);
   font-size: var(--fs-xs);
@@ -316,7 +316,7 @@
 }
 
 .successMsg { font-size: var(--fs-base); color: var(--text); }
-.successMsg strong { color: var(--accent); }
+.successMsg strong { color: var(--accent-ink); }
 .successHint { font-size: var(--fs-sm); color: var(--text-muted); }
 
 /* ── Ticker ──────────────────────────────────────────────────────────── */
@@ -335,7 +335,7 @@
   flex: 0 0 auto;
   padding: var(--space-3) var(--space-6);
   border-right: var(--rule);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-bold);
   letter-spacing: var(--eyebrow-tracking);
@@ -361,7 +361,7 @@
 }
 
 .tkItem b {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
   margin-right: var(--space-2);
@@ -384,7 +384,7 @@
   justify-content: center;
   padding: var(--space-5) 0;
   border-bottom: var(--rule);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: var(--fw-semibold);
   font-size: var(--fs-sm);
   letter-spacing: var(--tracking-snug);
@@ -460,7 +460,7 @@
 
 .plateEyebrow {
   composes: eyebrow;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .plateH2 {
@@ -480,7 +480,7 @@
 }
 
 .plateTitleLink:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .plateStretched {
@@ -539,7 +539,7 @@
 
 .flatEyebrow {
   composes: eyebrow;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .flatTitle {
@@ -584,7 +584,7 @@
   font-size: var(--numeral-lg);
   font-weight: var(--fw-light);
   line-height: var(--leading-none);
-  color: var(--accent);
+  color: var(--accent-ink);
   display: block;
 }
 
@@ -663,7 +663,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .organizerTitle {
@@ -687,7 +687,7 @@
   padding: var(--space-4) var(--space-6);
   align-self: center;
   border: var(--border-w-hair) solid var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: var(--fw-bold);
   font-size: var(--fs-xs);
   letter-spacing: var(--tracking-wider);

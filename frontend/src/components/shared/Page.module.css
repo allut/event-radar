@@ -71,7 +71,7 @@
   font-size: var(--fs-2xs);
   letter-spacing: var(--eyebrow-tracking);
   text-transform: uppercase;
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .adminPageTitle {

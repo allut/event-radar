@@ -8,7 +8,7 @@
   font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: var(--eyebrow-tracking);
-  color: var(--text-dim);
+  color: var(--text-muted);
   border-bottom: var(--border-w-hair) solid var(--border);
   padding: var(--space-1) var(--space-2);
 }
@@ -24,4 +24,4 @@
 .iconError { color: var(--danger); }
 .iconPending { color: var(--text-dim); }
 .errorText { color: var(--danger); }
-.pendingText { color: var(--text-dim); font-style: italic; }
+.pendingText { color: var(--text-muted); font-style: italic; }

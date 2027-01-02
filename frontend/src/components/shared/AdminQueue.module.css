@@ -19,7 +19,7 @@
 .queueEmpty {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -48,7 +48,7 @@
 .queueReportItemHead {
   display: flex;
   justify-content: space-between;
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-size: var(--fs-2xs);
   margin-bottom: var(--space-1);
 }
@@ -96,7 +96,7 @@
   gap: var(--space-1);
   white-space: nowrap;
 }
-.queueTabActive { color: var(--accent-light); border-bottom-color: var(--accent); }
+.queueTabActive { color: var(--accent-ink); border-bottom-color: var(--accent); }
 
 .queueTabCount {
   font-size: var(--fs-2xs);

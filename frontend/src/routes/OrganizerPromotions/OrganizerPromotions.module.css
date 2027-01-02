@@ -368,7 +368,7 @@ a.smallBtn:hover {
 
 .rtab td.dim,
 .dim {
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .shownText {
@@ -428,7 +428,7 @@ a.smallBtn:hover {
   content: '◆';
   position: absolute;
   left: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-icon);
 }
 

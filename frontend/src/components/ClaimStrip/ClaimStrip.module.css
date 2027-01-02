@@ -60,7 +60,7 @@
   margin-left: auto;
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  color: var(--accent);
+  color: var(--accent-ink);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   padding: var(--space-0-375) var(--space-0-875);

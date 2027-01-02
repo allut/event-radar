@@ -48,7 +48,7 @@
 }
 
 .successMsg strong {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .successHint {

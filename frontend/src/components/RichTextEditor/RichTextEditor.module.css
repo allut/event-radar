@@ -63,7 +63,7 @@
 .btn[data-active] {
   background: var(--accent-subtle);
   border-color: var(--accent-border);
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .btn:disabled {
@@ -97,12 +97,12 @@
 .linkInsert {
   composes: textButton from '../shared/Button.module.css';
   margin-top: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: var(--fw-semibold);
 }
 
 .linkInsert:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink-hover);
 }
 
 .linkCancel {
@@ -148,13 +148,13 @@
 }
 
 .content :global(a) {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
   text-underline-offset: var(--underline-offset);
 }
 
 .content :global(a:hover) {
-  color: var(--accent-light);
+  color: var(--accent-ink-hover);
 }
 
 .wrap[data-disabled] .content {

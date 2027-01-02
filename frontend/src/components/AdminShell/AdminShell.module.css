@@ -25,7 +25,7 @@
 }
 
 .radar {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-lg);
 }
 
@@ -40,7 +40,7 @@
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   letter-spacing: var(--tracking-wider);
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-glow);
   border: var(--border-w-hair) solid var(--accent-muted);
   border-radius: var(--radius);
@@ -70,7 +70,7 @@
 
 .navLinkActive.navLinkActive {
   background: var(--accent-subtle);
-  color: var(--accent-light);
+  color: var(--accent-ink);
   font-weight: var(--fw-semibold);
 }
 

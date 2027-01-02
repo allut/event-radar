@@ -46,6 +46,6 @@
 
 .hint {
   font-size: var(--fs-2xs);
-  color: var(--text-dim);
+  color: var(--text-muted);
   margin-top: var(--space-2);
 }

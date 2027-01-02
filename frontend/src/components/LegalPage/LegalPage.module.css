@@ -54,7 +54,7 @@
 }
 
 .link {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
   overflow-wrap: anywhere; /* bare URLs (the AKI link) on a phone at a larger default font size */
 }

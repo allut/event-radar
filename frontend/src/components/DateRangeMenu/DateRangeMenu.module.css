@@ -61,7 +61,7 @@
 }
 
 .back:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .back svg {
@@ -88,16 +88,16 @@
   font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
-  color: var(--text-dim);
+  color: var(--text-muted);
   margin-bottom: var(--space-2);
 }
 
 .hintPart {
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .hintPartActive {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .calWeekdays {

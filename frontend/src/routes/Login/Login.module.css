@@ -47,7 +47,7 @@
 }
 
 .termsLink {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
   text-underline-offset: var(--underline-offset);
 }

@@ -74,7 +74,7 @@
   max-width: var(--measure-prose);
 }
 .proseHtml li { margin-bottom: var(--space-0-375); }
-.proseHtml a { color: var(--accent-light); }
+.proseHtml a { color: var(--accent-ink); }
 .proseHtml h3, .proseHtml h4 {
   font-family: var(--font-system);
   font-size: var(--fs-sm);
@@ -85,7 +85,7 @@
   composes: proseHtml;
   margin-top: var(--space-2);
   font-size: var(--fs-sm);
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 .importantInfo strong { color: inherit; }
 .importantInfo a { color: inherit; text-decoration: underline; }
@@ -97,7 +97,7 @@
 .chip { composes: chip from '../../components/shared/Chip.module.css'; }
 .chipVibe {
   composes: chip from '../../components/shared/Chip.module.css';
-  color: var(--accent-light);
+  color: var(--accent-ink);
   border-color: var(--accent-border);
 }
 .factLine { font-size: var(--fs-sm); color: var(--text-soft); margin-bottom: var(--space-3); }
@@ -123,7 +123,7 @@
   color: var(--text);
   text-decoration: none;
 }
-.siblingRow:hover { color: var(--accent-light); }
+.siblingRow:hover { color: var(--accent-ink); }
 .siblingRow:last-child { border-bottom: none; }
 .factLabel { font-size: var(--fs-2xs); color: var(--text-muted); }
 

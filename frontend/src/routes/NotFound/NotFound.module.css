@@ -36,7 +36,7 @@
 
 .backLink {
   display: inline-block;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   text-decoration: none;
@@ -45,5 +45,5 @@
 }
 
 .backLink:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink-hover);
 }

@@ -3,10 +3,10 @@
   margin-top: var(--space-2);
   font-size: var(--fs-md);
   font-weight: var(--fw-medium);
-  color: var(--accent);
+  color: var(--accent-ink);
   transition: color var(--transition);
 }
 
 .accentLink:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink-hover);
 }

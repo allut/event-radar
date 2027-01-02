@@ -32,7 +32,7 @@
 }
 
 .brandLink:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .radarMark {
@@ -54,7 +54,7 @@
 }
 
 .link:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .social {
@@ -69,7 +69,7 @@
 }
 
 .socialLink:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .socialLink svg {
@@ -79,5 +79,5 @@
 }
 
 .copyright {
-  color: var(--text-dim);
+  color: var(--text-muted);
 }

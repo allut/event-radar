@@ -54,7 +54,7 @@
 }
 
 .jumpLink:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* ── Sections: small-caps eyebrow over a hairline-separated question list ── */
@@ -110,7 +110,7 @@
 
 .question:hover,
 .item:target .question {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .question:focus-visible {
@@ -125,7 +125,7 @@
   font-family: var(--font-body);
   font-size: var(--fs-lg);
   font-weight: var(--fw-light);
-  color: var(--accent);
+  color: var(--accent-ink);
   transition: transform var(--transition);
 }
 
@@ -156,7 +156,7 @@
 }
 
 .link {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
 }
 

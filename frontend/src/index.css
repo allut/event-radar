@@ -478,6 +478,7 @@
   --plate-image-filter: saturate(0.85) contrast(1.04);
   /* Top bar (direction A · Programme). */
   --accent-ink: #e8a838;              /* gold used as text; light value darkened for AA */
+  --accent-ink-hover: #f2c06a;        /* hover of a link that is gold at rest */
   --bar-h: 72px;                      /* desktop bar, unscrolled */
   --bar-h-condensed: 54px;            /* desktop bar, scrolled */
   --bar-h-phone: 60px;
@@ -517,6 +518,7 @@
    theme-neutral and inherited from :root. */
 :root[data-theme="light"] {
   --accent-ink: #8f6316; /* gold as text: --accent-light fails AA on the light background */
+  --accent-ink-hover: #6b4a10;
   --bg: #fdfcfa;
   --bg-raised: #f5f6f9;
   --bg-card: #eef0f4;
@@ -623,12 +625,12 @@ body {
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
 }
 
 a:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink-hover);
 }
 
 button, select {

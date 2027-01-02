@@ -2,7 +2,7 @@
   appearance: none;
   -webkit-appearance: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   border: var(--border-w-hair) solid var(--accent);
   border-radius: 0;
   font-weight: var(--fw-semibold);

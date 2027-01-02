@@ -100,7 +100,7 @@
 
 .optionSelected {
   background: var(--accent-subtle);
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .placeholderOption {

@@ -3,7 +3,7 @@
    PrefsMenu) all compose from here.
 
    Every bar and drawer link sets its own :hover colour explicitly: index.css's
-   global `a:hover { color: var(--accent-light) }` outranks single-class link
+   global `a:hover { color: var(--accent-ink-hover) }` outranks single-class link
    colours, and on touch screens :hover sticks after a tap (a hovered drawer item
    would read as the current page). Scoping the global rule instead would change
    every in-prose link site-wide for a bar-only problem. */

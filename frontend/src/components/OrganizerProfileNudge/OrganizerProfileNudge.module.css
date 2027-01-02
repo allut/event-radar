@@ -27,7 +27,7 @@
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   text-decoration: none;
-  color: var(--accent-light);
+  color: var(--accent-ink);
   border-color: var(--accent-border);
   display: inline-flex;
   align-items: center;

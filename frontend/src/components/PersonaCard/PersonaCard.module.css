@@ -50,7 +50,7 @@
 }
 
 .card.selected .name {
-  color: var(--accent-light);
+  color: var(--accent-ink);
 }
 
 .hair {
@@ -83,5 +83,5 @@
 .badgeSoft {
   background: var(--accent-faint);
   border: var(--border-w-hair) solid var(--accent-muted);
-  color: var(--accent);
+  color: var(--accent-ink);
 }

@@ -41,8 +41,8 @@
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
 }
-.badgeStarting { color: var(--text-dim); }
-.badgeStreaming { color: var(--accent); }
+.badgeStarting { color: var(--text-muted); }
+.badgeStreaming { color: var(--accent-ink); }
 .badgeDone { color: var(--success); }
 .badgeDisconnected { color: var(--danger); }
 

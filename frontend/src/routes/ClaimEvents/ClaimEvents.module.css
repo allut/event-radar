@@ -9,7 +9,7 @@
   font-weight: var(--fw-semibold);
   text-transform: uppercase;
   letter-spacing: var(--tracking-wide);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .title {
@@ -125,7 +125,7 @@ a.rowLink:hover {
 }
 
 .status_classified {
-  color: var(--accent-light);
+  color: var(--accent-ink);
   border-color: var(--accent-border);
   background: var(--accent-subtle);
 }

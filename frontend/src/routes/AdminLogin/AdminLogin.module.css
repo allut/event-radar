@@ -65,5 +65,5 @@
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   letter-spacing: var(--tracking-wider);
-  color: var(--text-dim);
+  color: var(--text-muted);
 }

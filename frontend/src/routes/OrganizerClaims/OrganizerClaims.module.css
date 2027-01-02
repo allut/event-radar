@@ -91,7 +91,7 @@
 }
 
 .claimStatus_pending {
-  color: var(--accent-light);
+  color: var(--accent-ink);
   border-color: var(--accent-border);
   background: var(--accent-subtle);
 }

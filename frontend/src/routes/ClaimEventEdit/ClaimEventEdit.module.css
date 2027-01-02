@@ -10,7 +10,7 @@
 .eyebrow {
   font-size: var(--fs-2xs);
   font-weight: var(--fw-semibold);
-  color: var(--accent);
+  color: var(--accent-ink);
   letter-spacing: var(--eyebrow-tracking);
   text-transform: uppercase;
 }
@@ -92,13 +92,13 @@
 
 .hint {
   font-size: var(--fs-2xs);
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .pinTag {
   font-size: var(--fs-2xs);
   letter-spacing: var(--tracking-wide);
-  color: var(--accent-light);
+  color: var(--accent-ink);
   border: var(--border-w-hair) solid var(--accent-border);
   padding: var(--space-0-125) var(--space-2);
   line-height: normal;
@@ -137,7 +137,7 @@
 
 .mismatchHeading {
   font-weight: var(--fw-semibold);
-  color: var(--accent-light);
+  color: var(--accent-ink);
   font-size: var(--fs-sm);
 }
 
@@ -165,7 +165,7 @@
 }
 
 .saveHint {
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-size: var(--fs-2xs);
   flex: 1 1 var(--flex-basis-sm);
 }

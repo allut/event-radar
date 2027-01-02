@@ -57,7 +57,7 @@
   left: calc(var(--space-5) + var(--space-3));
   background: var(--bg-overlay-soft);
   backdrop-filter: blur(var(--blur-chip));
-  color: var(--accent-light);
+  color: var(--accent-ink);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   padding: var(--space-1) var(--space-3);
@@ -116,7 +116,7 @@
 
 .time {
   font-size: var(--fs-sm);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: var(--fw-medium);
   letter-spacing: var(--tracking-normal);
 }
@@ -199,7 +199,7 @@
 
 .mapLink {
   font-size: var(--fs-sm);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: var(--fw-medium);
   margin-top: var(--space-0-2);
   transition: color var(--transition);
@@ -207,7 +207,7 @@
 }
 
 .mapLink:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink-hover);
 }
 
 /* ─── Why-go bullets ──────────────────────────────────────────────────────── */
@@ -231,7 +231,7 @@
   content: '◆';
   position: absolute;
   left: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-icon);
   top: var(--space-0-42);
 }
@@ -249,12 +249,12 @@
 }
 
 .description a {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
 }
 
 .description a:hover {
-  color: var(--accent-light);
+  color: var(--accent-ink-hover);
 }
 
 .description em,
@@ -294,7 +294,7 @@
   padding: var(--space-0-1875) var(--space-0-625);
   border-radius: 0;
   background: var(--accent-subtle);
-  color: var(--accent);
+  color: var(--accent-ink);
   border: var(--border-w-hair) solid var(--accent-border);
   text-decoration: none;
   cursor: pointer;
