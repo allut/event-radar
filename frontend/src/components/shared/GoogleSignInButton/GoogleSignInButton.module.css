@@ -27,6 +27,8 @@
 }
 
 .button svg {
+  width: var(--google-mark-size);
+  height: var(--google-mark-size);
   flex: 0 0 auto;
 }
 

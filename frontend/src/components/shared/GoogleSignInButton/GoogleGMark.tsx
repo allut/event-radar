@@ -5,11 +5,9 @@
  * one fewer request, no `img-src` CSP surface, asserted by the brand-fill
  * test.
  */
-import { GOOGLE_G_MARK_SIZE } from '../../../constants/auth';
-
-export default function GoogleGMark({ size = GOOGLE_G_MARK_SIZE }: { size?: number }) {
+export default function GoogleGMark() {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden focusable="false">
+    <svg viewBox="0 0 48 48" aria-hidden focusable="false">
       <path
         fill="#4285F4"
         d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17z"
