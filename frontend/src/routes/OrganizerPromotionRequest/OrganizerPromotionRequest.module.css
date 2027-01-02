@@ -390,7 +390,6 @@
 }
 
 .priceLine {
-  font-family: var(--font-display);
   font-size: var(--heading-sm);
   font-weight: var(--fw-semibold);
   color: var(--text);
@@ -398,7 +397,6 @@
 }
 
 .total {
-  font-family: var(--font-display);
   font-size: var(--heading-md);
   font-weight: var(--fw-semibold);
   color: var(--text);

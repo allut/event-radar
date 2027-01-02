@@ -165,13 +165,11 @@ a.smallBtn:hover {
 }
 
 .fact dd.big {
-  font-family: var(--font-display);
-  font-size: var(--heading-md);
+  font-size: var(--heading-sm);
   font-weight: var(--fw-semibold);
   color: var(--text);
   line-height: var(--leading-display);
   letter-spacing: var(--tracking-tighter);
-  font-variant-numeric: lining-nums;
 }
 
 .promise { composes: alertAccentStack from '../../components/shared/Alert.module.css'; }
@@ -390,12 +388,10 @@ a.smallBtn:hover {
 }
 
 .reachNum {
-  font-family: var(--font-display);
   font-size: var(--heading-lg);
   font-weight: var(--fw-semibold);
   color: var(--text);
   line-height: var(--leading-none);
-  font-variant-numeric: lining-nums;
 }
 
 .reachLabel {

@@ -231,6 +231,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
         <div className={styles.field}>
           <label className={styles.label} htmlFor={`${ids}-start`}>{PANEL.startDate}</label>
           <DatePicker
+            admin
             id={`${ids}-start`}
             ariaLabel={PANEL.startDate}
             locale={LOCALE_EN}
@@ -247,6 +248,7 @@ export default function PromotionGrantForm({ eventId, onNotify, request, onDone,
         <div className={styles.field}>
           <label className={styles.label} htmlFor={`${ids}-end`}>{PANEL.endDate}</label>
           <DatePicker
+            admin
             id={`${ids}-end`}
             ariaLabel={PANEL.endDate}
             locale={LOCALE_EN}

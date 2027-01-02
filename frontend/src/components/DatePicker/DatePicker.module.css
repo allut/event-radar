@@ -99,6 +99,11 @@
   composes: calMonthLabel from '../shared/Calendar.module.css';
 }
 
+/* Admin takes no display serif. Doubled: out-ranks Calendar.module.css's font. */
+.monthLabelAdmin.monthLabelAdmin {
+  font-family: var(--font-system);
+}
+
 .calWeekdays {
   composes: calWeekdays from '../shared/Calendar.module.css';
 }

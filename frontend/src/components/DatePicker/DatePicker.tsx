@@ -61,6 +61,8 @@ interface DatePickerProps {
   isDayDisabled?: (isoDate: string) => boolean;
   /** Marks the text field aria-invalid. */
   invalid?: boolean;
+  /** Admin register: the month label in the system font, no display serif. */
+  admin?: boolean;
 }
 
 /** Widens a date-only value to the date-time wire format the parser reads. */
@@ -102,9 +104,10 @@ interface PopoverBodyProps {
   disabled: boolean;
   popRef: RefObject<HTMLDivElement>;
   flip: boolean;
+  admin: boolean;
 }
 
-function PopoverBody({ id, value, onChange, min, max, dateOnly, isDayDisabled, locale, required, disabled, popRef, flip }: PopoverBodyProps) {
+function PopoverBody({ id, value, onChange, min, max, dateOnly, isDayDisabled, locale, required, disabled, popRef, flip, admin }: PopoverBodyProps) {
   const today = tallinnToday();
   const parsed = splitDateTimeValue(widenValue(value, dateOnly));
   const minParsed = min ? splitDateTimeValue(widenValue(min, dateOnly)) : null;
@@ -296,7 +299,7 @@ function PopoverBody({ id, value, onChange, min, max, dateOnly, isDayDisabled, l
         <button type="button" className={styles.calNavBtn} aria-label={t('picker_prev_month', locale)} onClick={() => goToMonth(-1)}>
           <PrevIcon />
         </button>
-        <span className={styles.calMonthLabel} id={monthLabelId}>{monthYearLabel}</span>
+        <span className={cx(styles.calMonthLabel, admin && styles.monthLabelAdmin)} id={monthLabelId}>{monthYearLabel}</span>
         <button type="button" className={styles.calNavBtn} aria-label={t('picker_next_month', locale)} onClick={() => goToMonth(1)}>
           <NextIcon />
         </button>
@@ -400,7 +403,7 @@ function PopoverBody({ id, value, onChange, min, max, dateOnly, isDayDisabled, l
  * and Ends. The committed `value`/`onChange` contract is the same 'YYYY-MM-DDTHH:mm'
  * wire format as the native datetime-local input this replaces; the field displays
  * (and accepts typed input as) a space in place of the 'T' — see toDisplayDateTime. */
-export default function DatePicker({ id, value, onChange, locale, disabled = false, required = false, min, max, dateOnly = false, isDayDisabled, invalid = false, ariaLabel }: DatePickerProps) {
+export default function DatePicker({ id, value, onChange, locale, disabled = false, required = false, min, max, dateOnly = false, isDayDisabled, invalid = false, admin = false, ariaLabel }: DatePickerProps) {
   const { open, setOpen, flip, rootRef, popRef, triggerRef } = useDropdown('[data-selected-day="true"]');
   // Holds the *displayed* text (space-separated — see toDisplayDateTime), not
   // the canonical 'T'-joined wire value.
@@ -487,6 +490,7 @@ export default function DatePicker({ id, value, onChange, locale, disabled = fal
           disabled={disabled}
           popRef={popRef}
           flip={flip}
+          admin={admin}
         />
       )}
     </div>

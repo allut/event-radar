@@ -164,6 +164,7 @@ export function EditPanel({ detail, serverError, pending, run, onCancel, patch }
     >
       <Field label={PANEL.startDate} htmlFor={`${id}-start`}>
         <DatePicker
+          admin
           id={`${id}-start`}
           ariaLabel={PANEL.startDate}
           locale={LOCALE_EN}
@@ -177,6 +178,7 @@ export function EditPanel({ detail, serverError, pending, run, onCancel, patch }
       </Field>
       <Field label={PANEL.endDate} htmlFor={`${id}-end`}>
         <DatePicker
+          admin
           id={`${id}-end`}
           ariaLabel={PANEL.endDate}
           locale={LOCALE_EN}
