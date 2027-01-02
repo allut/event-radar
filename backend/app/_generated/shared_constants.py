@@ -27,6 +27,7 @@ HTML_SANITIZE_ALLOWED_TAGS: frozenset[str] = frozenset({"a", "b", "blockquote", 
 HTML_SANITIZE_ALLOWED_ATTRS: dict[str, set[str]] = {"a": {"href", "title"}}
 BROWSE_PAGE_SIZE: int = 24
 PAGINATION_MAX_OFFSET: int = 5000
+ADMIN_SESSION_TTL_HOURS: int = 12
 ADMIN_REPORTS_QUEUE_PAGE_SIZE: int = 50
 ADMIN_DEDUP_GROUPS_PAGE_SIZE: int = 50
 ADMIN_REVIEW_QUEUE_PAGE_SIZE: int = 50

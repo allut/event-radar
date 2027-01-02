@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_TTL_HOURS } from '../../_generated/sharedConstants';
 import { TOTP_CODE_LENGTH } from '../../constants/auth';
 import { BRAND_GLYPH, UI_STATE } from '../../constants/core';
 import { useAdminLogin } from '../../hooks/useAdminLogin';
@@ -75,7 +76,7 @@ export default function AdminLogin() {
           </button>
         </form>
 
-        <p className={styles.foot}>Session &middot; 12h TTL &middot; no recovery codes</p>
+        <p className={styles.foot}>Session &middot; {ADMIN_SESSION_TTL_HOURS}h TTL &middot; no recovery codes</p>
       </div>
     </div>
   );

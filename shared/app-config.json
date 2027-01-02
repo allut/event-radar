@@ -39,6 +39,7 @@
   "browse_page_size": 24,
   "pagination_max_offset": 5000,
   "scalars": {
+    "ADMIN_SESSION_TTL_HOURS": 12,
     "ADMIN_REPORTS_QUEUE_PAGE_SIZE": 50,
     "ADMIN_DEDUP_GROUPS_PAGE_SIZE": 50,
     "ADMIN_REVIEW_QUEUE_PAGE_SIZE": 50,

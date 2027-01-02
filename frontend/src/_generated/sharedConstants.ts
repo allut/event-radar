@@ -32,6 +32,7 @@ export const THEME_PREFERENCES = ['light', 'dark'] as const;
 
 export const BROWSE_PAGE_SIZE = 24;
 export const PAGINATION_MAX_OFFSET = 5000;
+export const ADMIN_SESSION_TTL_HOURS = 12;
 export const ADMIN_REPORTS_QUEUE_PAGE_SIZE = 50;
 export const ADMIN_DEDUP_GROUPS_PAGE_SIZE = 50;
 export const ADMIN_REVIEW_QUEUE_PAGE_SIZE = 50;

@@ -3,6 +3,7 @@
 from typing import Literal
 
 from app._generated.shared_constants import (
+    ADMIN_SESSION_TTL_HOURS,
     MAGIC_LINK_TTL_MINUTES as _MAGIC_LINK_TTL_MINUTES_SHARED,
     SESSION_TTL_DAYS as _SESSION_TTL_DAYS_SHARED,
 )
@@ -149,7 +150,7 @@ ADMIN_SESSION_COOKIE_NAME = "admin_session"
 ADMIN_SESSION_COOKIE_PATH = "/api/admin"
 # 12h, shorter than the 2-day consumer/organizer TTL — a higher-value credential
 # with no revocation mechanism beyond expiry.
-ADMIN_SESSION_TTL_SECONDS = 12 * 60 * 60
+ADMIN_SESSION_TTL_SECONDS = ADMIN_SESSION_TTL_HOURS * 60 * 60
 # One 30s step of drift tolerance either side of "now" (pyotp's valid_window is a
 # count of steps, not seconds; app/auth/totp.py) — accounts for clock skew between
 # the admin's authenticator app and this server without materially widening the
