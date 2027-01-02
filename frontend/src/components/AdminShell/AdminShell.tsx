@@ -22,7 +22,7 @@ export default function AdminShell({ children }: AdminShellProps) {
       <aside className={styles.rail}>
         <div className={styles.brandRow}>
           <span className={styles.radar} aria-hidden>{BRAND_GLYPH}</span>
-          <span className={styles.name}>Radar</span>
+          <span className={styles.name}>Event Radar</span>
           <span className={styles.badge}>Admin</span>
         </div>
         <nav className={styles.nav} aria-label="Admin">

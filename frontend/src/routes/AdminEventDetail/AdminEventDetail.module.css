@@ -24,7 +24,6 @@
   font-size: var(--fs-2xs);
   font-weight: var(--fw-medium);
   padding: var(--space-0-45) var(--space-2);
-  border-radius: var(--radius-pill);
   border: var(--border-w-hair) solid var(--border);
   color: var(--text-soft);
   white-space: nowrap;

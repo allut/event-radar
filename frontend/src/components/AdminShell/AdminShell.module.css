@@ -32,7 +32,8 @@
 .name {
   font-family: var(--font-system);
   font-weight: var(--fw-semibold);
-  font-size: var(--fs-lg);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
   color: var(--text);
 }
 
@@ -43,7 +44,6 @@
   color: var(--accent-ink);
   background: var(--accent-glow);
   border: var(--border-w-hair) solid var(--accent-muted);
-  border-radius: var(--radius);
   padding: var(--space-0-1) var(--space-2);
   margin-left: auto;
 }

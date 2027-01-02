@@ -101,7 +101,6 @@
 .queueTabCount {
   font-size: var(--fs-2xs);
   background: var(--bg-raised);
-  border-radius: var(--radius-pill);
   padding: 0 var(--space-1);
   color: var(--text-soft);
 }

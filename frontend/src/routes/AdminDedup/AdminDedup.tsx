@@ -6,6 +6,7 @@ import { API, QUERY_KEYS, PAGE_PARAM } from '../../constants/api';
 import { UI_STATE } from '../../constants/core';
 import { EVENT_STATUS } from '../../constants/prerender';
 import { usePagedQuery } from '../../hooks/usePagedQuery';
+import { formatAdminTimestamp } from '../../utils/intlFormat';
 import PageState from '../../components/PageState';
 import EmptyState from '../../components/EmptyState';
 import Pager from '../../components/Pager';
@@ -106,7 +107,7 @@ export default function AdminDedup() {
                     <div className={styles.evMain}>
                       <div className={styles.evTitle}>{event.title}</div>
                       <div className={styles.evMeta}>
-                        {event.venue ?? 'No venue'} · {event.starts_at}
+                        {event.venue ?? 'No venue'} · {formatAdminTimestamp(event.starts_at)}
                       </div>
                     </div>
                     <div className={styles.badges}>
