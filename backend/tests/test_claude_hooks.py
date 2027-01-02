@@ -115,6 +115,9 @@ def test_other_gh_commands_pass(command: str) -> None:
         "grep -rn needle ..",
         "git status\ngrep -rn needle backend",
         "grep -rn needle \\\n  backend 2>/dev/null",
+        "cd frontend && grep -rn needle .",
+        "cd frontend/src && ls; cd ../.. && grep -rn needle .",
+        "(cd frontend/src && ls) && grep -rn needle .",
     ],
 )
 def test_recursive_grep_that_walks_a_huge_tree_is_denied(command: str) -> None:
@@ -137,6 +140,10 @@ def test_recursive_grep_that_walks_a_huge_tree_is_denied(command: str) -> None:
         "grep -rn needle \\\n  /tmp",
         "grep -n needle README.md\nsort -r backend",
         "cat > /tmp/notes.txt <<'EOF'\ngrep -rn needle backend\nEOF",
+        "cd frontend/src && grep -rn needle .",
+        "cd frontend/src && ls; grep -n needle -r . | head",
+        "(cd backend/app && grep -rn needle)",
+        "grep -rn needle <(git show HEAD:README.md)",
     ],
 )
 def test_other_greps_pass(command: str) -> None:

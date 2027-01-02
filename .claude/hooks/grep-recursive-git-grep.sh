@@ -37,6 +37,22 @@ except ValueError:
     sys.exit(0)
 
 def segments(tokens):
+    """Each command with the folder it runs in, which a `cd` before it moves. A
+    subshell gives the folder back."""
+    here, outer = cwd, []
+    for seg, separator in split(tokens):
+        yield here, seg
+        if len(seg) == 2 and seg[0] == "cd":
+            target = os.path.join(here, os.path.expanduser(seg[1]))
+            # A variable or `-` names no folder here, so stay put.
+            here = target if os.path.isdir(target) else here
+        for char in separator:
+            if char == "(":
+                outer.append(here)
+            elif char == ")" and outer:
+                here = outer.pop()
+
+def split(tokens):
     seg, redirect = [], False
     for tok in tokens:
         if tok and set(tok) <= set("<>&|") and set(tok) & set("<>"):
@@ -45,19 +61,20 @@ def segments(tokens):
                 seg.pop()
             redirect = True
         elif tok and set(tok) <= set(SEPARATORS + "<>"):
-            yield seg
+            # The file a process substitution stands for.
+            yield seg + ["/dev/fd"] * ("<(" in tok), tok
             seg, redirect = [], False
         elif redirect:
             redirect = False
         else:
             seg.append(tok)
-    yield seg
+    yield seg, ""
 
 def holds(folder, path):
     return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
 
-def walks_huge_tree(path):
-    joined = os.path.join(cwd, os.path.expanduser(path))
+def walks_huge_tree(here, path):
+    joined = os.path.join(here, os.path.expanduser(path))
     fulls = [os.path.realpath(p) for p in glob.glob(joined) or [joined]]
     return any(
         not os.path.isfile(full) and (holds(full, huge) or holds(huge, full))
@@ -65,14 +82,14 @@ def walks_huge_tree(path):
         for huge in HUGE
     )
 
-def replacement(name, flags, operands, pattern_given):
+def replacement(here, name, flags, operands, pattern_given):
     """The same search as a `git grep`, or its shape when a flag or path has no equal."""
     kept = [re.sub("[rR]", "", f) if re.fullmatch(r"-[A-Za-z]+", f) else f for f in flags]
     kept = [f for f in kept if f != "-"]
     options = [f for i, f in enumerate(kept) if i == 0 or kept[i - 1] not in ARG_FLAGS]
     pattern, paths = ([], operands) if pattern_given else (operands[:1], operands[1:])
     in_repo = all(
-        os.path.realpath(os.path.join(cwd, os.path.expanduser(p))).startswith(repo)
+        os.path.realpath(os.path.join(here, os.path.expanduser(p))).startswith(repo)
         for p in paths
     )
     if not in_repo or not all(SHARED_FLAG.fullmatch(f) for f in options):
@@ -80,7 +97,7 @@ def replacement(name, flags, operands, pattern_given):
     words = ["git", "grep", *VARIANTS.get(name, []), *kept, *pattern]
     return shlex.join(words + (["--", *paths] if paths else []))
 
-for seg in segments(tokens):
+for here, seg in segments(tokens):
     if not seg or os.path.basename(seg[0]) not in {"grep", "egrep", "fgrep"}:
         continue
     recursive, pattern_given, operands, flags, skip = False, False, [], [], False
@@ -101,8 +118,8 @@ for seg in segments(tokens):
         else:
             operands.append(tok)
     paths = operands if pattern_given else operands[1:]
-    if recursive and any(walks_huge_tree(p) for p in (paths or ["."])):
-        instead = replacement(os.path.basename(seg[0]), flags, operands, pattern_given)
+    if recursive and any(walks_huge_tree(here, p) for p in (paths or ["."])):
+        instead = replacement(here, os.path.basename(seg[0]), flags, operands, pattern_given)
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
