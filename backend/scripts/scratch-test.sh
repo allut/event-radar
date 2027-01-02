@@ -8,6 +8,7 @@
 # (tests/test_move_to_shared.py). DATABASE_URL still names a scratch database, so conftest
 # keeps refusing the dev one, but that database does not exist.
 # --shards N runs the whole suite as N parallel pytest processes, each on its own database.
+# It prints where their logs are, then each shard's result as it finishes.
 # --migrations runs no tests: it takes the migration chain up, down to base and up again,
 # then runs `alembic check`, as CI's migrations job does.
 # A whole-suite run waits for any other one, backend or frontend, and for a local prerender:
@@ -39,7 +40,8 @@ names_a_test() {
 
 # Deal the test files out largest first, each to the shard with the fewest bytes so far.
 run_shards() {
-  local n="$1" logs failed=0 i pids=() files
+  local n="$1" logs failed=0 i pid status files
+  local -A shard_of=()
   shift
   logs="$(mktemp -d)"
   find tests -name 'test_*.py' -exec wc -c {} + | awk '$2 != "total"' | sort -k1,1nr -k2 \
@@ -52,10 +54,15 @@ run_shards() {
   for ((i = 1; i <= n; i++)); do
     mapfile -t files <"$logs/$i.files"
     bash scripts/scratch-test.sh "${files[@]}" "$@" >"$logs/$i.log" 2>&1 9>&- &
-    pids+=($!)
+    shard_of[$!]=$i
   done
-  for ((i = 1; i <= n; i++)); do
-    if wait "${pids[i - 1]}"; then
+  echo "shards running, logs until they finish: $logs/<shard>.log"
+  while ((${#shard_of[@]})); do
+    status=0
+    wait -n -p pid "${!shard_of[@]}" || status=$?
+    i="${shard_of[$pid]}"
+    unset "shard_of[$pid]"
+    if ((status == 0)); then
       echo "shard $i/$n: $(tail -n 1 "$logs/$i.log")"
     else
       failed=1
