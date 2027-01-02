@@ -4,6 +4,8 @@ import {
   fromDisplayDateTime,
   joinDateTimeValue,
   parseTypedDate,
+  toIsoOrUndefined,
+  toLocalInput,
   splitDateTimeValue,
   toDisplayDateTime,
 } from './dateTimePicker';
@@ -63,5 +65,34 @@ describe('toDisplayDateTime / fromDisplayDateTime', () => {
 
   it('leaves malformed text without a space unchanged', () => {
     expect(fromDisplayDateTime('garbage')).toBe('garbage');
+  });
+});
+
+describe('toIsoOrUndefined / toLocalInput', () => {
+  // The suite runs with TZ=UTC, so a browser-zone conversion would return the
+  // wall-clock time unchanged.
+  it.each([
+    ['2026-01-15T19:00', '2026-01-15T17:00:00.000Z'],
+    ['2026-07-15T19:00', '2026-07-15T16:00:00.000Z'],
+    ['2026-07-16T00:30', '2026-07-15T21:30:00.000Z'],
+    // Last hour before, and first hour after, each daylight-saving change.
+    ['2026-03-29T02:30', '2026-03-29T00:30:00.000Z'],
+    ['2026-03-29T04:30', '2026-03-29T01:30:00.000Z'],
+    ['2026-10-25T02:30', '2026-10-24T23:30:00.000Z'],
+    ['2026-10-25T04:30', '2026-10-25T02:30:00.000Z'],
+  ])('reads %s as Tallinn time and back', (local, iso) => {
+    expect(toIsoOrUndefined(local)).toBe(iso);
+    expect(toLocalInput(iso)).toBe(local);
+  });
+
+  it('moves a time skipped by the spring change forward an hour', () => {
+    expect(toLocalInput(toIsoOrUndefined('2026-03-29T03:30')!)).toBe('2026-03-29T04:30');
+  });
+
+  it('treats blank and malformed input as not filled in', () => {
+    expect(toIsoOrUndefined('')).toBeUndefined();
+    expect(toIsoOrUndefined('garbage')).toBeUndefined();
+    expect(toLocalInput(null)).toBe('');
+    expect(toLocalInput('garbage')).toBe('');
   });
 });

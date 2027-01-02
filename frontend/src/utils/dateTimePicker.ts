@@ -1,3 +1,4 @@
+import { TALLINN_TZ } from '../_generated/sharedConstants';
 import { PICKER_VALUE_RE, MAX_HOUR, MAX_MINUTE } from '../constants/core';
 import { padIndex } from './calendar';
 import { formatDateShort, hourMinuteFormatter } from './intlFormat';
@@ -31,24 +32,38 @@ export function joinDateTimeValue(date: Date, hour: number, minute: number): str
   return `${date.getFullYear()}-${padIndex(date.getMonth() + 1)}-${padIndex(date.getDate())}T${padIndex(hour)}:${padIndex(minute)}`;
 }
 
-/** Organizer-form wire converter: the picker's 'YYYY-MM-DDTHH:mm' local value
- * has no timezone of its own, so this reads it in the browser's local offset
- * before converting to the ISO string the API expects. Empty/unparseable
- * input becomes undefined (field left blank / not yet filled in). */
-export function toIsoOrUndefined(local: string): string | undefined {
-  if (!local) return undefined;
-  const d = new Date(local);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+const TALLINN_WALL_CLOCK_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: TALLINN_TZ, hourCycle: 'h23',
+  year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+});
+
+/** The Tallinn wall clock at an instant, as the epoch ms that same clock reading has in UTC. */
+function tallinnWallClockMs(instantMs: number): number {
+  const parts = TALLINN_WALL_CLOCK_FORMATTER.formatToParts(instantMs);
+  const pick = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(pick('year'), pick('month') - 1, pick('day'), pick('hour'), pick('minute'));
 }
 
-/** Inverse of toIsoOrUndefined — the browser's local offset is used both when
- * parsing and here, so round-tripping an existing ISO value back into the
- * field reproduces the same wall-clock time the organizer originally entered. */
+/** Organizer-form wire converter: the picker's 'YYYY-MM-DDTHH:mm' value has no
+ * timezone of its own. Events happen in Tallinn and show in Tallinn time
+ * everywhere, so it is read as Tallinn time whatever zone the browser is in.
+ * Empty/unparseable input becomes undefined (field left blank / not yet filled in). */
+export function toIsoOrUndefined(local: string): string | undefined {
+  const parts = splitDateTimeValue(local);
+  if (!parts) return undefined;
+  const wallClock = Date.UTC(parts.year, parts.month, parts.day, parts.hour, parts.minute);
+  // The offset depends on the instant being looked for, so estimate it once and
+  // correct: the second pass settles times near a daylight-saving change.
+  const estimate = wallClock - (tallinnWallClockMs(wallClock) - wallClock);
+  return new Date(wallClock - (tallinnWallClockMs(estimate) - estimate)).toISOString();
+}
+
+/** Inverse of toIsoOrUndefined: the Tallinn wall-clock time of an ISO instant. */
 export function toLocalInput(iso: string | null): string {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return joinDateTimeValue(d, d.getHours(), d.getMinutes());
+  const instant = new Date(iso).getTime();
+  if (Number.isNaN(instant)) return '';
+  return new Date(tallinnWallClockMs(instant)).toISOString().slice(0, 'YYYY-MM-DDTHH:mm'.length);
 }
 
 /** Validates free-typed text against the canonical wire format, returning it
