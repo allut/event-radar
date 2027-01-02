@@ -43,10 +43,45 @@ changed() { grep -qE "$1" <<<"$files"; }
 # Whether files under the given paths differ from the index, untracked ones included.
 unstaged() { ! git diff --quiet -- "$@" || [ -n "$(git ls-files --others --exclude-standard -- "$@")" ]; }
 
+# The checks read files from disk, so with unstaged or untracked changes about they would
+# judge the working tree while the commit itself is broken. With --staged, a stack with such
+# changes is checked in a copy of the index. The copy stays between commits, and so do its
+# caches: only the files that differ from the last one are written. It lives outside .git,
+# which Vite refuses to read from, in one folder per checkout.
+gitdir=$(git rev-parse --absolute-git-dir)
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/event-radar-check/$(cksum <<<"$gitdir" | cut -d' ' -f1)"
+snapshot="$cache/tree"
+staged_snapshot() {
+  local index="$cache/index" tree
+  tree=$(git write-tree)
+  # Without its index, git can't tell what an existing copy holds.
+  [ -f "$index" ] && [ -d "$snapshot/scripts" ] || rm -rf "$snapshot" "$index"
+  mkdir -p "$snapshot"
+  GIT_INDEX_FILE="$index" GIT_WORK_TREE="$snapshot" git read-tree --reset -u "$tree"
+}
+
+# Where each stack's checks run: the checkout, or the copy.
+backend_root=. frontend_root=. shared_root=.
+if $staged_only; then
+  if changed '^(backend/|shared/|scripts/|ruff\.toml$|\.gitleaks\.toml$)' && unstaged backend/ scripts/ ruff.toml .gitleaks.toml; then
+    backend_root="$snapshot"
+  fi
+  if changed '^(frontend/|shared/)' && unstaged frontend/ shared/; then
+    frontend_root="$snapshot"
+  fi
+  if changed '^(backend/|frontend/|shared/|scripts/)' && unstaged backend/ frontend/ shared/ scripts/; then
+    shared_root="$snapshot"
+  fi
+  if [ "$backend_root$frontend_root$shared_root" != ... ]; then
+    echo "check: unstaged changes, checking a copy of what is staged"
+    staged_snapshot
+  fi
+fi
+
 # The generator also refuses an English product name in the content pages.
 if changed '^(shared/|backend/app/_generated/|frontend/src/(_generated|content)/)'; then
   step "generated files"
-  python scripts/generate_shared.py --check
+  python "$shared_root/scripts/generate_shared.py" --check
 fi
 
 if changed '^shared/i18n/'; then
@@ -54,21 +89,9 @@ if changed '^shared/i18n/'; then
   python scripts/check_label_quotes.py "$@"
 fi
 
-# The backend checks read files from disk, so with unstaged or untracked backend,
-# scripts/, ruff.toml or .gitleaks.toml changes they would pass on the working tree
-# while the commit itself is broken.
-# With --staged, check a copy of the index instead; its mypy cache persists under
-# .git. The copy holds frontend/src/ too, which the file-length guard scans.
-backend=backend
+backend="$backend_root/backend"
 mypy_cache=()
-if $staged_only && changed '^(backend/|shared/|scripts/|ruff\.toml$|\.gitleaks\.toml$)' && unstaged backend/ scripts/ ruff.toml .gitleaks.toml; then
-  snapshot="$(git rev-parse --absolute-git-dir)/precommit-snapshot"
-  rm -rf "$snapshot"
-  git ls-files -z -- backend/ scripts/ frontend/src/ ruff.toml .gitleaks.toml | git checkout-index -z --stdin --prefix="$snapshot/"
-  backend="$snapshot/backend"
-  mypy_cache=(--cache-dir "$(git rev-parse --absolute-git-dir)/precommit-mypy-cache")
-  echo "check: unstaged backend changes, checking the staged snapshot"
-fi
+[ "$backend_root" = . ] || mypy_cache=(--cache-dir "$cache/mypy")
 
 # ../scripts holds the repo-root scripts (generate_shared.py and the rest).
 backend_checks() {
@@ -93,7 +116,7 @@ backend_checks() {
     guards+=(tests/test_no_owner_pii.py)
     if $staged_only; then
       # Every file counts, but a commit can only add to the ones it stages.
-      OWNER_PII_ROOT="$(git rev-parse --absolute-git-dir)/precommit-owner-pii"
+      OWNER_PII_ROOT="$gitdir/precommit-owner-pii"
       export OWNER_PII_ROOT
       rm -rf "$OWNER_PII_ROOT"
       git diff --cached --name-only -z --diff-filter=ACMR | git checkout-index -z --stdin --prefix="$OWNER_PII_ROOT/"
@@ -111,15 +134,7 @@ backend_checks() {
 
   if changed '^(backend/app/constants/|frontend/src/constants/|shared/)'; then
     step "cross-stack hand copies"
-    # The test reads both stacks' constants, so it needs the whole tree, not the
-    # backend snapshot; with --staged and other changes about, a checkout of the index.
-    copies_root=.
-    if $staged_only && unstaged .; then
-      copies_root="$(git rev-parse --absolute-git-dir)/precommit-copies-snapshot"
-      rm -rf "$copies_root"
-      git checkout-index -a --prefix="$copies_root/"
-    fi
-    out=$(bash "$copies_root/backend/scripts/scratch-test.sh" --no-db \
+    out=$(bash "$shared_root/backend/scripts/scratch-test.sh" --no-db \
       tests/test_move_to_shared.py::test_no_constant_is_copied_by_hand_across_stacks \
       tests/test_move_to_shared.py::test_no_set_of_values_is_copied_by_hand_across_stacks -q 2>&1) || { echo "$out"; exit 1; }
   fi
@@ -135,22 +150,29 @@ frontend_checks() {
     return 0
   fi
 
+  local frontend="$frontend_root/frontend" lint_cache=() tsc_cache=()
+  if [ "$frontend_root" != . ]; then
+    ln -sfn "$PWD/frontend/node_modules" "$frontend/node_modules"
+    lint_cache=(--cache-location "$cache/eslintcache")
+    tsc_cache=(--tsBuildInfoFile "$cache/tsbuildinfo")
+  fi
+
   if changed '^(frontend/|shared/)'; then
     step "eslint"
     if $staged_only; then
-      (cd frontend && npm run --silent lint)
+      (cd "$frontend" && npm run --silent lint -- "${lint_cache[@]}")
     else
       # Linting everything takes over a minute, so before the commit only what changed.
       mapfile -t lintable < <(grep -E '^frontend/(src|scripts|functions|tests)/.*\.tsx?$' <<<"$files" | sed 's|^frontend/||')
       [ ${#lintable[@]} -eq 0 ] || (cd frontend && npx eslint --cache --cache-strategy content "${lintable[@]}")
     fi
     step "type-check"
-    (cd frontend && npm run --silent type-check)
+    (cd "$frontend" && npm run --silent type-check -- "${tsc_cache[@]}")
   fi
 
   if changed '^frontend/src/(.*\.css$|constants/)'; then
     step "guard tests"
-    (cd frontend && npx vitest run src/cssRules.test.ts src/constants/mirrors.test.ts src/displayTokens.test.ts)
+    (cd "$frontend" && npx vitest run src/cssRules.test.ts src/constants/mirrors.test.ts src/displayTokens.test.ts)
   fi
 }
 
