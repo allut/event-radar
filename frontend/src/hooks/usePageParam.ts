@@ -24,6 +24,8 @@ export interface UsePageParamOptions {
    * default is dropped from the URL by setListParams. A route whose own
    * serializer already omits defaults can skip this. */
   defaults?: Record<string, string>;
+  /** The list's page param. A second paged list on one screen names its own. */
+  pageParam?: string;
 }
 
 export type ListParamsUpdater = (params: URLSearchParams) => URLSearchParams;
@@ -33,7 +35,7 @@ export type ListParamsUpdater = (params: URLSearchParams) => URLSearchParams;
  * returns `setListParams`, the single writer for every filter, sort, search
  * or tab param: it drops `page` and default-valued params, and lands as one
  * push (or nothing, when the list params would not change). */
-export function usePageParam({ defaults }: UsePageParamOptions = {}): {
+export function usePageParam({ defaults, pageParam = PAGE_QUERY_PARAM }: UsePageParamOptions = {}): {
   page: number;
   /** True while a malformed `?page` is being replaced; nothing should fetch. */
   malformed: boolean;
@@ -41,19 +43,19 @@ export function usePageParam({ defaults }: UsePageParamOptions = {}): {
   setListParams: (updater: ListParamsUpdater) => boolean;
 } {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { page, malformed } = parsePageParam(searchParams.get(PAGE_QUERY_PARAM));
+  const { page, malformed } = parsePageParam(searchParams.get(pageParam));
 
   useEffect(() => {
     if (!malformed) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        next.delete(PAGE_QUERY_PARAM);
+        next.delete(pageParam);
         return next;
       },
       { replace: true },
     );
-  }, [malformed, setSearchParams]);
+  }, [malformed, pageParam, setSearchParams]);
 
   const defaultsRef = useRef(defaults);
   useEffect(() => {
@@ -63,7 +65,7 @@ export function usePageParam({ defaults }: UsePageParamOptions = {}): {
   const setListParams = useCallback(
     (updater: ListParamsUpdater) => {
       const listParams = (params: URLSearchParams) => {
-        params.delete(PAGE_QUERY_PARAM);
+        params.delete(pageParam);
         for (const [name, value] of Object.entries(defaultsRef.current ?? {})) {
           if (params.get(name) === value) params.delete(name);
         }
@@ -81,7 +83,7 @@ export function usePageParam({ defaults }: UsePageParamOptions = {}): {
       setSearchParams(next);
       return true;
     },
-    [searchParams, setSearchParams],
+    [pageParam, searchParams, setSearchParams],
   );
 
   return { page, malformed, setListParams };

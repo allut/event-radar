@@ -23,6 +23,8 @@ export interface UsePagedQueryOptions<TData, TItem> {
   /** The list's own key (filters, tab, locale…); the page is appended. */
   queryKey: QueryKey;
   pageSize: number;
+  /** The list's page param, `page` unless the screen holds a second paged list. */
+  pageParam?: string;
   fetchPage: (request: { limit: number; offset: number; page: number }) => Promise<TData>;
   select: (data: TData) => PagedSlice<TItem>;
   /** Runs once the real data for a new page has rendered, only after a
@@ -45,13 +47,14 @@ export type PagedPagerProps = Omit<PagerProps, 'locale' | 'dropOnPageChange' | '
 export function usePagedQuery<TData, TItem>({
   queryKey,
   pageSize,
+  pageParam = PAGE_QUERY_PARAM,
   fetchPage,
   select,
   onPageSettled,
   holdEmptyPage = false,
   enabled = true,
 }: UsePagedQueryOptions<TData, TItem>) {
-  const { page, malformed } = usePageParam();
+  const { page, malformed } = usePageParam({ pageParam });
   const [, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const navigationType = useNavigationType();
@@ -112,14 +115,14 @@ export function usePagedQuery<TData, TItem>({
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          if (target <= 1) next.delete(PAGE_QUERY_PARAM);
-          else next.set(PAGE_QUERY_PARAM, String(target));
+          if (target <= 1) next.delete(pageParam);
+          else next.set(pageParam, String(target));
           return next;
         },
         { replace: true },
       );
     },
-    [setSearchParams],
+    [pageParam, setSearchParams],
   );
 
   // Page-change detection. Declared before the settle effect so a page that
@@ -212,6 +215,7 @@ export function usePagedQuery<TData, TItem>({
   ]);
 
   const pagerProps: PagedPagerProps = {
+    pageParam,
     page,
     lastPage,
     offset: firstRowOffset,

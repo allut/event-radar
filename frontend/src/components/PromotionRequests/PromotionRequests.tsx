@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { adminApi } from '../../api/client';
+import { ADMIN_LOADING_LABEL } from '../../constants/admin';
 import { API, PAGE_PARAM, QUERY_KEYS } from '../../constants/api';
 import {
   ADMIN_PROMOTION_REQUESTS_PAGE_SIZE,
+  LOCALE_EN,
   PROMOTION_NOT_SHOWING_NOT_OWNED,
 } from '../../_generated/sharedConstants';
 import { UI_STATE } from '../../constants/core';
 import {
+  ADMIN_PROMOTION_REQUESTS_PAGE_PARAM,
   ADMIN_PROMOTION_REQUESTS_PARAM,
   PROMOTION_REQUEST_COPY as COPY,
   PROMOTION_REQUEST_REASON_LABELS,
@@ -16,6 +18,8 @@ import {
   PROMOTION_REQUEST_STATUS_OPTIONS,
   PROMOTION_RESTRICTION_NONE,
 } from '../../constants/promotions';
+import { usePagedQuery } from '../../hooks/usePagedQuery';
+import { usePageParam } from '../../hooks/usePageParam';
 import { useToast, type UseToastResult } from '../../hooks/useToast';
 import {
   formatDayMonth,
@@ -26,6 +30,7 @@ import {
   type PromotionRequestsResponse,
 } from '../../lib/promotions';
 import { relativeTimeFromNow } from '../../utils/intlFormat';
+import Pager from '../Pager';
 import PageState from '../PageState';
 import PromotionGrantForm from '../PromotionGrantForm';
 import SegmentedControl from '../SegmentedControl';
@@ -123,7 +128,11 @@ export default function PromotionRequests() {
 }
 
 function RequestQueue({ showToast }: { showToast: UseToastResult['showToast'] }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const { setListParams } = usePageParam({
+    defaults: { [ADMIN_PROMOTION_REQUESTS_PARAM]: PROMOTION_REQUEST_STATUS.pending },
+    pageParam: ADMIN_PROMOTION_REQUESTS_PAGE_PARAM,
+  });
   const param = searchParams.get(ADMIN_PROMOTION_REQUESTS_PARAM) ?? '';
   const status = PROMOTION_REQUEST_STATUS_OPTIONS.some((o) => o.value === param)
     ? param
@@ -131,24 +140,24 @@ function RequestQueue({ showToast }: { showToast: UseToastResult['showToast'] })
   const [grantId, setGrantId] = useState<number | null>(null);
   const [declining, setDeclining] = useState<PromotionRequestRow | null>(null);
 
-  const query = useQuery({
+  const query = usePagedQuery({
     queryKey: [QUERY_KEYS.adminPromotionRequests, status],
-    queryFn: () =>
+    pageSize: ADMIN_PROMOTION_REQUESTS_PAGE_SIZE,
+    pageParam: ADMIN_PROMOTION_REQUESTS_PAGE_PARAM,
+    fetchPage: ({ limit, offset }) =>
       adminApi.get<PromotionRequestsResponse>(
-        `${API.adminPromotionRequests}?status=${status}&${PAGE_PARAM.limit}=${ADMIN_PROMOTION_REQUESTS_PAGE_SIZE}&${PAGE_PARAM.offset}=0`,
+        `${API.adminPromotionRequests}?status=${status}&${PAGE_PARAM.limit}=${limit}&${PAGE_PARAM.offset}=${offset}`,
       ),
+    select: (page) => ({ items: page.requests, total: page.total, offset: page.offset }),
+    onPageSettled: () => setGrantId(null),
   });
 
   function selectStatus(value: string) {
     setGrantId(null);
-    setSearchParams(
-      (params) => {
-        if (value === PROMOTION_REQUEST_STATUS.pending) params.delete(ADMIN_PROMOTION_REQUESTS_PARAM);
-        else params.set(ADMIN_PROMOTION_REQUESTS_PARAM, value);
-        return params;
-      },
-      { replace: true },
-    );
+    setListParams((params) => {
+      params.set(ADMIN_PROMOTION_REQUESTS_PARAM, value);
+      return params;
+    });
   }
 
   const data = query.data;
@@ -156,7 +165,7 @@ function RequestQueue({ showToast }: { showToast: UseToastResult['showToast'] })
   const history = status !== PROMOTION_REQUEST_STATUS.pending;
   const grantRequest = grantId === null ? null : (data?.requests.find((r) => r.id === grantId) ?? null);
 
-  if (query.isLoading) return <PageState kind={UI_STATE.loading} message="Loading…" inline />;
+  if (query.isLoading) return <PageState kind={UI_STATE.loading} message={ADMIN_LOADING_LABEL} inline />;
   if (query.isError || !data) return <PageState kind={UI_STATE.error} message={COPY.loadFailed} inline />;
 
   // Nothing pending and no history tab picked: a quiet header, not an empty queue.
@@ -188,7 +197,10 @@ function RequestQueue({ showToast }: { showToast: UseToastResult['showToast'] })
       </div>
       <p className={styles.hintBlock}>{history ? COPY.historyHint : COPY.hint}</p>
 
-      {data.requests.length === 0 ? (
+      {data.requests.length === 0 && query.total > 0 ? (
+        // A past-end page about to clamp to the real last page.
+        <PageState kind={UI_STATE.loading} message={ADMIN_LOADING_LABEL} inline />
+      ) : data.requests.length === 0 ? (
         <ul className={styles.queue}>
           <li className={styles.rowEmpty}>
             <div className={styles.rowTitle}>{history ? COPY.nothingHere : COPY.noPending}</div>
@@ -196,13 +208,13 @@ function RequestQueue({ showToast }: { showToast: UseToastResult['showToast'] })
           </li>
         </ul>
       ) : (
-        <ul className={styles.queue}>
+        <ul className={styles.queue} aria-busy={query.isPlaceholderData}>
           {data.requests.map((r) => (
             <RequestRow key={r.id} request={r} selected={grantId === r.id} onGrant={(x) => setGrantId(x.id)} onDecline={setDeclining} />
           ))}
         </ul>
       )}
-      {data.has_more && <p className={styles.hintBlock}>{COPY.truncated(data.requests.length, data.total)}</p>}
+      <Pager {...query.pagerProps} locale={LOCALE_EN} liveNoun="items" />
 
       {grantRequest && (
         <div className={styles.grant}>

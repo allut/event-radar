@@ -5,9 +5,8 @@
 // does. Collapse to first/current/last is a container query on the pager's
 // own width (Pager.module.css).
 import { Link, useLocation } from 'react-router-dom';
-import { PAGE_QUERY_PARAM, PAGER_LIVE_KEY, type PagerLiveNoun } from '../../constants/api';
+import { PAGE_QUERY_PARAM, PAGER_LINK_STATE, PAGER_LIVE_KEY, type PagerLiveNoun } from '../../constants/api';
 import { t, ti } from '../../i18n';
-import { PAGER_LINK_STATE } from '../../constants/api';
 import { cx } from '../../utils/style';
 import { formatCount } from '../../utils/intlFormat';
 import visually from '../shared/Visually.module.css';
@@ -25,6 +24,8 @@ export interface PagerAnnouncement {
 }
 
 export interface PagerProps {
+  /** The list's page param (`page` by default). */
+  pageParam?: string;
   page: number;
   lastPage: number;
   offset: number;
@@ -131,6 +132,7 @@ function announcementText(
 }
 
 export default function Pager({
+  pageParam = PAGE_QUERY_PARAM,
   page,
   lastPage,
   offset,
@@ -148,8 +150,8 @@ export default function Pager({
   const linkTo = (n: number) => {
     const params = new URLSearchParams(location.search);
     for (const name of dropOnPageChange) params.delete(name);
-    if (n <= 1) params.delete(PAGE_QUERY_PARAM);
-    else params.set(PAGE_QUERY_PARAM, String(n));
+    if (n <= 1) params.delete(pageParam);
+    else params.set(pageParam, String(n));
     const search = params.toString();
     return { pathname: location.pathname, search: search ? `?${search}` : '' };
   };

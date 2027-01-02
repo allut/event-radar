@@ -225,6 +225,20 @@ describe('PromotionRequests', () => {
     expect(await screen.findByText('Nothing here')).toBeInTheDocument();
   });
 
+  it('pages past the first 50 requests without touching the Promotions list page', async () => {
+    mockGet.mockImplementation(async (path: string) => {
+      if (!path.startsWith('/admin/promotion-requests')) throw new Error(`unexpected ${path}`);
+      const offset = Number(new URLSearchParams(path.split('?')[1]).get('offset'));
+      const row = request(offset === 0 ? {} : { id: 51, event_title: 'Late Request' });
+      return { ...queue([row], 51), total: 51, offset, has_more: offset === 0 };
+    });
+    renderQueue('/admin/promotions?page=2');
+    await screen.findByText('Tallinn Jazz Night');
+    await userEvent.click(screen.getByRole('link', { name: /next/i }));
+    expect(await screen.findByText('Late Request')).toBeInTheDocument();
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('?page=2&requests_page=2');
+  });
+
   it('shows the reason sent on declined requests in history', async () => {
     route([request({ status: 'declined', decline_reason: 'Add ticket information first.', resolved_at: '2026-10-06T10:00:00+03:00', not_eligible_reason: null })]);
     renderQueue('/admin/promotions?requests=declined');

@@ -205,6 +205,8 @@ export const PROMOTION_DETAIL_COPY = {
 // Request queue (#615): status tabs, row copy and the not-grantable reasons.
 // URL param that opens the queue on a non-pending status; omitted while pending.
 export const ADMIN_PROMOTION_REQUESTS_PARAM = 'requests';
+// The queue's own page param: the Promotions list on the same screen holds `page`.
+export const ADMIN_PROMOTION_REQUESTS_PAGE_PARAM = 'requests_page';
 export const PROMOTION_REQUEST_STATUS = {
   pending: 'pending',
   granted: 'granted',
@@ -247,7 +249,6 @@ export const PROMOTION_REQUEST_COPY = {
   nothingHere: 'Nothing here',
   noneInStatus: (status: string) => `No ${status} requests yet.`,
   loadFailed: 'Couldn’t load the requests.',
-  truncated: (shown: number, total: number) => `Showing the first ${shown} of ${total}.`,
   grant: 'Grant',
   decline: 'Decline',
   notAssessed: 'Not assessed',
