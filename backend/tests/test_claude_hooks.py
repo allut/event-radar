@@ -107,15 +107,17 @@ def test_other_gh_commands_pass(command: str) -> None:
     [
         "grep -r needle",
         "grep -rn needle backend",
-        "grep -n needle README.md backend/tests -r",
-        "git status; grep -R needle frontend/src | head",
-        "grep -r needle backend/*.py",
-        "grep -rn needle backend/app/constants/http.py backend/app/rout*",
+        "grep -n needle README.md backend -r",
+        "git status; grep -R needle frontend | head",
+        "grep -rn needle backend/app front*",
+        "grep -rn needle frontend/node_modules/vite",
+        "grep -rn needle .git",
+        "grep -rn needle ..",
         "git status\ngrep -rn needle backend",
         "grep -rn needle \\\n  backend 2>/dev/null",
     ],
 )
-def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
+def test_recursive_grep_that_walks_a_huge_tree_is_denied(command: str) -> None:
     assert _denied(command)
 
 
@@ -125,6 +127,9 @@ def test_recursive_grep_over_a_repo_folder_is_denied(command: str) -> None:
         "grep -n needle README.md",
         "grep -n needle -r README.md scripts/check.sh",
         "grep -rn needle /tmp",
+        "grep -rn needle backend/app",
+        "git status; grep -R needle frontend/src .github | head",
+        "grep -rn needle backend/app/constants/http.py backend/app/rout*",
         "grep -rn needle backend/app/constants/ops.py backend/app/constants/http*.py",
         "git grep -n needle -- backend",
         "grep -rn needle /tmp 2>/dev/null",

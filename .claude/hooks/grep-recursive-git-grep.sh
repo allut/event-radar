@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# PreToolUse(Bash): deny a recursive grep over the repo; `git grep` answers at once.
-# On a slow bind mount `grep -r` walks node_modules and other ignored trees and
-# can outlast the 2-minute Bash timeout. Named files, wildcards that match only files, and
-# paths outside the repo pass. A denial stops the whole call, so the message says so and
-# gives the `git grep` to run.
+# PreToolUse(Bash): deny a recursive grep that walks a huge ignored tree (HUGE below);
+# `git grep` answers at once. On a slow bind mount such a walk can outlast the 2-minute
+# Bash timeout. A source folder takes a few seconds, so it passes. A denial stops the
+# whole call, so the message says so and gives the `git grep` to run.
 # Deny, not rewrite: the global rtk hook also rewrites Bash input and parallel rewrites race.
 exec /usr/bin/env python3 -I -c '
 import glob, json, os, re, shlex, sys
@@ -12,6 +11,7 @@ data = json.load(sys.stdin)
 cmd = data.get("tool_input", {}).get("command") or ""
 cwd = data.get("cwd") or os.getcwd()
 repo = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or cwd)
+HUGE = [os.path.join(repo, d) for d in (".git", "node_modules", "frontend/node_modules", "frontend/coverage", "backend/venv")]
 ARG_FLAGS = {"-e", "-f", "-m", "-A", "-B", "-C", "-d", "-D"}
 SEPARATORS = "|;&()\n"
 # Short flags that mean the same to `git grep`.
@@ -53,12 +53,16 @@ def segments(tokens):
             seg.append(tok)
     yield seg
 
-def walks_repo(path):
+def holds(folder, path):
+    return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
+
+def walks_huge_tree(path):
     joined = os.path.join(cwd, os.path.expanduser(path))
     fulls = [os.path.realpath(p) for p in glob.glob(joined) or [joined]]
     return any(
-        not os.path.isfile(full) and (full == repo or full.startswith(repo + os.sep))
+        not os.path.isfile(full) and (holds(full, huge) or holds(huge, full))
         for full in fulls
+        for huge in HUGE
     )
 
 def replacement(name, flags, operands, pattern_given):
@@ -97,12 +101,12 @@ for seg in segments(tokens):
         else:
             operands.append(tok)
     paths = operands if pattern_given else operands[1:]
-    if recursive and any(walks_repo(p) for p in (paths or ["."])):
+    if recursive and any(walks_huge_tree(p) for p in (paths or ["."])):
         instead = replacement(os.path.basename(seg[0]), flags, operands, pattern_given)
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": f"Nothing in this call ran, its other commands included. Recursive grep over the repo can outlast the 2-minute timeout on the 9p mount. Run the whole call again with `{instead}` in place of the grep (tracked files only, answers at once).",
+            "permissionDecisionReason": f"Nothing in this call ran, its other commands included. This recursive grep walks node_modules, venv, coverage or .git and can outlast the 2-minute timeout on the 9p mount. Run the whole call again with `{instead}` in place of the grep (tracked files only, answers at once).",
         }}))
         break
 '
