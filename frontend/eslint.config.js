@@ -39,6 +39,13 @@ const INTL_PER_CALL = {
     'An Intl constructor per call is slow in a list render; build it at module scope or use cachedDateTimeFormat() from utils/intlFormat.ts.',
 }
 
+const LINK_WITHOUT_LOCALE = {
+  selector:
+    "JSXAttribute[name.name='to'] > JSXExpressionContainer > :matches(MemberExpression[object.name='ROUTES'], CallExpression[callee.object.name='ROUTES'], TemplateLiteral[expressions.0.type='MemberExpression'][expressions.0.object.name='ROUTES'], TemplateLiteral[expressions.0.callee.object.name='ROUTES'])",
+  message:
+    'A bare ROUTES path drops the language prefix; wrap it in localePath() from hooks/useLocalePath.ts.',
+};
+
 const JS_EXTENSION_IN_CONSTANTS = {
   selector:
     ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/^\\.\\.?\\/(?!.*\\.js$)/]',
@@ -78,7 +85,27 @@ export default tseslint.config(
       'react/no-array-index-key': 'error',
       quotes: ['error', 'single', { avoidEscape: true, allowTemplateLiterals: true }],
       'jsx-quotes': ['error', 'prefer-double'],
-      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, INTL_PER_CALL],
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, INTL_PER_CALL, LINK_WITHOUT_LOCALE],
+    },
+  },
+  {
+    // Admin URLs have no language prefix.
+    files: [
+      'src/routes/Admin*/**',
+      'src/components/Admin*/**',
+      'src/components/Promotion{CapStrip,GrantForm,Requests,Trust,sTable}/**',
+    ],
+    rules: { 'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, INTL_PER_CALL] },
+  },
+  {
+    // The admin Promotions copy lives in constants/promotions.ts.
+    files: ['src/routes/AdminPromotion*/**/*.tsx', 'src/components/Promotion*/**/*.tsx'],
+    ignores: ['**/*.test.tsx'],
+    rules: {
+      'react/jsx-no-literals': [
+        'error',
+        { ignoreProps: true, allowedStrings: ['·', '—', '–', '↗', '✓', '“', '”', '#', '/', '+', '(', ')', ':'] },
+      ],
     },
   },
   {

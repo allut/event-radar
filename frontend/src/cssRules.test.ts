@@ -71,6 +71,30 @@ describe('stylesheet rules', () => {
     }
   });
 
+  // --text-dim is about 3.5:1, so it is for marks, separators and disabled controls.
+  // Real text takes --text-muted or --text-soft.
+  const DIM_ALLOWED: Readonly<Record<string, readonly string[]>> = {
+    'components/DatePicker/DatePicker.module.css': ['.timeSeparator'],
+    'components/Pager/Pager.module.css': ['.pages .stepDead', '.pages .stepDead:hover', '.gap'],
+    'components/shared/Calendar.module.css': ['.calDay:disabled', '.calSpill'],
+    'routes/AdminPipeline/PipelineRunBreakdown.module.css': ['.iconPending'],
+  };
+
+  it.each(sheets)('%s keeps --text-dim off real text', (path, css) => {
+    const dim = rules(css)
+      .filter(({ body }) => declarations(body).some(d => d.prop === 'color' && d.value.includes('--text-dim')))
+      .map(({ selectors }) => selectors.trim());
+    expect(dim, 'use --text-muted, or list a decorative selector in DIM_ALLOWED').toEqual(DIM_ALLOWED[path] ?? []);
+  });
+
+  const ADMIN_SHEET =
+    /^(routes\/Admin|components\/Admin|components\/shared\/Admin|components\/Promotion(CapStrip|GrantForm|Requests|Trust|sTable)\/)/;
+  const adminSheets = modules.filter(([path]) => ADMIN_SHEET.test(path));
+
+  it.each(adminSheets)('%s uses no display type', (_path, css) => {
+    expect(css, 'admin takes --font-system and no display size').not.toMatch(/--font-display|--font-size-display-/);
+  });
+
   // `calc(100vw - 2 * var(--space-5))` takes gutters off a real size, so it passes.
   const onlyScalesSpacing = (value: string): boolean =>
     /[*/]/.test(value) && /^[\s\d.()*/+-]*$/.test(value.replace(/var\(--space-[\w-]+\)|calc/g, ''));

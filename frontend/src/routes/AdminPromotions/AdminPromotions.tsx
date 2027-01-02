@@ -73,8 +73,8 @@ export default function AdminPromotions() {
     <div className={styles.page}>
       <div className={styles.head}>
         <div>
-          <p className={styles.eyebrow}>Admin / Commerce</p>
-          <h1 className={styles.title}>Promotions</h1>
+          <p className={styles.eyebrow}>{PROMOTION_COPY.eyebrow}</p>
+          <h1 className={styles.title}>{PROMOTION_COPY.title}</h1>
         </div>
         {strip.data && <span className={styles.today}>{PROMOTION_COPY.today(formatDay(strip.data.today))}</span>}
       </div>

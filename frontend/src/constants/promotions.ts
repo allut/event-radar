@@ -69,6 +69,8 @@ export const PROMOTION_INVOICE_PLACEHOLDER = `${PROMOTION_INVOICE_PREFIX}0001`;
 export const PROMOTION_ERROR_START_CODES: ReadonlySet<string> = new Set([PROMOTION_ERROR_STARTS_TOO_EARLY]);
 
 export const PROMOTION_COPY = {
+  eyebrow: 'Admin / Commerce',
+  title: 'Promotions',
   capStripHeading: 'Cap · next 14 days',
   listHeading: 'Promotions',
   grantHeading: 'Grant Promotion',
