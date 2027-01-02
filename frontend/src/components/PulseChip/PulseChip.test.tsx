@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
-import { QueryClient } from '@tanstack/react-query';
-import { renderWithProviders } from '../../test/utils';
+import { makeTestQueryClient, renderWithProviders } from '../../test/utils';
 import PulseChip from './PulseChip';
 
 vi.mock('../../api/client', () => ({ api: { get: vi.fn() } }));
@@ -30,7 +29,7 @@ describe('PulseChip', () => {
   });
 
   it('reuses the Landing [counts, locale] cache entry instead of refetching', async () => {
-    const queryClient = new QueryClient();
+    const queryClient = makeTestQueryClient();
     queryClient.setQueryData(['counts', 'et'], { today_count: 3 });
     renderWithProviders(<PulseChip locale="et" />, { queryClient });
 

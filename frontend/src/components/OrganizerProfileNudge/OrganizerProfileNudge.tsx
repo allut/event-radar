@@ -55,7 +55,7 @@ export default function OrganizerProfileNudge({ locale }: OrganizerProfileNudgeP
           onClick={handleDismiss}
           aria-label={t('organizer_nudge_dismiss', locale)}
         >
-          ×
+          ✕
         </button>
       </div>
     </div>
