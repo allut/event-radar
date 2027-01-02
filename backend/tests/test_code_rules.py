@@ -81,6 +81,71 @@ def test_failed_sends_are_tagged() -> None:
     assert untagged == []
 
 
+def test_no_logger_is_unused() -> None:
+    """A module that creates a logger logs something with it."""
+    unused = []
+    for path, tree in parse_files(_app_modules(), (b"getLogger",)).items():
+        used = {
+            node.id
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+        }
+        unused += [
+            f"{_rel(path)}:{node.lineno}"
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and isinstance(node.value, ast.Call)
+            and _call_name(node.value) == "getLogger"
+            and not used & {t.id for t in node.targets if isinstance(t, ast.Name)}
+        ]
+    assert unused == []
+
+
+def test_gather_returns_exceptions() -> None:
+    """Every `asyncio.gather` passes `return_exceptions=True`.
+
+    Without it the first failure reaches the caller while the other tasks run on,
+    and their results are lost.
+    """
+    hits = [
+        f"{_rel(path)}:{node.lineno}"
+        for path, tree in parse_files(_app_modules(), (b"gather",)).items()
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and _call_name(node) == "gather"
+        and not any(
+            kw.arg == "return_exceptions"
+            and isinstance(kw.value, ast.Constant)
+            and kw.value.value is True
+            for kw in node.keywords
+        )
+    ]
+    assert hits == []
+
+
+def test_midnight_comes_from_tallinn_day_start() -> None:
+    """`tallinn_day_start()` is the one place that turns an instant into midnight.
+
+    A hand-written `.replace(hour=0, ...)` is easy to run on a UTC datetime, which
+    gives the wrong day for the hours the two calendars differ.
+    """
+    hits = [
+        f"{_rel(path)}:{node.lineno}"
+        for path, tree in parse_files(_app_modules(), (b"hour=0",)).items()
+        if _rel(path) != "app/tallinn_time.py"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and _call_name(node) == "replace"
+        and any(
+            kw.arg == "hour"
+            and isinstance(kw.value, ast.Constant)
+            and kw.value.value == 0
+            for kw in node.keywords
+        )
+    ]
+    assert hits == []
+
+
 def test_llm_calls_pass_a_prefetched_cache() -> None:
     """An `llm_json`/`llm_json_or_none` call names `prefetched_cache=`.
 

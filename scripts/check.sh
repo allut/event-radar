@@ -83,6 +83,9 @@ backend_checks() {
   if changed '^(backend/|\.gitleaks\.toml$)'; then
     guards+=(tests/test_code_rules.py tests/test_constants_unique.py)
   fi
+  if changed '^backend/app/'; then
+    guards+=(tests/runtime_config/test_imports.py)
+  fi
   if changed '^(backend/app/|frontend/src/)'; then
     guards+=(tests/test_file_length.py)
   fi

@@ -16,6 +16,8 @@ select = [
     "ANN201",
     # No naive datetimes
     "DTZ001", "DTZ003", "DTZ005", "DTZ007", "DTZ011",
+    # Keep a reference to every asyncio.create_task(), or it can vanish mid-run
+    "RUF006",
 ]
 ignore = ["E501"]
 

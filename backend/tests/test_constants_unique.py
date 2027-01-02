@@ -10,7 +10,8 @@ from pathlib import Path
 
 from tests.source_files import files_under, parse_files
 
-CONSTANTS_DIR = Path(__file__).resolve().parents[1] / "app" / "constants"
+APP_DIR = Path(__file__).resolve().parents[1] / "app"
+CONSTANTS_DIR = APP_DIR / "constants"
 
 
 def _assigned_names(tree: ast.Module) -> list[str]:
@@ -31,8 +32,37 @@ def test_no_constant_assigned_twice() -> None:
     assert dupes == []
 
 
+def test_every_constant_is_used() -> None:
+    """Each constant is read somewhere in app/, alembic/ or scripts/.
+
+    An import counts as a read, because ruff refuses an unused one. Tests don't count:
+    a constant only they read describes nothing the app does. Nor do the gitignored
+    scripts/_*, which CI doesn't have.
+    """
+    defined: set[str] = set()
+    for tree in parse_files(CONSTANTS_DIR.glob("*.py")).values():
+        defined.update(_assigned_names(tree))
+    backend = APP_DIR.parent
+    readers = [
+        path
+        for top in (APP_DIR, backend / "alembic", backend / "scripts")
+        for path in files_under(top)
+        if path.suffix == ".py"
+        and not path.relative_to(backend).as_posix().startswith("scripts/_")
+    ]
+    read: set[str] = set()
+    for tree in parse_files(readers).values():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                read.add(node.id)
+            elif isinstance(node, ast.Attribute):
+                read.add(node.attr)
+            elif isinstance(node, ast.ImportFrom):
+                read.update(alias.name for alias in node.names)
+    assert sorted(defined - read) == []
+
+
 GENERATED_MODULE = "app._generated.shared_constants"
-APP_DIR = CONSTANTS_DIR.parent
 
 
 def _generated_imports(tree: ast.Module) -> list[ast.alias]:
